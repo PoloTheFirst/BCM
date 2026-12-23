@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "32ae8f3d9b58483b951fc6e69aac1643ce0043b43e0929ca544d57d84b55d2d6",
+  "fingerprint": "e2c592953dcf69a863b605c3ab90f516f42b47c5e68e247c7a078df5e18ba653",
   "files": [
     {
       "path": ".cursor/rules/documentation.mdc",
@@ -505,6 +505,16 @@
       "note": "Maintained documentation/tooling"
     },
     {
+      "path": "docs/_meta/reader.json",
+      "bytes": 1522,
+      "sha256": "ddbd9d7fdc2a4b2497ab05abca11d34849a8c12017c1b3cfcf2cf4e2b1ff85c5",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained documentation/tooling"
+    },
+    {
       "path": "docs/_meta/status.json",
       "bytes": 17078,
       "sha256": "14e9e4b8ca8086721a668efbfb9f4ec45c9f2c272f3844dfddbdcf994b038bc5",
@@ -537,8 +547,8 @@
     },
     {
       "path": "docs/guides/DISTRIBUTION_VARIANTS.md",
-      "bytes": 13699,
-      "sha256": "03c0d20e260bc01ad50563f1428cb4fdef029317e990d9ede432189225d38605",
+      "bytes": 13878,
+      "sha256": "3dc174f36b1430460344ab972ae613337dc7c05b579774591072e06c15ede7bd",
       "version": "current-source",
       "category": "usage",
       "kind": "guide",
@@ -547,8 +557,8 @@
     },
     {
       "path": "docs/guides/INSTALL.md",
-      "bytes": 6695,
-      "sha256": "5d4e2880c6318b2ec98ed3408e5c4c78cc48baf4a2b4ea866804dc4ef06c569d",
+      "bytes": 7124,
+      "sha256": "3ac6b4dcb827819282f611822dec85bfb59e1ac0c57d02359ffc4afb08502130",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -558,8 +568,8 @@
     },
     {
       "path": "docs/guides/USER_GUIDE.md",
-      "bytes": 55423,
-      "sha256": "3d0c7ef16b235a2f5948fd4e14c72ce47ffdcc75d3d2ea4710c302d95a997212",
+      "bytes": 55602,
+      "sha256": "9f71683bb45012ee605c6b6462eb55258501a1898593dd2fd7ce354264fc8731",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -2843,8 +2853,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 6260,
-      "sha256": "33bd57b91bde17644bc9fbac8bbab8deee96d9dae6ca79dd063fd50252119e0a",
+      "bytes": 6629,
+      "sha256": "9e277ecbd442c484d497ae84cb9daf1383990604de74c253797defe207e7853f",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -2886,8 +2896,8 @@
     },
     {
       "path": "tools/docs/manage.py",
-      "bytes": 10682,
-      "sha256": "b9495d94a344d0b46da9e2b6a9ecd150ae2395fff92a475e07356ab57396809d",
+      "bytes": 10738,
+      "sha256": "625968a9bd095315cb219f86a0c2487fca12418e22722adcb494fd3a027834b6",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -2898,6 +2908,26 @@
       "path": "tools/docs/new-document.py",
       "bytes": 3445,
       "sha256": "57bab081f046aa36f9a4f27ce375f68f88a69581690682e74cd95a8cbda60fcf",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained documentation/tooling"
+    },
+    {
+      "path": "tools/docs/reader.py",
+      "bytes": 6311,
+      "sha256": "efa45a4996dbee4bb30b2c9349a6941cf52e7f24cfdc0a3bb8bcdbe8a3f720c5",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained documentation/tooling"
+    },
+    {
+      "path": "tools/docs/release_title.py",
+      "bytes": 2012,
+      "sha256": "ce382b79d44f9b6d4b024644e631fe5b5ae40233e3f0df8508fc2d1cf7f59ba6",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",

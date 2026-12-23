@@ -1,21 +1,32 @@
-# Documentation directory
+<h1 align="center">BCM · Guides</h1>
 
-Generated navigation; edit the relevant sources, then run tools/docs/manage.py refresh. Indexing does not establish a new factual review.
+<p align="center"><a href="../README.md">Home</a> · <a href="STATUS.md">Release guide</a> · <a href="VERSIONS.md">Versions</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-Start with [root README](../README.md), [agent instructions](../AGENTS.md), [current status](STATUS.md), [authoring](maintainers/AUTHORING.md) and [file index](FILE_INDEX.md).
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Source 3.0.0-dev.9](../README.md)
 
-Current guides are grouped by usage, reference, integrations and diagnostics. Reusable workflow is under maintainers/. Task history is grouped by version and category. Module READMEs and QA evidence retain their contextual locations and are indexed below. Old instructions are historical, not executable authorization.
+## Start here
 
-Use `python tools/docs/manage.py locate NAME` for former root/guidelines/historical_prompt paths. Do not recreate root redirects.
+| Task | Guide |
+| --- | --- |
+| Choose a workbook | [Workbook guide](guides/USER_GUIDE.md) |
+| Choose a build | [Edition guide](guides/DISTRIBUTION_VARIANTS.md) |
+| Check the signing and upgrade paths | [Install or update](guides/INSTALL.md) |
+| Find the published files | [Release guide](STATUS.md) |
+| Review the working version | [Changelog](../CHANGELOG.md) |
+| Compare releases | [Version map](VERSIONS.md) |
+| Find a file | [File index](FILE_INDEX.md) |
 
-## authentication
+## Reference
 
-
-## bugfix
+<details>
+<summary>Bugfix</summary>
 
 - [docs/history/android/v2.7.0-dev.2/bugfix/reports/2026-11-17__android-2.7.0-dev.2-code225__bugfix__reader-controls__report__r01.md](history/android/v2.7.0-dev.2/bugfix/reports/2026-11-17__android-2.7.0-dev.2-code225__bugfix__reader-controls__report__r01.md)
 
-## development
+</details>
+
+<details>
+<summary>Development</summary>
 
 - [docs/history/android/v2.7.0-dev.2/development/prompts/2026-11-14__android-2.7.0-dev.2-code225__development__workbook-source-ui__prompt__r01.md](history/android/v2.7.0-dev.2/development/prompts/2026-11-14__android-2.7.0-dev.2-code225__development__workbook-source-ui__prompt__r01.md)
 - [docs/history/android/v2.7.0-dev.2/development/reports/2026-11-14__android-2.7.0-dev.2-code225__development__workbook-source-ui__report__r01.md](history/android/v2.7.0-dev.2/development/reports/2026-11-14__android-2.7.0-dev.2-code225__development__workbook-source-ui__report__r01.md)
@@ -27,7 +38,10 @@ Use `python tools/docs/manage.py locate NAME` for former root/guidelines/histori
 - [docs/history/android/v3.0.0-dev.9/development/reports/2026-11-26__android-3.0.0-dev.9-code2999909__development__custom-accent-icon__report__r01.md](history/android/v3.0.0-dev.9/development/reports/2026-11-26__android-3.0.0-dev.9-code2999909__development__custom-accent-icon__report__r01.md)
 - [docs/history/android/v3.0.0/development/prompts/2026-11-24__android-3.0.0__development__material3-expressive__prompt__r01.md](history/android/v3.0.0/development/prompts/2026-11-24__android-3.0.0__development__material3-expressive__prompt__r01.md)
 
-## governance
+</details>
+
+<details>
+<summary>Governance</summary>
 
 - [AGENTS.md](../AGENTS.md)
 - [docs/maintainers/AUTHORING.md](maintainers/AUTHORING.md)
@@ -41,13 +55,10 @@ Use `python tools/docs/manage.py locate NAME` for former root/guidelines/histori
 - [docs/maintainers/VERSIONING.md](maintainers/VERSIONING.md)
 - [docs/maintainers/WORKFLOW.md](maintainers/WORKFLOW.md)
 
-## legacy
+</details>
 
-
-## licensing
-
-
-## module-context
+<details>
+<summary>Module context</summary>
 
 - [app/src/main/assets/author/README.md](../app/src/main/assets/author/README.md)
 - [branding/README.md](../branding/README.md)
@@ -55,21 +66,30 @@ Use `python tools/docs/manage.py locate NAME` for former root/guidelines/histori
 - [tools/ocr-reference/README.md](../tools/ocr-reference/README.md)
 - [vendor/python-wheels/README.md](../vendor/python-wheels/README.md)
 
-## policies
+</details>
+
+<details>
+<summary>Policies</summary>
 
 - [docs/history/android/v2.7.0/policies/handoffs/2026-11-17__android-2.7.0-code226__policies__website-sync__handoff__r01.md](history/android/v2.7.0/policies/handoffs/2026-11-17__android-2.7.0-code226__policies__website-sync__handoff__r01.md)
 - [docs/history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__policy-apk-refresh__report__r01.md](history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__policy-apk-refresh__report__r01.md)
 - [docs/history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__website-approval__report__r01.md](history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__website-approval__report__r01.md)
 - [docs/history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__website-sync__report__r01.md](history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__website-sync__report__r01.md)
 
-## policy-and-release
+</details>
+
+<details>
+<summary>Policy and release</summary>
 
 - [CHANGELOG.md](../CHANGELOG.md)
 - [PRIVACY_POLICY.md](../PRIVACY_POLICY.md)
 - [TERMS_AND_CONDITIONS.md](../TERMS_AND_CONDITIONS.md)
 - [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)
 
-## publication
+</details>
+
+<details>
+<summary>Publication</summary>
 
 - [docs/history/android/v2.7.0/publication/reports/2026-11-24__android-2.7.0-code226__publication__github-release__report__r01.md](history/android/v2.7.0/publication/reports/2026-11-24__android-2.7.0-code226__publication__github-release__report__r01.md)
 - [docs/history/android/v3.0.0-dev.1/publication/reports/2026-11-24__android-3.0.0-dev.1-code227__publication__github-prerelease__report__r01.md](history/android/v3.0.0-dev.1/publication/reports/2026-11-24__android-3.0.0-dev.1-code227__publication__github-prerelease__report__r01.md)
@@ -83,11 +103,17 @@ Use `python tools/docs/manage.py locate NAME` for former root/guidelines/histori
 - [docs/history/android/v3.0.0-dev.8/publication/reports/2026-11-26__android-3.0.0-dev.8-code234__publication__historical-archive__report__r01.md](history/android/v3.0.0-dev.8/publication/reports/2026-11-26__android-3.0.0-dev.8-code234__publication__historical-archive__report__r01.md)
 - [docs/history/android/v3.0.0-dev.9/publication/reports/2026-11-26__android-3.0.0-dev.9-code2999909__publication__github-editions__report__r01.md](history/android/v3.0.0-dev.9/publication/reports/2026-11-26__android-3.0.0-dev.9-code2999909__publication__github-editions__report__r01.md)
 
-## qa
+</details>
+
+<details>
+<summary>Qa</summary>
 
 - [docs/history/android/v2.7.0/qa/reports/2026-11-17__android-2.7.0-code226__qa__signed-apk-verification__report__r01.md](history/android/v2.7.0/qa/reports/2026-11-17__android-2.7.0-code226__qa__signed-apk-verification__report__r01.md)
 
-## reference
+</details>
+
+<details>
+<summary>Reference</summary>
 
 - [docs/diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md](diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md)
 - [docs/guides/INSTALL.md](guides/INSTALL.md)
@@ -102,7 +128,10 @@ Use `python tools/docs/manage.py locate NAME` for former root/guidelines/histori
 - [docs/reference/RELEASE_INDEX.md](reference/RELEASE_INDEX.md)
 - [README.md](../README.md)
 
-## release
+</details>
+
+<details>
+<summary>Release</summary>
 
 - [docs/history/android/v2.7.0-dev.2/release/reports/2026-11-17__android-2.7.0-dev.2-code225__release__dev2-closeout__report__r01.md](history/android/v2.7.0-dev.2/release/reports/2026-11-17__android-2.7.0-dev.2-code225__release__dev2-closeout__report__r01.md)
 - [docs/history/android/v2.7.0/release/prompts/2026-11-17__android-2.7.0-code226__release__stable-finalization__prompt__r01.md](history/android/v2.7.0/release/prompts/2026-11-17__android-2.7.0-code226__release__stable-finalization__prompt__r01.md)
@@ -110,6 +139,22 @@ Use `python tools/docs/manage.py locate NAME` for former root/guidelines/histori
 - [docs/history/android/v3.0.0-dev.8-code2999908/release/reports/2026-11-26__android-3.0.0-dev.8-code2999908__release__version-code-migration__report__r01.md](history/android/v3.0.0-dev.8-code2999908/release/reports/2026-11-26__android-3.0.0-dev.8-code2999908__release__version-code-migration__report__r01.md)
 - [docs/history/android/v3.0.0-dev.8-code2999908/release/reports/2026-11-26__android-3.0.0-dev.8-code2999908__release__version-code-migration__report__r02.md](history/android/v3.0.0-dev.8-code2999908/release/reports/2026-11-26__android-3.0.0-dev.8-code2999908__release__version-code-migration__report__r02.md)
 
-## usage
+</details>
+
+<details>
+<summary>Usage</summary>
 
 - [docs/guides/DISTRIBUTION_VARIANTS.md](guides/DISTRIBUTION_VARIANTS.md)
+
+</details>
+
+## Maintain the guides
+
+Update the release record in `docs/_meta/reader.json` after verifying GitHub Latest. Run `python3 tools/docs/manage.py refresh` and then `python3 tools/docs/manage.py check`. The catalog tracks files in Git. Stage new guides before refreshing it.
+
+Use the stable tag alone as the release title. Put the project name and summary in the body. Check a proposed title first, then check the actual GitHub record after publication.
+
+```sh
+python3 tools/docs/release_title.py --tag v2.7.0 --title v2.7.0
+gh api repos/{owner}/{repo}/releases/latest | python3 tools/docs/release_title.py --json
+```

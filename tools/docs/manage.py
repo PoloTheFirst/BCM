@@ -125,7 +125,9 @@ Use `python tools/docs/manage.py locate NAME` for former root/guidelines/histori
 def refresh(check=False):
  inventory,versions,status,entries,errors,broken=collect()
  if errors:print('\n'.join(errors),file=sys.stderr);return 1
- outputs=render(inventory,versions,status,entries,broken)
+ from reader import render_pages
+
+ outputs = render_pages(render(inventory,versions,status,entries,broken), ROOT)
  for rel,text in outputs.items():
   if check:
    if not safe(rel).exists() or safe(rel).read_bytes()!=text.encode('utf-8'):errors.append('Stale index: '+rel)

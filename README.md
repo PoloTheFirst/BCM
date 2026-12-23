@@ -1,10 +1,84 @@
-# BCM
+<p align="center"><img src="docs/ui/bookcovermatcher.svg" width="92" height="92" alt="BCM open book"></p>
 
-An Android app for matching book covers against images in an Excel workbook, keeping comparison sessions and bookmarks, and using optional online discovery and cloud-workbook imports.
+<h1 align="center">BCM</h1>
 
-The current development build is **v3.0.0-dev.9 (2999909)** for both BCM and BCM Plus. Choose **More → Display → Custom palette** to use your accent hue for the open-book icon on your phone and in BCM. [Display settings](docs/guides/USER_GUIDE.md#display)
+<p align="center"><strong>Match a cover photo to a row in your Excel workbook.</strong></p>
 
-## Development prereleases
+<p align="center">
+  <img src="https://img.shields.io/badge/source-3.0.0--dev.9-80435c" alt="Source 3.0.0-dev.9">
+  <img src="https://img.shields.io/badge/edition-Google_Play-795244" alt="Edition Google Play">
+  <img src="https://img.shields.io/badge/platform-Android-826331" alt="Platform Android">
+</p>
+
+<p align="center"><a href="https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
+
+<p align="center"><sub>Preview source · 3.0.0-dev.9</sub></p>
+
+## Features
+
+<table>
+
+<tr>
+<td width="50%" valign="middle">
+
+### Choose a workbook
+
+Start with a local copy. Check the first imported cover before comparing the rest of the collection.
+
+[Workbook guide →](docs/guides/USER_GUIDE.md)
+
+</td>
+<td width="50%" align="center" valign="middle">
+
+<a href="docs/ui/setup-light.png"><img src="docs/ui/setup-light.png" alt="Phone setup in the light theme" width="185"></a>
+
+</td>
+</tr>
+
+<tr>
+<td width="50%" valign="middle">
+
+### Choose a build
+
+The Google Play edition has a separate distribution policy. Check the package before switching from Plus.
+
+[Edition guide →](docs/guides/DISTRIBUTION_VARIANTS.md)
+
+</td>
+<td width="50%" align="center" valign="middle">
+
+<a href="docs/ui/setup-dark.png"><img src="docs/ui/setup-dark.png" alt="Setup on a wide Android display" width="100%"></a>
+
+</td>
+</tr>
+</table>
+
+<sub>Android setup previews from the v3 series. The stable download is v2.7.0.</sub>
+
+## Editions
+
+[Stable v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.9](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.9)
+
+The two editions use the same Android app ID. Back up your data before switching. A v3 preview may have a higher version code than the stable APK.
+
+## Quick start
+
+1. Back up your library and check your installed build before choosing an APK.
+2. Open a workbook with cover images and check that the expected rows appear.
+3. Choose a cover photo, inspect the closest matches and bookmark the correct row.
+
+If Android rejects an update, keep the installed app and its data. Check the signer and version code before switching editions.
+
+## Documentation
+
+[Install or update](docs/guides/INSTALL.md) · [Documentation](docs/README.md) · [Release guide](docs/STATUS.md) · [Release notes](CHANGELOG.md)
+
+## Reference
+
+<details>
+<summary>Development prereleases</summary>
+
+### Development prereleases
 
 **v3.0.0-dev.8** puts workbook comments and images on Home, clarifies Chrome Lens language settings, and opens the Author README expanded. Its original APKs carry code **234** and its historical rebuilds carry **2999908**. [Release notes and downloads](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.8)
 
@@ -22,29 +96,15 @@ Development releases are available on GitHub. [v3.0.0-dev.4 (230)](https://githu
 
 The current stable APK is **v2.7.0 (226)** from `google_play`. [Stable release](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Distribution guide](docs/guides/DISTRIBUTION_VARIANTS.md)
 
-## Find the right documentation
+</details>
 
-- Start using the app: [installation](docs/guides/INSTALL.md) and [user guide](docs/guides/USER_GUIDE.md).
-- Understand the implementation: [architecture](docs/reference/ARCHITECTURE.md), [online search](docs/reference/ONLINE_SEARCH.md), [native OCR](docs/reference/NATIVE_OCR_ANDROID.md) and [recognition diagnostics](docs/diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md).
-- Configure cloud access: [current AppAuth setup](docs/integrations/APP_AUTH_PROTOTYPE.md), [Google Drive history/setup](docs/integrations/GOOGLE_DRIVE_SETUP.md) and [OneDrive history/setup](docs/integrations/ONEDRIVE_SETUP.md). Their older GIS/MSAL evidence is historical where the AppAuth guide says it is superseded.
-- Maintain or hand off work: [AGENTS.md](AGENTS.md), [workflow](docs/maintainers/WORKFLOW.md), [authoring and organization](docs/maintainers/AUTHORING.md), [version rules](docs/maintainers/VERSIONING.md) and [templates](docs/maintainers/TEMPLATES.md).
-- Find evidence: [documentation directory](docs/README.md), [version map](docs/VERSIONS.md) and [file index](docs/FILE_INDEX.md). Historical filenames and conflicts remain searchable through the catalog.
+<details>
+<summary>Licensing and policies</summary>
 
-The former long README is preserved exactly as a [historical reference](docs/history/cross-version/legacy/references/README-before-doc-reorganization.md). It combines several release-era descriptions; use the maintained guides and current source to establish present behavior.
-
-## Licensing and policies
+### Licensing and policies
 
 Project-owned code is **GPL-3.0-or-later**. Third-party components retain their own terms; see [LICENSE](LICENSE), [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md). The [Privacy Policy](PRIVACY_POLICY.md) and [Terms and Conditions](TERMS_AND_CONDITIONS.md) remain canonical root files because Gradle copies them into the APK. Generated license assets must not be edited as separate policy sources.
 
 The companion app page is [BookCoverMatcher on Polo's Atelier](https://blog.p2nd.online/apps/bookcover-matcher/). Website versions and policy revisions are independent of Android version codes. The [changelog](CHANGELOG.md) retains the owner's single-current-release format; this documentation migration does not publish a new release.
 
-## Documentation maintenance
-
-Run from the repository root on CachyOS (or equivalent Python commands in PowerShell) after relevant edits:
-
-```bash
-python tools/docs/manage.py refresh
-python tools/docs/manage.py check
-```
-
-The commands update/check documentation navigation, classification and preservation. They do not build the app, stage files, commit, push, create releases or infer new factual status. Ordinary user requests are enough for an agent to perform routine filing; see AGENTS.md for the intake workflow and its limits.
+</details>

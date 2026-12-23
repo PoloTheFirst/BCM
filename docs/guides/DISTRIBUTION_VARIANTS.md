@@ -1,5 +1,7 @@
 # Play and GitHub editions
 
+<p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
+
 ## Development prerelease v3.0.0-dev.9
 
 BCM and BCM Plus both use Android version code **2999909**. Their APK filenames are `BCM-v3.0.0-dev.9.apk` and `BCM-Plus-v3.0.0-dev.9.apk`. The custom accent setting applies to the open-book icon in both editions. [Display settings](USER_GUIDE.md#display) · [Release downloads](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.9)

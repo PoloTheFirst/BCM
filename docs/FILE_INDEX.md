@@ -1,8 +1,10 @@
-# Documentation file index
+<h1 align="center">BCM · Files</h1>
 
-Generated navigation; edit the relevant sources, then run tools/docs/manage.py refresh. Indexing does not establish a new factual review.
+<p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="STATUS.md">Release guide</a> · <a href="VERSIONS.md">Versions</a></p>
 
-207 documentation and management sources. Legacy original paths/hashes and known conflicts are retained in the machine-readable catalog/inventory.
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Source 3.0.0-dev.9](../README.md)
+
+Find a document by path. The [catalog](_meta/catalog.json) records its exact size and SHA-256.
 
 | File | Version/group | Category | Kind |
 |---|---|---|---|
@@ -52,6 +54,7 @@ Generated navigation; edit the relevant sources, then run tools/docs/manage.py r
 | [CHANGELOG.md](../CHANGELOG.md) | current-source | policy-and-release | guide |
 | [docs/_meta/inventory.json](_meta/inventory.json) | current-source | governance | guide |
 | [docs/_meta/legacy-links.json](_meta/legacy-links.json) | current-source | governance | guide |
+| [docs/_meta/reader.json](_meta/reader.json) | current-source | governance | guide |
 | [docs/_meta/status.json](_meta/status.json) | current-source | governance | guide |
 | [docs/_meta/versions.json](_meta/versions.json) | current-source | governance | guide |
 | [docs/diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md](diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md) | current-source | reference | guide |
@@ -211,6 +214,8 @@ Generated navigation; edit the relevant sources, then run tools/docs/manage.py r
 | [tools/docs/documentation.py](../tools/docs/documentation.py) | current-source | governance | guide |
 | [tools/docs/manage.py](../tools/docs/manage.py) | current-source | governance | guide |
 | [tools/docs/new-document.py](../tools/docs/new-document.py) | current-source | governance | guide |
+| [tools/docs/reader.py](../tools/docs/reader.py) | current-source | governance | guide |
+| [tools/docs/release_title.py](../tools/docs/release_title.py) | current-source | governance | guide |
 | [tools/ocr-reference/README.md](../tools/ocr-reference/README.md) | current-source | module-context | guide |
 | [vendor/python-wheels/README.md](../vendor/python-wheels/README.md) | current-source | module-context | guide |
 

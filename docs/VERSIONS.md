@@ -1,8 +1,10 @@
-# Documentation version map
+<h1 align="center">BCM · Versions</h1>
 
-Generated navigation; edit the relevant sources, then run tools/docs/manage.py refresh. Indexing does not establish a new factual review.
+<p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="STATUS.md">Release guide</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-Codes below are attributed configuration/historical evidence; null remains unknown. A grouping is not proof that every file describes that exact APK.
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Source 3.0.0-dev.9](../README.md)
+
+Compare source versions, build codes and their supporting records.
 
 | Identity | Code | Authorable | Evidence |
 |---|---|---|---|
