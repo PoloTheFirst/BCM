@@ -1,0 +1,53 @@
+{
+  "project": "BCM Plus",
+  "tag": "v2.7.0",
+  "title": "v2.7.0",
+  "repository": "https://github.com/PoloTheFirst/BookCoverMatcher",
+  "commit": "c4ee32e4b88197b985a2225fad85ffa70c3f16ee",
+  "downloads": [
+    {
+      "name": "bookcovermatcher-v2.7.0-code2070000.apk",
+      "size": 337658048
+    },
+    {
+      "name": "bookcovermatcher-v2.7.0.apk",
+      "size": 337658048
+    }
+  ],
+  "summary": "The stable Android release adds workbook sources, browser sign-in and optional Lens OCR. The two v3 editions share a preview page and one Android app ID.",
+  "steps": [
+    "Back up your library and check your installed build before choosing an APK.",
+    "Open a workbook with cover images and check that the expected rows appear.",
+    "Choose a cover photo, inspect the closest matches and bookmark the correct row."
+  ],
+  "recovery": "If Android rejects an update, keep the installed app and its data. Check the signer and version code before switching editions.",
+  "guides": [
+    [
+      "Choose a workbook",
+      "Workbook guide",
+      "guides/USER_GUIDE.md"
+    ],
+    [
+      "Review optional sources",
+      "Bundled plugins",
+      "guides/BUNDLED_PLUGINS.md"
+    ],
+    [
+      "Check the signing and upgrade paths",
+      "Install or update",
+      "guides/INSTALL.md"
+    ],
+    [
+      "Find the published files",
+      "Release guide",
+      "STATUS.md"
+    ],
+    [
+      "Review the working version",
+      "Changelog",
+      "../CHANGELOG.md"
+    ]
+  ],
+  "history_link": true,
+  "preview": "3.0.0-dev.9"
+}

@@ -1,5 +1,11 @@
 # Installing BCM on a device
 
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
+
+## Stable release
+
+[GitHub Latest · v2.7.0](../STATUS.md) lists the two stable APK files. Compare the installed version code before choosing one. BCM and BCM Plus previews share an Android app ID. Keep your data backed up before changing editions.
+
 ## Development and published builds
 
 For **v3.0.0-dev.9 (2999909)**, choose `BCM-v3.0.0-dev.9.apk` for the standard edition or `BCM-Plus-v3.0.0-dev.9.apk` for BCM Plus. Code **2999909** updates either dev.8 code when signed with the same release key.

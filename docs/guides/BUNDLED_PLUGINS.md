@@ -1,5 +1,7 @@
 # Developing and importing a BCM plugin
 
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
+
 Use Kotlin `.kt` files to implement a plugin. Give users a small `.bcmplugin` descriptor to import in **Plugins → Import plugin**. Adding new Kotlin code requires a new app build. Importing or switching an implementation already bundled with BCM takes effect in the running app.
 
 ## Use the explicit edition
@@ -39,7 +41,7 @@ Choose a stable plugin ID, for example `org.example.library`, and give each plat
 
 The official groups currently occupy indices 0–4. For a new custom group, 100 is a convenient starting point. BCM sorts by ascending index, then by plugin ID when two groups choose the same number. For example, `org.example.archive` and `org.example.library` can both use 100 and appear in that order. The platforms within each group keep the author’s declared order. Set the index in the Kotlin implementation. The user’s descriptor contains only the format header and plugin ID.
 
-For installation steps, see [Import a custom catalogue plugin](USER_GUIDE.md#import-a-custom-catalogue-plugin).
+See [Online search](USER_GUIDE.md#online-search) to enable a supported catalogue in Plugins.
 
 ## Create the descriptor
 
