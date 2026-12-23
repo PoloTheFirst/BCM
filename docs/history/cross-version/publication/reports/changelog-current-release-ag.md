@@ -1,6 +1,6 @@
 # CHANGELOG.md — current-stable-release only · agent report
 
-**Executed:** 2026-11-08 · **Repository:** `C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher`
+**Executed:** 2026-11-08 · **Repository:** `%USERPROFILE%\AndroidStudioProjects\BookCoverMatcher`
 **Scope:** documentation only — `CHANGELOG.md`, plus the release-guide bullet that states the new
 convention and one README pointer that contradicted it. No code, build, version or licensing change.
 

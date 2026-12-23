@@ -17,7 +17,7 @@ Legend:
 Authentic workbook integrity baseline (taken before any work, verified again afterwards):
 
 ```text
-file    : C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher\test_excel\doujin.xlsx
+file    : %USERPROFILE%\AndroidStudioProjects\BookCoverMatcher\test_excel\doujin.xlsx
 size    : 40,483,600 bytes
 mtime   : 2026-10-31 06:40:37 +0800
 sha256  : a5ad2ba78808c9aa8e57d7ffec64f0577d34d28d63eadb56ba952d79ac2a6aad
@@ -342,7 +342,7 @@ deliberate deviations and validation results: `fixture-manifest.json` +
 Regeneration commands (also in `fixture-generation-report.md`):
 
 ```bat
-cd /d C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher-QA
+cd /d %USERPROFILE%\AndroidStudioProjects\BookCoverMatcher-QA
 .venv\Scripts\python.exe scripts\generate_fixtures.py           --out test-data
 .venv\Scripts\python.exe scripts\validate_fixtures.py           --out test-data
 tools\run_parser_harness.cmd                                    :: JVM harness (see report §harness)

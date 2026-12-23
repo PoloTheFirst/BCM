@@ -1,6 +1,6 @@
 # GPL-3.0-or-later licensing migration — verification and correction report
 
-**Executed:** 2026-11-08 · **Repository:** `C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher`
+**Executed:** 2026-11-08 · **Repository:** `%USERPROFILE%\AndroidStudioProjects\BookCoverMatcher`
 (`https://github.com/PoloTheFirst/BookCoverMatcher.git`) · **Branches:** `online_improvement`, `main`,
 `dev` (not pushed) · **Intended licence:** **GPL-3.0-or-later**.
 

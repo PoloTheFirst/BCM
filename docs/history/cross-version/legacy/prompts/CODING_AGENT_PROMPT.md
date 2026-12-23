@@ -95,7 +95,7 @@ could not open.
 
 Repository fact: the app ships **no image assets at all** — the workflow picture was never committed.
 The original lives outside the repository at
-`C:\Users\ASUS\Downloads\workflow_image.png` (1 780 862 bytes, checked 2026-10-22), and a copy is placed
+`%USERPROFILE%\Downloads\workflow_image.png` (1 780 862 bytes, checked 2026-10-22), and a copy is placed
 at the repository root as `workflow_image.png` (untracked; the maintainer may ignore or delete it) so it
 can be opened without leaving the project. If neither path resolves for you, say so and work from §10.
 

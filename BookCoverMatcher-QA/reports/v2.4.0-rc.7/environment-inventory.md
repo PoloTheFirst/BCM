@@ -6,7 +6,7 @@
 
 | Item | Value |
 |---|---|
-| Project root | `C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher` |
+| Project root | `%USERPROFILE%\AndroidStudioProjects\BookCoverMatcher` |
 | QA workspace | `...\BookCoverMatcher-QA` (relocated inside the project; used as the only QA root) |
 | Authentic workbooks | `...\test_excel` (read-only) |
 | Branch | `dev` |
@@ -29,7 +29,7 @@
 
 | Item | Value |
 |---|---|
-| Android SDK | `C:\Users\ASUS\AppData\Local\Android\Sdk` |
+| Android SDK | `%USERPROFILE%\AppData\Local\Android\Sdk` |
 | platform-tools / adb | present; `adb devices -l` → `emulator-5554  device` |
 | Emulator binary | `...\Sdk\emulator\emulator.exe` |
 | AVDs installed | `Pixel_8`, `Medium_Phone_API_37.0` |
@@ -49,7 +49,7 @@
 ## Blockers and environment defects found
 
 1. **The prior QA tooling still targets the obsolete external QA directory.** `deepseek_driver.py:21`
-   (`QA = C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher-QA`) and `deepseek_structure_check.py:28`
+   (`QA = %USERPROFILE%\AndroidStudioProjects\BookCoverMatcher-QA`) and `deepseek_structure_check.py:28`
    do the same. The first run of `rc7_verify.py` therefore wrote its evidence outside the project; it was
    copied into `reports/v2.4.0-rc.7/` and the external copy was removed. The rc.7 scripts compute the QA
    root from their own location instead.
