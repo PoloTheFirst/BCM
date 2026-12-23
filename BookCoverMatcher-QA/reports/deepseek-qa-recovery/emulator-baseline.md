@@ -50,7 +50,7 @@ rotation, scale, lighting, obstruction), which is a faithful test of what the ap
 ## Emulator launch used
 
 ```powershell
-Start-Process -FilePath 'C:\Users\ASUS\AppData\Local\Android\Sdk\emulator\emulator.exe' `
+Start-Process -FilePath '%USERPROFILE%\AppData\Local\Android\Sdk\emulator\emulator.exe' `
               -ArgumentList '-avd','Pixel_8' -WorkingDirectory '...\Sdk\emulator'
 ```
 

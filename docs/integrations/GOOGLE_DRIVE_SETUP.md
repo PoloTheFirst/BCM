@@ -116,7 +116,7 @@ You are finished with Cloud setup. This app uses on-device authorization, not se
 The fingerprint above was verified against the local APK's actual signing certificate. A differently signed APK needs its own Android client registration. To inspect your current Gradle signing configuration later:
 
 ```powershell
-Set-Location 'C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher'
+Set-Location '%USERPROFILE%\AndroidStudioProjects\BookCoverMatcher'
 .\gradlew.bat :app:signingReport
 ```
 

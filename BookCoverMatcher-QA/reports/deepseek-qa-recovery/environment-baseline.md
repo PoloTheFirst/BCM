@@ -17,9 +17,9 @@
 
 | Item | Value | How verified |
 |---|---|---|
-| adb | `C:\Users\ASUS\AppData\Local\Android\Sdk\platform-tools\adb.exe`, 1.0.41 / 37.0.1-15733141 | `where.exe adb`, `adb version` |
+| adb | `%USERPROFILE%\AppData\Local\Android\Sdk\platform-tools\adb.exe`, 1.0.41 / 37.0.1-15733141 | `where.exe adb`, `adb version` |
 | Emulator binary | `…\Sdk\emulator\emulator.exe`, **37.2.13.0** (build 16740729) | `emulator -version` |
-| SDK root | `C:\Users\ASUS\AppData\Local\Android\Sdk` | `ls` |
+| SDK root | `%USERPROFILE%\AppData\Local\Android\Sdk` | `ls` |
 | Platforms installed | android-35, **android-37.0** | `ls platforms` |
 | Build-tools | 34.0.0, 35.0.0, 36.0.0 | `ls build-tools` |
 | System images | android-34 google_apis_playstore; android-37.0 google_apis_playstore (`_ps16k`) | `ls system-images` |

@@ -62,7 +62,7 @@ the empty-result toast now names the range and says covers usually sit in the ti
 ## RCA-3 — why two QA scripts wrote to the pre-relocation directory
 
 `deepseek_driver.py` and `deepseek_structure_check.py` hard-code
-`QA = C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher-QA`, the path from before the workspace was
+`QA = %USERPROFILE%\AndroidStudioProjects\BookCoverMatcher-QA`, the path from before the workspace was
 moved inside the project. My first verification run therefore wrote its evidence outside the project. The
 evidence was copied into `reports/v2.4.0-rc.7/` and the external copy removed; the rc.7 scripts derive the
 root from their own location (`os.path.dirname(os.path.dirname(__file__))`) so they cannot drift again.

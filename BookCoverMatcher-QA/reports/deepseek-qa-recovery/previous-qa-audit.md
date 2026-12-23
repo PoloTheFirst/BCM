@@ -2,8 +2,8 @@
 
 **Audit date:** 2026-11-02
 **Auditor:** recovery engagement (independent of the original QA run)
-**Workspace audited:** `C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher-QA`
-**App repo:** `C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher` (branch `dev`, commit `e751450`)
+**Workspace audited:** `%USERPROFILE%\AndroidStudioProjects\BookCoverMatcher-QA`
+**App repo:** `%USERPROFILE%\AndroidStudioProjects\BookCoverMatcher` (branch `dev`, commit `e751450`)
 
 ---
 

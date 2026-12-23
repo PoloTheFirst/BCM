@@ -1,6 +1,6 @@
 # GPL-3.0-or-later — historical migration and distribution cleanup: final report
 
-**Executed:** 2026-11-08 · **Repository:** `C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher`
+**Executed:** 2026-11-08 · **Repository:** `%USERPROFILE%\AndroidStudioProjects\BookCoverMatcher`
 (`https://github.com/PoloTheFirst/BookCoverMatcher.git`) · **Licence:** `GPL-3.0-or-later` for
 project-owned code only; third-party components keep their own terms.
 

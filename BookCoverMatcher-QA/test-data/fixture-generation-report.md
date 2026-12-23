@@ -1,7 +1,7 @@
 # BookCoverMatcher — Authentic-Format Excel QA Fixture Generation
 
 **Report date:** 2026-11-02 · **App under test:** BookCoverMatcher 2.4.0
-**Workspace:** `C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher-QA` (the app repo is untouched)
+**Workspace:** `%USERPROFILE%\AndroidStudioProjects\BookCoverMatcher-QA` (the app repo is untouched)
 
 ---
 
@@ -68,7 +68,7 @@ These are app behaviours the matrix now locks in; each has a fixture asserting i
 
 ## 6. Regeneration and validation commands
 
-All commands from `C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher-QA`, git-bash shell.
+All commands from `%USERPROFILE%\AndroidStudioProjects\BookCoverMatcher-QA`, git-bash shell.
 Prerequisites: the QA venv (`.venv`, Python 3.14, pillow) and an Android Studio build of the app (`app/build/tmp/kotlin-classes/debug` current).
 
 ```bash
@@ -82,7 +82,7 @@ Prerequisites: the QA venv (`.venv`, Python 3.14, pillow) and an Android Studio 
 
 # 3) JVM harness against the real Kotlin parser
 STDLIB="$HOME/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.0/fdfc65fbc42fda253a26f61dac3c0aca335fae96/kotlin-stdlib-2.2.0.jar"
-CLASSES="C:/Users/ASUS/AndroidStudioProjects/BookCoverMatcher/app/build/tmp/kotlin-classes/debug"
+CLASSES="%USERPROFILE%/AndroidStudioProjects/BookCoverMatcher/app/build/tmp/kotlin-classes/debug"
 "/c/Program Files/Android/Android Studio/jbr/bin/javac" -encoding UTF-8 \
     -cp "$CLASSES;$STDLIB" -d harness/out harness/QaParserHarness.java
 "/c/Program Files/Android/Android Studio/jbr/bin/java" -Dfile.encoding=UTF-8 \

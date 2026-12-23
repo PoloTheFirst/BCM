@@ -38,7 +38,7 @@
       "category": "legacy",
       "kind": "prompt",
       "frozen": true,
-      "sha256": "5e6e65a8a9193656d8242195c644c534587ee2fb196b5d94d4e5c5a780c1c1d5",
+      "sha256": "ba916df25c5232e74d6c15f3e43b86c4e598413444daf7f210dce7dbff250cf4",
       "note": "Large layered historical prompt; never an automatically executable task."
     },
     {
@@ -228,7 +228,7 @@
       "category": "qa",
       "kind": "report",
       "frozen": true,
-      "sha256": "cd79caca57392b4f6e9b3bcf0f55ac7b47d659d47e1954e42c217962eddc5c9c",
+      "sha256": "ee6c7856c55fb59a08ac10432579a930cbc4238eb8cf8de919acf9382f898d49",
       "note": "Kept with QA context/fixtures/scripts. Historical claims, not a new test run. Original sibling-workspace paths may need resolution."
     },
     {
@@ -238,7 +238,7 @@
       "category": "qa",
       "kind": "report",
       "frozen": true,
-      "sha256": "8b9f97b96c86eefc106eabef142215572017d2e749edfa1b197d94a7e279fcfd",
+      "sha256": "089cfce5198828de3097fb907301443c9d6bc424b2d6b4266ed0836965003da9",
       "note": "Kept with QA context/fixtures/scripts. Historical claims, not a new test run. Original sibling-workspace paths may need resolution."
     },
     {
@@ -318,7 +318,7 @@
       "category": "qa",
       "kind": "report",
       "frozen": true,
-      "sha256": "67991f50dc349302a54387c2e05f09c9097ebd07c1f440e3bd288c2d2eb04cac",
+      "sha256": "4dab1d370dcc5e26aefbdbb5f54332c7006660c8cab52caeb24e8e1ae13d563c",
       "note": "Kept with QA context/fixtures/scripts. Historical claims, not a new test run. Original sibling-workspace paths may need resolution."
     },
     {
@@ -448,7 +448,7 @@
       "category": "qa",
       "kind": "report",
       "frozen": true,
-      "sha256": "bc52fdd81c0f550d97820169702f4e44595f23e53bbe336885c8c9cba5638791",
+      "sha256": "42011a17912c184e5911f85e3514b07a7b23087986ba237c6f4b420450eaea7a",
       "note": "Kept with QA context/fixtures/scripts. Historical claims, not a new test run. Original sibling-workspace paths may need resolution."
     },
     {
@@ -488,7 +488,7 @@
       "category": "qa",
       "kind": "report",
       "frozen": true,
-      "sha256": "b8d432b693e55fefa8d8ff8e359304a179aa21313113aa5041f66b3303a00df8",
+      "sha256": "4bbf1f0a6f8866e25f5325e7ee11a9fe91759e4c5d7ed07b8ab837d43fd28d3a",
       "note": "Kept with QA context/fixtures/scripts. Historical claims, not a new test run. Original sibling-workspace paths may need resolution."
     },
     {
@@ -518,7 +518,7 @@
       "category": "qa",
       "kind": "report",
       "frozen": true,
-      "sha256": "6fca71ab8413c048bcb911fddf7a3502c0dea5f1d349f748240da651dbb9ed81",
+      "sha256": "728ed3f49abe4b3b5bbb132db956a07954c27d961beefe98e5dae9a2a256c1fb",
       "note": "Kept with QA context/fixtures/scripts. Historical claims, not a new test run. Original sibling-workspace paths may need resolution."
     },
     {
@@ -538,7 +538,7 @@
       "category": "qa",
       "kind": "report",
       "frozen": true,
-      "sha256": "f3f25e7232a4543089ff4a472eadf8dd98f60b9355d59b629850317bbec5a72c",
+      "sha256": "fcedb9acb8120489c88963be2afaee4f188eecafc9d85f60b1c6f1589112c71a",
       "note": "Kept with QA context/fixtures/scripts. Historical claims, not a new test run. Original sibling-workspace paths may need resolution."
     },
     {
@@ -548,7 +548,7 @@
       "category": "qa",
       "kind": "guide",
       "frozen": true,
-      "sha256": "bb3a9f5420d5e56201206ebebca1bd4b6ca764f03b355a4adf5d2bd47f737034",
+      "sha256": "4cc5d9d973cb5bba95fe585c6cf883be04c6afe786d9513d94d8c40d621a4eda",
       "note": "Kept with QA context/fixtures/scripts. Historical claims, not a new test run. Original sibling-workspace paths may need resolution."
     },
     {
@@ -628,7 +628,7 @@
       "category": "publication",
       "kind": "report",
       "frozen": true,
-      "sha256": "5e7baaba8dec0cb445a73a4271e48eb17bd28d2a688559ce2212e59df485be77",
+      "sha256": "c61daae735a904c8dce003416ceed8ca08e3181ebb842e16314e13f9a1fcab4b",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -638,7 +638,7 @@
       "category": "licensing",
       "kind": "report",
       "frozen": true,
-      "sha256": "feaf4ab32cbbdc04bdab4621f58ae6a7991df3c6ae745bb114cd47cafa31af5a",
+      "sha256": "1dc2517f91972ffaad16898e9ea61e60f52a5eb3a6b96b45dac11c83bb5da058",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -648,7 +648,7 @@
       "category": "licensing",
       "kind": "report",
       "frozen": true,
-      "sha256": "259683e7312bfb3d6f5a655ca83666f45463e82c7d1b782ce25e0f6bbc9f7cc3",
+      "sha256": "0b77fdd0451732ecc028c9389ae22e781b5ae8d2d40cd02290621c6953b97621",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -878,7 +878,7 @@
       "category": "release",
       "kind": "prompt",
       "frozen": true,
-      "sha256": "24bd72b6273e014c50781dd684b24254c570cc0e943d2f585534c03c338f937a",
+      "sha256": "c912ea3822081f4b22ed973333146792cd2afc5dd73806185c424dc3626ac6b8",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -898,7 +898,7 @@
       "category": "release",
       "kind": "report",
       "frozen": true,
-      "sha256": "e0cba2d595ffb99121b957b10b7b12286344d77d1ad60262d94e31cbff896f71",
+      "sha256": "99b326fc9e284a65762ab6e256ff6c1eb9ba344f103ef5bb69471fb5587dcd92",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -938,7 +938,7 @@
       "category": "bugfix",
       "kind": "report",
       "frozen": true,
-      "sha256": "fe20bab4b25f43305cc0c6dd6e20f372315bc89c40e8799e23c5bc0a50b0feee",
+      "sha256": "9d45f3fe6f8158e34522a7eaa43a2e5c240b965adf07da56d63c746268a431c2",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -968,7 +968,7 @@
       "category": "release",
       "kind": "report",
       "frozen": true,
-      "sha256": "cb1064b7f5355ee2c155ed2b1cd46eb7fb0dbdce964a7085743168ddf27a0169",
+      "sha256": "a7d906e87bfcaa1da22f307eb4da69577f66f742775cece9f1c86822579599e0",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -1238,7 +1238,7 @@
       "category": "bugfix",
       "kind": "prompt",
       "frozen": true,
-      "sha256": "9ffea82b72912a40becdd53d960d96b04c30caa10d4c8ec0a7d41ae17aa47d04",
+      "sha256": "58fff8a4f0fdc9afb3551daa0d3e6cf435330a2eb4465b4e0aa0c6af0a97440a",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -1258,7 +1258,7 @@
       "category": "bugfix",
       "kind": "prompt",
       "frozen": true,
-      "sha256": "e56df92ed11dfe28f8087cb962531655d8d066d7c74f9bbcf4bd652cb4d058b3",
+      "sha256": "03a5ad2f2886f9834dc79223a2136587ca1e81258ab72dbb76c530a6b12adbec",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -1308,7 +1308,7 @@
       "category": "release",
       "kind": "report",
       "frozen": true,
-      "sha256": "c868599ec198b1da247eeb92beeb573fb8d42f508bf57210e02c05d8c3d4b13e",
+      "sha256": "4d6490f641ec8d3eb89d4d3bdacaefda2e5e2538d167ff577d507e510c9fe78c",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -1348,7 +1348,7 @@
       "category": "bugfix",
       "kind": "prompt",
       "frozen": true,
-      "sha256": "2cbde06ff82b9b7ce5d9607e26e7b5dd0cfc20ea2547e840e32b5e261abbcc18",
+      "sha256": "1d8570b9ee56b8b6c5cfc865d25d0a799d40283a42663903db736220c4b7cbad",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -1528,7 +1528,7 @@
       "category": "release",
       "kind": "report",
       "frozen": true,
-      "sha256": "85c0b524c14744040c2a4f41ebafee8c08482540c20265b1b1d9a511c3a84da2",
+      "sha256": "1c3c9ec2c4befd98d82f65578bb4b4abbe588bcd9d3edaa0a1553cb3ff4cbe89",
       "note": "Legacy filename grouping; title/report evidence may identify a different target. Text and bytes preserved."
     },
     {
@@ -2137,6 +2137,318 @@
       "source": "historical_prompt/v2.7.0-dev.2.md",
       "destination": "docs/history/android/v2.7.0-dev.2/release/prompts/v2.7.0-dev.2.md",
       "sha256": "28cd1ac30541fb1aaca63f1013d8904dc183d859db7f3a3ee166779902e2da19"
+    }
+  ],
+  "privacyCorrections": [
+    {
+      "path": ".idea/deploymentTargetSelector.xml",
+      "recordState": "maintained",
+      "originalSha256": "fd3b73afab08353ac6a105c91985e706362da248fdf66d9c6934eaa9613b1af5",
+      "publicSha256": "a58d244deff5dcae8d2f03f89b8226714b6078d29d54ac0dec9761519f1db845",
+      "prefixes": 4,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "BookCoverMatcher-QA/reports/deepseek-qa-recovery/emulator-baseline.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "cd79caca57392b4f6e9b3bcf0f55ac7b47d659d47e1954e42c217962eddc5c9c",
+      "publicSha256": "ee6c7856c55fb59a08ac10432579a930cbc4238eb8cf8de919acf9382f898d49",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "BookCoverMatcher-QA/reports/deepseek-qa-recovery/environment-baseline.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "8b9f97b96c86eefc106eabef142215572017d2e749edfa1b197d94a7e279fcfd",
+      "publicSha256": "089cfce5198828de3097fb907301443c9d6bc424b2d6b4266ed0836965003da9",
+      "prefixes": 2,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "BookCoverMatcher-QA/reports/deepseek-qa-recovery/previous-qa-audit.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "67991f50dc349302a54387c2e05f09c9097ebd07c1f440e3bd288c2d2eb04cac",
+      "publicSha256": "4dab1d370dcc5e26aefbdbb5f54332c7006660c8cab52caeb24e8e1ae13d563c",
+      "prefixes": 2,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "BookCoverMatcher-QA/reports/v2.4.0-rc.7/environment-inventory.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "bc52fdd81c0f550d97820169702f4e44595f23e53bbe336885c8c9cba5638791",
+      "publicSha256": "42011a17912c184e5911f85e3514b07a7b23087986ba237c6f4b420450eaea7a",
+      "prefixes": 3,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "BookCoverMatcher-QA/reports/v2.4.0-rc.7/qa-evidence-audit.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "b8d432b693e55fefa8d8ff8e359304a179aa21313113aa5041f66b3303a00df8",
+      "publicSha256": "4bbf1f0a6f8866e25f5325e7ee11a9fe91759e4c5d7ed07b8ab837d43fd28d3a",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "BookCoverMatcher-QA/reports/v2.4.0-rc.7/root-cause-analysis.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "6fca71ab8413c048bcb911fddf7a3502c0dea5f1d349f748240da651dbb9ed81",
+      "publicSha256": "728ed3f49abe4b3b5bbb132db956a07954c27d961beefe98e5dae9a2a256c1fb",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "BookCoverMatcher-QA/test-data/fixture-generation-report.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "f3f25e7232a4543089ff4a472eadf8dd98f60b9355d59b629850317bbec5a72c",
+      "publicSha256": "fcedb9acb8120489c88963be2afaee4f188eecafc9d85f60b1c6f1589112c71a",
+      "prefixes": 3,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "BookCoverMatcher-QA/test-data/workbook-structure-analysis.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "bb3a9f5420d5e56201206ebebca1bd4b6ca764f03b355a4adf5d2bd47f737034",
+      "publicSha256": "4cc5d9d973cb5bba95fe585c6cf883be04c6afe786d9513d94d8c40d621a4eda",
+      "prefixes": 2,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.4.0-rc.7/release/prompts/v2.4.0-rc.7.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "24bd72b6273e014c50781dd684b24254c570cc0e943d2f585534c03c338f937a",
+      "publicSha256": "c912ea3822081f4b22ed973333146792cd2afc5dd73806185c424dc3626ac6b8",
+      "prefixes": 7,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.5.0-dev.2/bugfix/reports/v2.5.0-dev.2-crash-fix-ag.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "fe20bab4b25f43305cc0c6dd6e20f372315bc89c40e8799e23c5bc0a50b0feee",
+      "publicSha256": "9d45f3fe6f8158e34522a7eaa43a2e5c240b965adf07da56d63c746268a431c2",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.5.0-dev.3/release/reports/v2.5.0-dev.3-ag.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "cb1064b7f5355ee2c155ed2b1cd46eb7fb0dbdce964a7085743168ddf27a0169",
+      "publicSha256": "a7d906e87bfcaa1da22f307eb4da69577f66f742775cece9f1c86822579599e0",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.5.0/release/reports/v2.5.0-ag.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "e0cba2d595ffb99121b957b10b7b12286344d77d1ad60262d94e31cbff896f71",
+      "publicSha256": "99b326fc9e284a65762ab6e256ff6c1eb9ba344f103ef5bb69471fb5587dcd92",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.6.0-dev.1/bugfix/prompts/v2.6.0-dev.1-crash-fix-2.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "2cbde06ff82b9b7ce5d9607e26e7b5dd0cfc20ea2547e840e32b5e261abbcc18",
+      "publicSha256": "1d8570b9ee56b8b6c5cfc865d25d0a799d40283a42663903db736220c4b7cbad",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.6.0-dev.1/release/reports/v2.6.0-dev.1-ag.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "c868599ec198b1da247eeb92beeb573fb8d42f508bf57210e02c05d8c3d4b13e",
+      "publicSha256": "4d6490f641ec8d3eb89d4d3bdacaefda2e5e2538d167ff577d507e510c9fe78c",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.6.0/bugfix/prompts/v2.6.0-crash-fix-1.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "9ffea82b72912a40becdd53d960d96b04c30caa10d4c8ec0a7d41ae17aa47d04",
+      "publicSha256": "58fff8a4f0fdc9afb3551daa0d3e6cf435330a2eb4465b4e0aa0c6af0a97440a",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.6.0/bugfix/prompts/v2.6.0-crash-fix-2.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "e56df92ed11dfe28f8087cb962531655d8d066d7c74f9bbcf4bd652cb4d058b3",
+      "publicSha256": "03a5ad2f2886f9834dc79223a2136587ca1e81258ab72dbb76c530a6b12adbec",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.7.0-dev.2/bugfix/reports/2026-11-17__android-2.7.0-dev.2-code225__bugfix__reader-controls__report__r01.md",
+      "recordState": "final",
+      "originalSha256": "432b9375081f5fc25187c033117a5b67fa502acd9e0950f21d3373b91d53e84b",
+      "publicSha256": "dbc681b8c4eb431b0402269b695b8b9f7dc58c97affe5519ab884a44c13cf0f3",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.7.0-dev.2/release/reports/2026-11-17__android-2.7.0-dev.2-code225__release__dev2-closeout__report__r01.md",
+      "recordState": "final",
+      "originalSha256": "3673942d1e5a5928e98803fe358832f61db2883bdb0df28a4e26619002130064",
+      "publicSha256": "d80502a112ad9fcc17c0732b932d84c450fe0bb9794994aafd3ea91a5b575891",
+      "prefixes": 2,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.7.0-dev.2/release/reports/v2.7.0-dev.2-ag.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "85c0b524c14744040c2a4f41ebafee8c08482540c20265b1b1d9a511c3a84da2",
+      "publicSha256": "1c3c9ec2c4befd98d82f65578bb4b4abbe588bcd9d3edaa0a1553cb3ff4cbe89",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.7.0/policies/handoffs/2026-11-17__android-2.7.0-code226__policies__website-sync__handoff__r01.md",
+      "recordState": "ready-for-review",
+      "originalSha256": "37defee97d131bcb635f6415002c975dc230b3dd37eb25491837721916a29eb4",
+      "publicSha256": "d9f960802aad2185dee58c3cee86c05f9fd23ea9b34472cc1c2b36cbd65eb7c6",
+      "prefixes": 2,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__policy-apk-refresh__report__r01.md",
+      "recordState": "final",
+      "originalSha256": "54d8db8f57a82c0cc36672c141850547081707f002474ee86341f6193ce00a91",
+      "publicSha256": "e8630c9a176e54853eb045f46a565fb765fabede86d89968d695d22d763e5dfa",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__website-approval__report__r01.md",
+      "recordState": "final",
+      "originalSha256": "d88aaac5dde05c67e4cbd3a01462d1614d470e214a94bbe6cef0a9deb6dc0df7",
+      "publicSha256": "0a16b0aa174a7de35dadb2d5f1c99174b63686bad4971f0d559c7ccad8e0c0ae",
+      "prefixes": 2,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__website-sync__report__r01.md",
+      "recordState": "final",
+      "originalSha256": "053f2f2dfe4b0e4e50f35e500263c9096592991a374800574811d546310936df",
+      "publicSha256": "1b6717c747bde37a9f503bd2371ab8efe9fa5d5d1f858c85dbf6c17e081a9a66",
+      "prefixes": 3,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.7.0/qa/reports/2026-11-17__android-2.7.0-code226__qa__signed-apk-verification__report__r01.md",
+      "recordState": "final",
+      "originalSha256": "43a44a554bdcc9cb3f522ade66a4cfc4a8172bdd26dd9cff558479eba89c29b5",
+      "publicSha256": "c30e79d0dd03f4a4840041efaaf4faf1daceb18b04c7b0a676da46a4888d31e7",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/android/v2.7.0/release/prompts/2026-11-17__android-2.7.0-code226__release__stable-finalization__prompt__r01.md",
+      "recordState": "final",
+      "originalSha256": "f01a5b6a8ca91899e75672c1ae85764140319c5888063edff1f3d4bc8b8506fe",
+      "publicSha256": "8bca83746d96f79314adeb8a92bf0ae73cbf754b439f37068d4a67052cb79ed6",
+      "prefixes": 2,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/cross-version/legacy/prompts/CODING_AGENT_PROMPT.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "5e6e65a8a9193656d8242195c644c534587ee2fb196b5d94d4e5c5a780c1c1d5",
+      "publicSha256": "ba916df25c5232e74d6c15f3e43b86c4e598413444daf7f210dce7dbff250cf4",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/cross-version/licensing/reports/gpl-v3-retroactive-ag.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "feaf4ab32cbbdc04bdab4621f58ae6a7991df3c6ae745bb114cd47cafa31af5a",
+      "publicSha256": "1dc2517f91972ffaad16898e9ea61e60f52a5eb3a6b96b45dac11c83bb5da058",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/cross-version/licensing/reports/gpl-v3-retroactive-final-ag.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "259683e7312bfb3d6f5a655ca83666f45463e82c7d1b782ce25e0f6bbc9f7cc3",
+      "publicSha256": "0b77fdd0451732ecc028c9389ae22e781b5ae8d2d40cd02290621c6953b97621",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/history/cross-version/publication/reports/changelog-current-release-ag.md",
+      "recordState": "legacy-frozen",
+      "originalSha256": "5e7baaba8dec0cb445a73a4271e48eb17bd28d2a688559ce2212e59df485be77",
+      "publicSha256": "c61daae735a904c8dce003416ceed8ca08e3181ebb842e16314e13f9a1fcab4b",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
+    },
+    {
+      "path": "docs/integrations/GOOGLE_DRIVE_SETUP.md",
+      "recordState": "maintained",
+      "originalSha256": "1e17318b3ccf40dc91098a627a2d8b5604910e5dcc1b7598ce60fb2d2f1f9b1f",
+      "publicSha256": "897a3bb2c746d417d6adb656a9175a66b64680426f6f7d79e1345958c9aa89c7",
+      "prefixes": 1,
+      "change": "Personal home prefix only",
+      "approvedBy": "human",
+      "date": "2026-12-13"
     }
   ]
 }

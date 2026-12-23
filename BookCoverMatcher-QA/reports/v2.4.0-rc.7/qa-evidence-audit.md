@@ -31,7 +31,7 @@ Nothing was deleted or rewritten; the audit adds a new directory and re-runs a v
 
 | ID | Finding | Classification |
 |---|---|---|
-| QA-01 | `scripts/deepseek_driver.py` and `scripts/deepseek_structure_check.py` still point at `C:\Users\ASUS\AndroidStudioProjects\BookCoverMatcher-QA` (the pre-relocation path). My first rc.7 run wrote evidence there; it was moved into `reports/v2.4.0-rc.7/` and the external copy deleted | Tooling defect, worked around (rc.7 scripts derive the root from `__file__`) |
+| QA-01 | `scripts/deepseek_driver.py` and `scripts/deepseek_structure_check.py` still point at `%USERPROFILE%\AndroidStudioProjects\BookCoverMatcher-QA` (the pre-relocation path). My first rc.7 run wrote evidence there; it was moved into `reports/v2.4.0-rc.7/` and the external copy deleted | Tooling defect, worked around (rc.7 scripts derive the root from `__file__`) |
 | QA-02 | `uiautomator dump` blocks on the home screen's infinite animation, so a dump can take its whole timeout | Tooling/environment; the driver bounds and retries |
 | QA-03 | `harness/` results were produced before the rc.2–rc.6 rebuild of the parser classes | Supporting evidence only; not re-run in this round |
 
