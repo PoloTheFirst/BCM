@@ -12,6 +12,7 @@ The original code is the Android version code recorded in the tagged build. The 
 
 | Release | Published | Original code | Calculated rebuild code | Editions |
 | --- | --- | ---: | ---: | --- |
+| [v3.0.0-dev.9](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9) | 2026-11-26 | 2999909 | 2999909 | BCM Plus, BCM |
 | [v3.0.0-dev.8](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.8) | 2026-11-25 | 234 | 2999908 | BCM Plus, BCM |
 | [v3.0.0-dev.7](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.7) | 2026-11-25 | 233 | 2999907 | BCM Plus, BCM |
 | [v3.0.0-dev.6](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.6) | 2026-11-24 | 232 | 2999906 | BCM Plus, BCM |

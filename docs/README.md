@@ -9,6 +9,7 @@
 | Task | Guide |
 | --- | --- |
 | Choose a workbook | [Workbook guide](guides/USER_GUIDE.md) |
+| Compare available APKs | [Release index](reference/RELEASE_INDEX.md) |
 | Review optional sources | [Bundled plugins](guides/BUNDLED_PLUGINS.md) |
 | Check the signing and upgrade paths | [Install or update](guides/INSTALL.md) |
 | Find the published files | [Release guide](STATUS.md) |

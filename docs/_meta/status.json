@@ -8,7 +8,7 @@
     },
     {
       "subject": "Published version",
-      "value": "GitHub Latest remains v2.7.0. Both editions share the dev.9 preview release. The Plus source tag is separate."
+      "value": "GitHub Latest remains v2.7.0. Both editions share the dev.9 preview release. Through dev.9, a separate Plus tag identified the second source commit. Future releases use one shared tag and record the other edition’s commit by SHA."
     },
     {
       "subject": "Earlier snapshot · Configured Android baseline",

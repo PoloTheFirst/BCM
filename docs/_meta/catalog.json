@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "1d0ec3c513d402a8b9fa4cbc70b212e9be7d4f1e98ac345de91aa28b7c7d913c",
+  "fingerprint": "009ca81b8154de5768ddafbf03634d7aaf32dba5dbe47d0d9c15e77380bfb24b",
   "files": [
     {
       "path": ".agent/rules/atelier-standards.md",
@@ -572,8 +572,8 @@
     },
     {
       "path": "docs/_meta/reader.json",
-      "bytes": 1467,
-      "sha256": "67bcd84f1efbd03b478e1e1c6361b1a4b6938da21bef375f73d1f201c594d0a2",
+      "bytes": 1675,
+      "sha256": "f535fb17bfe9d09cfada7541f97c4f35438c5862cd53eea09be1e558687744e4",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -582,8 +582,8 @@
     },
     {
       "path": "docs/_meta/status.json",
-      "bytes": 26263,
-      "sha256": "659491fee9e8f8e36c1c5a896b965f7f110b8d2dc6b25336445737195fa25e80",
+      "bytes": 26385,
+      "sha256": "6b4cd07370d64ff21954229f7f0d9718dd63bc12af6aad886fb560be62fe28e0",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/guides/DISTRIBUTION_VARIANTS.md",
-      "bytes": 13086,
-      "sha256": "c3b31d611e2973835941421e4aa73e680cfc625c049ea7d85d35434b5d9b5ed6",
+      "bytes": 13462,
+      "sha256": "10634f747e99ce59a5986d346d0b7eda79f19bc3f35ea3be4eecba16373c1554",
       "version": "current-source",
       "category": "usage",
       "kind": "guide",
@@ -665,8 +665,8 @@
     },
     {
       "path": "docs/guides/INSTALL.md",
-      "bytes": 7868,
-      "sha256": "3980ad452d4e334ab060420bab0f31a0e57ea0e060c9ffa3c14185977af524a7",
+      "bytes": 8244,
+      "sha256": "31e3aad72e8df27a5d8dc1bb3b5d1d2eaa07796415ca9a5f0bef9bcf461f72d6",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -3134,8 +3134,8 @@
     },
     {
       "path": "docs/reference/RELEASE_INDEX.md",
-      "bytes": 5502,
-      "sha256": "03be628e42d022919544116c3ccd5053e8aaf09a5fdca42ee1911740e045b41e",
+      "bytes": 5633,
+      "sha256": "4940e7b25768ceefb204e8bfc28425ab190d990376980d8435d6d62a1fe416c8",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -3188,8 +3188,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 6803,
-      "sha256": "45f73a9bf85bef63384f741fa1c12c240d852de7b18267120ff7675f2499bc3a",
+      "bytes": 7770,
+      "sha256": "f6e07cd813f1d14d59082a8ebada72863f1f8b110858d92a73234c13f967e386",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",

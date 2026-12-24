@@ -6,7 +6,7 @@
 
 ## v2.7.0
 
-The stable Android release adds workbook sources, browser sign-in and optional Lens OCR. The two v3 editions share a preview page and one Android app ID.
+The stable BCM release adds workbook sources, browser sign-in and optional Lens OCR. For both Android editions, [v3.0.0-dev.9](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9) is the latest published preview. Both APKs share one Android app ID.
 
 [Release notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Tagged files](https://github.com/PoloTheFirst/BCM/tree/v2.7.0) · [Commit `c4ee32e4`](https://github.com/PoloTheFirst/BCM/commit/c4ee32e4b88197b985a2225fad85ffa70c3f16ee)
 
@@ -44,7 +44,7 @@ Unreleased development build 3.0.0-dev.11 (code 2999911). The two Android editio
 
 ### Published version
 
-GitHub Latest remains v2.7.0. Both editions share the dev.9 preview release. The Plus source tag is separate.
+GitHub Latest remains v2.7.0. Both editions share the dev.9 preview release. Through dev.9, a separate Plus tag identified the second source commit. Future releases use one shared tag and record the other edition’s commit by SHA.
 
 ### Earlier snapshot · Configured Android baseline
 
