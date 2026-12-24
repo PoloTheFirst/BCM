@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="172" height="32" viewBox="0 0 172 32" role="img" aria-label="Edition Google Play">
+  <title>Edition Google Play</title>
+  <rect x=".5" y=".5" width="171" height="31" rx="15.5" fill="#FCDDE6" stroke="#E4AFBF"/>
+  <g fill="none" stroke="#753752" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12c-3-2-5-2-8-2v12c3 0 5 0 8 2 3-2 5-2 8-2V10c-3 0-5 0-8 2zm0 0v12"/></g>
+  <text x="36" y="20.5" fill="#563545" font-family="Outfit, Arial, sans-serif" font-size="12.5" font-weight="600">Edition<tspan dx="6" fill="#753752" font-weight="700">Google Play</tspan></text>
+</svg>

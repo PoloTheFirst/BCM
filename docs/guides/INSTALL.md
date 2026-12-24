@@ -25,6 +25,8 @@ After installation, [set up BCM and compare your first cover](BCM_PLAY.md). Chec
 
 ## Development and published builds
 
+The [release index](../reference/RELEASE_INDEX.md) lists the published versions by date. **3.0.0-dev.11** (2999911) is the working source for both editions. The newest [shared preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9) is **3.0.0-dev.9** (2999909). A phone with a newer development build should keep it. Do not uninstall it to force a downgrade.
+
 For **v3.0.0-dev.9 (2999909)**, choose `BCM-v3.0.0-dev.9.apk` for the standard edition or `BCM-Plus-v3.0.0-dev.9.apk` for BCM Plus. Code **2999909** updates either dev.8 code when signed with the same release key.
 
 ### Historical downloads

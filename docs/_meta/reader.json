@@ -14,7 +14,7 @@
       "size": 337658048
     }
   ],
-  "summary": "The stable Android release adds workbook sources, browser sign-in and optional Lens OCR. The two v3 editions share a preview page and one Android app ID.",
+  "summary": "The stable BCM release adds workbook sources, browser sign-in and optional Lens OCR. For both Android editions, [v3.0.0-dev.9](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9) is the latest published preview. Both APKs share one Android app ID.",
   "steps": [
     "Back up your library and check your installed build before choosing an APK.",
     "Open a workbook with cover images and check that the expected rows appear.",
@@ -26,6 +26,11 @@
       "Choose a workbook",
       "Workbook guide",
       "guides/USER_GUIDE.md"
+    ],
+    [
+      "Compare available APKs",
+      "Release index",
+      "reference/RELEASE_INDEX.md"
     ],
     [
       "Choose a build",

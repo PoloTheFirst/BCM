@@ -5,14 +5,12 @@
 <p align="center"><strong>Match a cover photo to a row in your Excel workbook.</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/source-3.0.0--dev.11-80435c" alt="Source 3.0.0-dev.11">
-  <img src="https://img.shields.io/badge/edition-Google_Play-795244" alt="Edition Google Play">
-  <img src="https://img.shields.io/badge/platform-Android-826331" alt="Platform Android">
+  <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/version.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/version.svg"><img src="https://img.shields.io/badge/source-3.0.0--dev.11-563545?style=flat&amp;labelColor=80435c" alt="Source 3.0.0-dev.11"></picture></a>
+  <a href="#editions"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/feature.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/feature.svg"><img src="https://img.shields.io/badge/Edition-Google_Play-fcdde6?style=flat&amp;labelColor=80435c" alt="Edition Google Play"></picture></a>
+  <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/platform.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/platform.svg"><img src="https://img.shields.io/badge/Android-fff1dc?style=flat&amp;labelColor=80435c" alt="Android"></picture></a>
 </p>
 
-<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
-
-<p align="center"><sub>Unreleased source · 3.0.0-dev.11</sub></p>
+<p align="center">Unreleased source · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
 <p align="center">Pronounce BCM <strong>/ˈbek.əm/</strong>, like Beckham in British English.</p>
 
@@ -73,7 +71,7 @@ If Android rejects an update, keep the installed app and its data. Check the sig
 
 ## Documentation
 
-[Install or update](docs/guides/INSTALL.md) · [Documentation](docs/README.md) · [Release guide](docs/STATUS.md) · [Release notes](CHANGELOG.md)
+[Install or update](docs/guides/INSTALL.md) · [Documentation](docs/README.md) · [Release guide](docs/STATUS.md) · [Working notes](CHANGELOG.md)
 
 ## Reference
 
@@ -81,6 +79,8 @@ If Android rejects an update, keep the installed app and its data. Check the sig
 <summary>Development prereleases</summary>
 
 ### Development prereleases
+
+**v3.0.0-dev.9** applies the selected accent to both editions’ book icons. Both APKs use Android build **2999909**. [Preview downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9) · [Build history](docs/reference/RELEASE_INDEX.md)
 
 **v3.0.0-dev.8** puts workbook comments and images on Home, clarifies Chrome Lens language settings, and opens the Author README expanded. Its original APKs carry code **234** and its historical rebuilds carry **2999908**. [Release notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.8)
 
@@ -96,7 +96,7 @@ Open **More → Display** to follow the phone’s light/dark setting or choose L
 
 Development releases are available on GitHub. [v3.0.0-dev.4 (230)](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.4) · [v3.0.0-dev.3 (229)](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.3) · [v3.0.0-dev.2 (228)](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.2) · [v3.0.0-dev.1 (227)](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.1)
 
-The current stable APK is **v2.7.0 (226)** from `google_play`. [Stable release](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Distribution guide](docs/guides/DISTRIBUTION_VARIANTS.md)
+The current stable APK is **v2.7.0** from `google_play`. The original build used **226**. The rebuilt APK on GitHub uses **2070000**. [Stable release](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Distribution guide](docs/guides/DISTRIBUTION_VARIANTS.md)
 
 </details>
 
