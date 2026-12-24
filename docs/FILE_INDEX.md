@@ -66,6 +66,7 @@ Find a document by path. The [catalog](_meta/catalog.json) records its exact siz
 | [docs/adr/0001-record-architecture-decisions.md](adr/0001-record-architecture-decisions.md) | current-source | governance | guide |
 | [docs/ARCHITECTURE.md](ARCHITECTURE.md) | current-source | reference | guide |
 | [docs/diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md](diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md) | current-source | reference | guide |
+| [docs/guides/BCM_PLAY.md](guides/BCM_PLAY.md) | current-source | usage | guide |
 | [docs/guides/DISTRIBUTION_VARIANTS.md](guides/DISTRIBUTION_VARIANTS.md) | current-source | usage | guide |
 | [docs/guides/INSTALL.md](guides/INSTALL.md) | current-source | reference | guide |
 | [docs/guides/USER_GUIDE.md](guides/USER_GUIDE.md) | current-source | reference | guide |

@@ -4,6 +4,8 @@
 
 <p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
 
+After installation, [set up BCM and compare your first cover](BCM_PLAY.md). Check the app name on the setup screen before importing a workbook.
+
 <details>
 <summary>On this page</summary>
 

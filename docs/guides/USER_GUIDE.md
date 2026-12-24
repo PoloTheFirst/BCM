@@ -24,6 +24,12 @@
 
 BCM matches captured or selected covers against the pictures in an Excel workbook. For installation, see the [installation guide](INSTALL.md).
 
+[Follow the BCM first match guide](BCM_PLAY.md) for phone and landscape setup. [Compare editions](DISTRIBUTION_VARIANTS.md#what-each-edition-contains) before switching builds.
+
+<p align="center"><a href="../ui/setup-dark.png"><img src="../ui/setup-dark.png" width="640" alt="BCM on Android with the model setup screen open"></a></p>
+
+<p align="center"><em>BCM · Android v3 setup on a wide display</em></p>
+
 ## Display
 
 Open **More → Display** in BCM or BCM Plus. Under **Appearance**, choose **Follow system** (the default), **Light**, or **Dark**. The color settings below work with all three choices.
@@ -59,15 +65,8 @@ placeholder.
 
 * **Workbook (n)** - the offline comparison: spreadsheet controls, the five match rows and
   **Save this scan as a session**. The count is the number of workbook matches for the current scan.
-* **Online (n)** - the OCR text (read-only but selectable), the editable query, the eleven platform cards,
-  the 5-50 result maximum, and the results from the selected platforms. The count is the number of
-  unique, displayable results; failures and placeholders are not counted.
-* **Bookmarks (n)** - the results of the current search that are already in the `Bookmarks`
-  collection, with **Bookmark all platform results** and a shortcut to the full collection.
-
-Switching tabs never cancels a request, clears the session cache or changes saved data, and the three
-lists are never merged: a workbook row is comparison output with no bookmark or remove control, while
-an online record is a catalogue entry with its own actions.
+* **Online** shows recognized text when available. The Play edition has no public catalogue search providers or browser shortcuts.
+* **Bookmarks** keeps your saved library separate from the workbook matches. Catalogue entries from Plus remain stored but unavailable in this edition.
 
 ### Offline comparison
 The five match rows show the workbook cell, source label, cosine and percent. These rows are a
@@ -78,66 +77,15 @@ One session is saved; it is not five loose items. If no folder exists, create on
 first - a scan never creates a folder by itself.
 
 ### Online search
-Turn on **Use online services** (or use **More**). The first time, the app starts its embedded Python
-runtime and asks whether `chrome-lens-py` is available.
 
-**Read the cover.** The OCR text is read-only, but you can copy it: long-press it, drag to select part
-or all, then use the system **Copy** command and paste it into the query box.
+Use **PaddleOCR** for on-device text or select **Chrome Lens** to send a cover to Google. Long-press the recognized text to copy it. If you expected a provider list, check the edition name in **More**. The [Plus search guide](https://github.com/PoloTheFirst/BookCoverMatcher/blob/main/docs/guides/USER_GUIDE.md#online-search) covers the catalogue controls.
 
-**Choose your platforms.** The panel shows eleven cards in `ProviderCatalog` order:
-
-* Searched in the app (selectable): **Open Library**, **Google Books**, **DLsite**.
-* Browser-only (never selectable): **Melonbooks**, **Suruga-ya**, **Doujin no Mori**, **E-Hentai**,
-  **Doujinshi.info**, **MyAnimeList**, **nhentai**, **Toranoana**.
-
-Tap a selectable card body to include or exclude it: a selected card turns blue with a soft glow, an
-accent border and a check mark; an unselected one is greyed down but still usable. **Open** on every
-card is a separate target: it opens that platform's own search page with your query and never changes
-the selection. A browser-only card is drawn dimmed with a warm border and a `Browser only` chip; its
-body is not a toggle at all.
-
-Why a card is browser-only (each measured; see `docs/reference/ONLINE_SEARCH.md` section 2):
-
-* **Melonbooks** - browser-only by product decision; the page answers, the app does not use it.
-* **Suruga-ya** - its `robots.txt` disallows `/search/` (crawl delay 30 s).
-* **Doujin no Mori** - `doujinnomori.com`; its `robots.txt` disallows `/comics/free-search`, the route
-  its own search uses. (The earlier "DoujinMori" entry pointed at the wrong domain and is corrected.)
-* **E-Hentai** / **nhentai** - adult catalogues; their robots/Cloudflare rules block automated access,
-  and the age gate is answered on the site, never by the app.
-* **Doujinshi.info** - answers HTTP 403 to automated requests.
-* **MyAnimeList** - no unauthenticated API; its terms do not permit automated collection.
-* **Toranoana** - `ec.toranoana.jp`; it publishes no documented public API (only its own storefront
-  HTML page, which answers but has no stability contract) and the catalogue is 18+ with the age gate
-  answered on the site. Its `robots.txt` does **not** forbid the search route. **Open** searches
-  `?searchWord=<your query>` in your browser.
-
-**Choose how many results.** `ONLINE RESULTS` offers **5 / 10 / 20 / 30 / 50** (default 5) and
-remembers your choice after a restart. It is a maximum: Open Library tops out at 50, Google Books at
-40 and DLsite at one page of 30, so you may get fewer - the header says how many cards you actually
-have. This does **not** change the offline comparison, which stays at five matches.
-
-1. The captured cover is read with OCR. The query is filled from the title that was read; edit it if
-   needed.
-2. **Search selected platforms** queries the selected platforms the app can search itself:
-   **Open Library**, **Google Books** and **DLsite**. Browser-only cards are never queried; every card
-   shows what it did - results, no match, failed, blocked, still searching, browser-only or not
-   selected.
-3. Result cards show a real cover (or a placeholder), title, provider chip, price for a shop listing,
-   source domain, bookmark state and wishlist state. Tap the card body to expand.
-4. Expanded actions are separate: **Open website**, **Bookmark**, **+ Wishlist**.
-   * **Bookmark** saves the link in `Bookmarks`.
-   * **+ Wishlist** adds only that one item to a folder you choose.
-   * **Bookmark all platform results** saves every *catalogue search* result on screen to `Bookmarks`; it creates no
-  folder. Reverse-image discovery results have their own action, **Bookmark all discovery results**, inside the
-  discovery section.
-   * **Add entire result profile to wishlist** saves the offline top-5 and the online results as one
-     session in the chosen folder.
-5. **Clear session cache** removes temporary results only.
-
-If OCR fails, type a title and search anyway. If one provider is unavailable, the others still return
-results and the panel names the failure on that provider's card. Google Books can answer HTTP 429
-without an API key; this is reported, not hidden.
 ### Reverse-image discovery (v2.5.0-dev.4)
+
+The Play edition excludes SauceNAO and IQDB. Open the reference below only when comparing another edition.
+
+<details>
+<summary>Earlier reverse-image controls and the Plus workflow</summary>
 
 Under **C · Reverse-image discovery** the Search tab can look for the *cover itself*, not just the text on it.
 
@@ -183,6 +131,8 @@ Under **C · Reverse-image discovery** the Search tab can look for the *cover it
 **General-book sources** — the switch above the search box — turns Open Library and Google Books on or off. Off
 means **not queried at all** (not "searched and empty"), and DLsite, the doujin source, is never affected.
 
+
+</details>
 
 ## Wishlist
 
@@ -756,4 +706,4 @@ Open **Plugins** to the right of **More**. The Play edition shows **No imported 
 
 In the Play edition, enable **Use online services**, then choose **Chrome Lens** under **OCR engine** to read cover text through Google. Choose **PaddleOCR** for on-device recognition. Both choices are built in. Reverse Image Discovery is available in the GitHub plugin build.
 
-In expanded Online catalogue results, **Open website ↗** stays together as the actions wrap on small screens. **Wishlisted** shows that the result belongs to a wishlist profile. Tap it to choose a profile again. **Bookmarked** tracks the separate bookmark collection.
+When viewing saved items in BCM Plus, **Open website ↗** stays together as the actions wrap on small screens. **Wishlisted** shows that the result belongs to a wishlist profile. Tap it to choose a profile again. **Bookmarked** tracks the separate bookmark collection.

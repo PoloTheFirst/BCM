@@ -157,6 +157,7 @@
 <details>
 <summary>Usage</summary>
 
+- [docs/guides/BCM_PLAY.md](guides/BCM_PLAY.md)
 - [docs/guides/DISTRIBUTION_VARIANTS.md](guides/DISTRIBUTION_VARIANTS.md)
 
 </details>
