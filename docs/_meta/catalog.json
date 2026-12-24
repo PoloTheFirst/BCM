@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "ea7dfda87c7636dde625f683518e9dd1fe411b35afc7a93b07aac8345f88fe0f",
+  "fingerprint": "783035490ff72c5637ba26c7e036cee84fac00fbd96d220f68bfcdcb0c88c4d0",
   "files": [
     {
       "path": ".agent/rules/atelier-standards.md",
@@ -634,6 +634,16 @@
       "originalPath": "ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md"
     },
     {
+      "path": "docs/guides/BCM_PLUS.md",
+      "bytes": 2911,
+      "sha256": "dfa67ed67c3ee83c8d9c70876b7a6825d1ee1bbd21f1f223e05130b572137bfe",
+      "version": "current-source",
+      "category": "usage",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained documentation/tooling"
+    },
+    {
       "path": "docs/guides/BUNDLED_PLUGINS.md",
       "bytes": 6838,
       "sha256": "acd4cb337751f4284710bbd644981772e86a74bae0d53bbbfb626ecc29e7129f",
@@ -655,8 +665,8 @@
     },
     {
       "path": "docs/guides/INSTALL.md",
-      "bytes": 7744,
-      "sha256": "2902570c7d947e2ef69e2626de3db00cea0ff275840746b3416cc535425889bd",
+      "bytes": 7894,
+      "sha256": "efd1cba22719d424a6b0a192277cc0ec7844dfd6609a3842a5450943164c5d0e",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -666,8 +676,8 @@
     },
     {
       "path": "docs/guides/USER_GUIDE.md",
-      "bytes": 57250,
-      "sha256": "d1a623f9f11f599e7c9437fa2a799cac2b48f030102fd7a3c8292d03f8e16d39",
+      "bytes": 57678,
+      "sha256": "30769790b1962b1c5d3bdf140574612d72b4cf6255e927412ca3d562e8d63edc",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",

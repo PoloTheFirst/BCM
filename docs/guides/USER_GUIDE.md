@@ -1,6 +1,6 @@
 <p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
 
-<h1 align="center">BCM user guide</h1>
+<h1 align="center">BCM Plus user guide</h1>
 
 <p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
 
@@ -23,6 +23,12 @@
 </details>
 
 BCM matches captured or selected covers against the pictures in an Excel workbook. For installation, see the [installation guide](INSTALL.md).
+
+[Follow the BCM Plus first match guide](BCM_PLUS.md) for phone and landscape setup. [Compare editions](DISTRIBUTION_VARIANTS.md#what-each-edition-contains) before switching builds.
+
+<p align="center"><a href="../ui/setup-dark.png"><img src="../ui/setup-dark.png" width="640" alt="BCM Plus on Android with the model setup screen open"></a></p>
+
+<p align="center"><em>BCM Plus · Android v3 setup on a wide display</em></p>
 
 ## Display
 

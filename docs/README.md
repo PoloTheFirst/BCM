@@ -161,6 +161,7 @@
 <details>
 <summary>Usage</summary>
 
+- [docs/guides/BCM_PLUS.md](guides/BCM_PLUS.md)
 - [docs/guides/BUNDLED_PLUGINS.md](guides/BUNDLED_PLUGINS.md)
 - [docs/guides/DISTRIBUTION_VARIANTS.md](guides/DISTRIBUTION_VARIANTS.md)
 
