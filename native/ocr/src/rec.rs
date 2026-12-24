@@ -4,7 +4,7 @@
 //!
 //! # What the model expects
 //!
-//! From `PP-OCRv6_medium_rec_onnx/inference.yml`:
+//! The PP-OCRv6 medium recogniser specifies these steps in its ONNX export’s `inference.yml` file.
 //!
 //! ```yaml
 //! PreProcess:  DecodeImage(img_mode: BGR) → RecResizeImg(image_shape: [3, 48, 320])
@@ -12,15 +12,15 @@
 //! ```
 //!
 //! `RecResizeImg` keeps the aspect ratio, scales the crop to height 48 and pads the **right** side to
-//! width 320 after the plain `(v/255 - 0.5) / 0.5` normalisation (no ImageNet mean/std here, unlike
+//! width 320 after the plain `(v/255 - 0.5) / 0.5` normalisation (no `ImageNet` mean/std here, unlike
 //! the detector). The channel order stays **BGR** because the decoder produced BGR, and the padding
-//! value is 0 — mid-grey after normalisation, which is what PaddleOCR writes.
+//! value is 0 — mid-grey after normalisation, which is what `PaddleOCR` writes.
 //!
 //! # Class layout (reconciled against the model, not assumed)
 //!
 //! The exported graph ends in `MatMul(linear_8.w_0 [192, 18710]) + bias [18710]` followed by
 //! `Softmax(axis = 2)`, so the recogniser emits **probabilities**, not logits, over 18,710 classes.
-//! Those classes are PaddleOCR's `CTCLabelDecode` index space:
+//! Those classes are `PaddleOCR`'s `CTCLabelDecode` index space:
 //!
 //! ```text
 //! class 0                CTC blank                       (`["blank"] + dict_character`)
@@ -32,6 +32,8 @@
 //! the model's own vocabulary and no class is truncated, padded or explained away. [`decode_output`]
 //! keeps refusing when the two disagree: that mismatch would otherwise turn into plausible-looking
 //! text with every character shifted.
+
+use crate::{model_scalar, pixel_index};
 
 use crate::dict::Charset;
 use crate::image::RgbaImage;
@@ -50,22 +52,25 @@ pub struct RecInput {
 }
 
 impl RecInput {
+    #[must_use]
     pub fn tensor_len(&self) -> usize {
         3 * REC_HEIGHT * REC_MAX_WIDTH
     }
 }
 
 /// Builds the recogniser tensor for one perspective-corrected crop.
+///
+/// # Errors
+/// Returns an error if either dimension of the crop is zero.
 pub fn preprocess(crop: &RgbaImage) -> Result<RecInput, String> {
     if crop.width == 0 || crop.height == 0 {
         return Err("recognition crop is empty".into());
     }
     // Aspect-preserving: height becomes 48, width follows, and anything wider than the canvas is
     // squeezed to it (PaddleOCR does the same rather than truncating the text line).
-    let ratio = crop.width as f32 / crop.height as f32;
-    let valid_width = ((REC_HEIGHT as f32 * ratio).ceil() as usize)
-        .max(1)
-        .min(REC_MAX_WIDTH);
+    let ratio = model_scalar(crop.width) / model_scalar(crop.height);
+    let valid_width =
+        pixel_index((model_scalar(REC_HEIGHT) * ratio).ceil()).clamp(1, REC_MAX_WIDTH);
     let resized = crop.resized(valid_width, REC_HEIGHT);
 
     let mut tensor = vec![0f32; 3 * REC_HEIGHT * REC_MAX_WIDTH];
@@ -75,12 +80,15 @@ pub fn preprocess(crop: &RgbaImage) -> Result<RecInput, String> {
             // BGR: the model was exported from a BGR pipeline.
             let channels = [resized.data[at + 2], resized.data[at + 1], resized.data[at]];
             for (c, value) in channels.iter().enumerate() {
-                let normalised = (*value as f32 / 255.0 - 0.5) / 0.5;
+                let normalised = (f32::from(*value) / 255.0 - 0.5) / 0.5;
                 tensor[c * REC_HEIGHT * REC_MAX_WIDTH + y * REC_MAX_WIDTH + x] = normalised;
             }
         }
     }
-    Ok(RecInput { tensor, valid_width: resized.width })
+    Ok(RecInput {
+        tensor,
+        valid_width: resized.width,
+    })
 }
 
 /// Softmax over one timestep.
@@ -124,6 +132,9 @@ fn is_probability_row(row: &[f32]) -> bool {
 /// the reported confidence is a real probability either way. `classes` must equal
 /// `charset.class_count()`; the mismatch is reported rather than papered over. A non-finite value is
 /// rejected instead of being decoded as blanks, because NaN/inf means the graph itself misbehaved.
+///
+/// # Errors
+/// Rejects empty or short tensors, non-finite scores and mismatched class counts.
 pub fn decode_output(
     logits: &[f32],
     steps: usize,
@@ -141,7 +152,10 @@ pub fn decode_output(
             classes
         ));
     }
-    if let Some(at) = logits[..steps * classes].iter().position(|v| !v.is_finite()) {
+    if let Some(at) = logits[..steps * classes]
+        .iter()
+        .position(|v| !v.is_finite())
+    {
         return Err(format!(
             "recogniser produced a non-finite score ({}) at index {at}; refusing to decode",
             logits[at]
@@ -153,7 +167,11 @@ pub fn decode_output(
             "recogniser outputs {classes} classes but the dictionary maps {expected} \
              ({} characters + blank{}); refusing to decode",
             charset.dict_len(),
-            if expected == charset.dict_len() + 2 { " + space" } else { "" }
+            if expected == charset.dict_len() + 2 {
+                " + space"
+            } else {
+                ""
+            }
         ));
     }
     let mut rows: Vec<Vec<f32>> = Vec::with_capacity(steps);
@@ -189,7 +207,11 @@ mod tests {
 
     #[test]
     fn an_empty_crop_is_rejected() {
-        let zero = RgbaImage { width: 0, height: 0, data: Vec::new() };
+        let zero = RgbaImage {
+            width: 0,
+            height: 0,
+            data: Vec::new(),
+        };
         assert!(preprocess(&zero).is_err());
     }
 
@@ -202,7 +224,10 @@ mod tests {
         // Column 100 must be padding in every channel and row.
         for c in 0..3 {
             for y in 0..REC_HEIGHT {
-                assert_eq!(input.tensor[c * REC_HEIGHT * REC_MAX_WIDTH + y * REC_MAX_WIDTH + 100], 0.0);
+                assert_eq!(
+                    input.tensor[c * REC_HEIGHT * REC_MAX_WIDTH + y * REC_MAX_WIDTH + 100],
+                    0.0
+                );
             }
         }
     }
@@ -221,8 +246,14 @@ mod tests {
         // Pure red rgba(255,0,0): B=0, G=0, R=255 -> channel 0 = -1, channel 2 = +1.
         let crop = preprocess(&filled(48, 48, [255, 0, 0, 255])).unwrap();
         let plane = REC_HEIGHT * REC_MAX_WIDTH;
-        assert!((crop.tensor[0] + 1.0).abs() < 1e-6, "blue plane comes from byte 2");
-        assert!((crop.tensor[2 * plane] - 1.0).abs() < 1e-6, "red plane comes from byte 0");
+        assert!(
+            (crop.tensor[0] + 1.0).abs() < 1e-6,
+            "blue plane comes from byte 2"
+        );
+        assert!(
+            (crop.tensor[2 * plane] - 1.0).abs() < 1e-6,
+            "red plane comes from byte 0"
+        );
     }
 
     #[test]
@@ -241,8 +272,11 @@ mod tests {
     #[test]
     fn decoding_rejects_a_class_count_that_does_not_match_the_dictionary() {
         let cs = charset(); // 5 classes
-        let err = decode_output(&vec![0.0; 10 * 4], 10, 4, &cs).unwrap_err();
-        assert!(err.contains('4') && err.contains('5'), "message names both counts: {err}");
+        let err = decode_output(&[0.0; 10 * 4], 10, 4, &cs).unwrap_err();
+        assert!(
+            err.contains('4') && err.contains('5'),
+            "message names both counts: {err}"
+        );
     }
 
     #[test]
@@ -262,7 +296,10 @@ mod tests {
         }
         let (text, confidence) = decode_output(&logits, steps, classes, &cs).unwrap();
         assert_eq!(text, "abあ");
-        assert!(confidence > 0.9, "softmax of a dominant logit is close to 1: {confidence}");
+        assert!(
+            confidence > 0.9,
+            "softmax of a dominant logit is close to 1: {confidence}"
+        );
     }
 
     #[test]
@@ -290,7 +327,10 @@ mod tests {
         probs[5..10].copy_from_slice(&[1.0, 0.0, 0.0, 0.0, 0.0]); // blank
         let (text, confidence) = decode_output(&probs, steps, classes, &cs).unwrap();
         assert_eq!(text, "a");
-        assert!((confidence - 0.90).abs() < 1e-6, "confidence is the row's own probability: {confidence}");
+        assert!(
+            (confidence - 0.90).abs() < 1e-6,
+            "confidence is the row's own probability: {confidence}"
+        );
     }
 
     #[test]
@@ -301,7 +341,10 @@ mod tests {
             let mut logits = vec![0f32; steps * classes];
             logits[classes + 1] = bad;
             let err = decode_output(&logits, steps, classes, &cs).expect_err("must refuse");
-            assert!(err.contains("non-finite"), "the error names the cause: {err}");
+            assert!(
+                err.contains("non-finite"),
+                "the error names the cause: {err}"
+            );
         }
     }
 
@@ -315,4 +358,3 @@ mod tests {
         assert_eq!(decode_output(&logits, steps, classes, &cs).unwrap().0, "b");
     }
 }
-

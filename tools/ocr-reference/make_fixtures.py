@@ -34,7 +34,7 @@ def _font(path: str, size: int) -> ImageFont.FreeTypeFont:
 
 def _art_background(seed: int, soft: bool = True) -> Image.Image:
     """A dark cover with coloured blobs and a little grain: text over illustration, not on paper."""
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311  # Seeded deterministic art fixture, unrelated to security.
     img = Image.new("RGB", SIZE, (26, 28, 38))
     draw = ImageDraw.Draw(img)
     for _ in range(26):
@@ -68,8 +68,8 @@ def _paste_text(img, text, font_path, font_size, xy, fill, seed, angle=0.0, stro
     """Pastes one text line and returns its axis-aligned box in image coordinates."""
     font = _font(font_path, font_size)
     probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
-    l, t, r, b = probe.textbbox((0, 0), text, font=font, stroke_width=stroke)
-    w, h = r - l + 8, b - t + 8
+    left, top, right, bottom = probe.textbbox((0, 0), text, font=font, stroke_width=stroke)
+    w, h = right - left + 8, bottom - top + 8
     layer = _text_layer((w, h), text, font, fill, (12, 12, 16, 235), stroke)
     if angle:
         layer = layer.rotate(angle, resample=Image.BICUBIC, expand=True)
@@ -115,12 +115,11 @@ def fixture_ja_rotated() -> tuple[Image.Image, dict]:
     }
 
 
-
 def fixture_ja_decorative() -> tuple[Image.Image, dict]:
     """Scattered, multi-coloured characters: the reported cover's hardest feature."""
     img = _art_background(14)
     text = "じれったい"
-    rng = random.Random(141)
+    rng = random.Random(141)  # noqa: S311  # Seeded deterministic art fixture, unrelated to security.
     colours = [(255, 230, 90), (255, 140, 170), (140, 240, 255), (255, 255, 255), (180, 255, 170)]
     x, y = 70, 250
     boxes = []
@@ -128,8 +127,15 @@ def fixture_ja_decorative() -> tuple[Image.Image, dict]:
         size = rng.randrange(48, 76)
         angle = rng.randrange(-12, 13)
         box = _paste_text(
-            img, ch, FONT_JA, size, (x, y + rng.randrange(-18, 18)),
-            rng.choice(colours), seed=141, angle=float(angle), stroke=2,
+            img,
+            ch,
+            FONT_JA,
+            size,
+            (x, y + rng.randrange(-18, 18)),
+            rng.choice(colours),
+            seed=141,
+            angle=float(angle),
+            stroke=2,
         )
         boxes.append(box)
         x += size + rng.randrange(4, 16)
@@ -139,8 +145,17 @@ def fixture_ja_decorative() -> tuple[Image.Image, dict]:
         "title": text,
         # One region: the engine reads the scattered characters as a single line, so scoring them
         # per character would punish a correct read. The per-character boxes stay for inspection.
-        "regions": [{"text": text, "box": [min(b[0] for b in boxes), min(b[1] for b in boxes),
-                                           max(b[2] for b in boxes), max(b[3] for b in boxes)]}],
+        "regions": [
+            {
+                "text": text,
+                "box": [
+                    min(b[0] for b in boxes),
+                    min(b[1] for b in boxes),
+                    max(b[2] for b in boxes),
+                    max(b[3] for b in boxes),
+                ],
+            }
+        ],
         "character_boxes": boxes,
     }
 
@@ -203,12 +218,13 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    truth = {"generator": "tools/ocr-reference/make_fixtures.py", "fixtures": []}
+    fixtures: list[dict] = []
+    truth = {"generator": "tools/ocr-reference/make_fixtures.py", "fixtures": fixtures}
     for name, build in FIXTURES.items():
         img, meta = build()
         path = out / f"{name}.png"
         img.save(path)
-        truth["fixtures"].append({"name": name, "file": str(path), "image_size": list(img.size), **meta})
+        fixtures.append({"name": name, "file": str(path), "image_size": list(img.size), **meta})
         print(f"{name:14s} {img.size} {len(meta['regions'])} region(s) -> {path}")
 
     (out / "truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=2), encoding="utf-8")

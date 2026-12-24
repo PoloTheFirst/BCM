@@ -41,6 +41,10 @@ test_excel/doujin.xlsx
 # committed, never pushed and never packaged: `app/build.gradle.kts` reads it at build time and writes
 # the generated configuration into the module's build directory, not into the APK.
 /.env
+/.env.*
+!/.env.example
+!/.env.sample
+!/.env.template
 
 # Generated at build time from the git-ignored `.env` above (see `generateAzureAppConfig` in
 # app/build.gradle.kts). It is a *packaged* MSAL resource — public application identifiers only —
@@ -49,3 +53,14 @@ app/src/main/res/raw/msal_config_default.json
 
 # Private documentation migration snapshots/journals (never commit).
 /.documentation-backups/
+
+# Keep local certificate and key files out of Git.
+*.pem
+*.key
+*.jks
+*.keystore
+*.p12
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+!.dev.vars.template

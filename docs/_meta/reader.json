@@ -47,7 +47,5 @@
       "Changelog",
       "../CHANGELOG.md"
     ]
-  ],
-  "history_link": true,
-  "preview": "3.0.0-dev.9"
+  ]
 }

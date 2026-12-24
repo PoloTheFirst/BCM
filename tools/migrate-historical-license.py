@@ -28,10 +28,10 @@ from __future__ import annotations
 import argparse
 import csv
 import os
-import subprocess
-import sys
 import tempfile
 from pathlib import Path
+
+import git_runner
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "docs/history/cross-version/licensing/evidence/gpl-v3-retag-report.csv"
@@ -42,14 +42,30 @@ IDENTIFIER = "SPDX-License-Identifier: GPL-3.0-or-later"
 CANONICAL_LICENSE_BLOB = "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
 
 LINE_STYLES = {
-    ".kt": "//", ".kts": "//", ".rs": "//", ".java": "//", ".js": "//", ".ts": "//",
-    ".py": "#", ".ps1": "#", ".sh": "#", ".pro": "#", ".yaml": "#", ".yml": "#",
+    ".kt": "//",
+    ".kts": "//",
+    ".rs": "//",
+    ".java": "//",
+    ".js": "//",
+    ".ts": "//",
+    ".py": "#",
+    ".ps1": "#",
+    ".sh": "#",
+    ".pro": "#",
+    ".yaml": "#",
+    ".yml": "#",
 }
 EXCLUDED_PREFIXES = (".idea/", "gradle/", "BookCoverMatcher-QA/", "app/src/test/resources/fixtures/")
 EXCLUDED_FILES = {
-    "gradlew", "gradlew.bat", "native/ocr/Cargo.lock", "app/release/output-metadata.json",
-    "app/src/main/assets/models/openclip_image.json", "native/ocr/assets/ppocrv6_dict.txt",
-    "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
+    "gradlew",
+    "gradlew.bat",
+    "native/ocr/Cargo.lock",
+    "app/release/output-metadata.json",
+    "app/src/main/assets/models/openclip_image.json",
+    "native/ocr/assets/ppocrv6_dict.txt",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
 }
 LICENSE_FILES = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 
@@ -57,17 +73,27 @@ LICENSE_FILES = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 SYNTHETIC_COVER = "app/src/androidTest/assets/cover.jpg"
 SYNTHETIC_WORKBOOK = "test_excel/synthetic_catalog.xlsx"
 SYNTHETIC_PAGES = {
-    "dlsite": ("app/src/test/resources/fixtures/dlsite_books_search.html",
-               "app/src/test/resources/fixtures/dlsite_books_empty.html"),
-    "melonbooks": ("app/src/test/resources/fixtures/melonbooks_search.html",
-                   "app/src/test/resources/fixtures/melonbooks_empty.html"),
+    "dlsite": (
+        "app/src/test/resources/fixtures/dlsite_books_search.html",
+        "app/src/test/resources/fixtures/dlsite_books_empty.html",
+    ),
+    "melonbooks": (
+        "app/src/test/resources/fixtures/melonbooks_search.html",
+        "app/src/test/resources/fixtures/melonbooks_empty.html",
+    ),
 }
 
 
 def git(*args, env=None, stdin=None):
-    result = subprocess.run(
-        ["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
-        env=env, input=stdin, check=False,
+    result = git_runner.run(
+        [*args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+        input=stdin,
+        check=False,
     )
     if result.returncode != 0:
         raise SystemExit("git " + " ".join(args) + " failed: " + result.stderr.strip())
@@ -100,8 +126,8 @@ def with_header(path, text, style):
 def read_blobs(shas):
     if not shas:
         return {}
-    out = subprocess.run(
-        ["git", "cat-file", "--batch"],
+    out = git_runner.run(
+        ["cat-file", "--batch"],
         input=("\n".join(shas) + "\n").encode(),
         capture_output=True,
         check=True,
@@ -127,15 +153,19 @@ def write_blobs(contents):
             path = Path(directory) / ("blob" + str(index))
             path.write_bytes(body)
             paths.append(str(path))
-        out = subprocess.run(
-            ["git", "hash-object", "-w", "--stdin-paths"],
-            input="\n".join(paths) + "\n", capture_output=True, text=True, encoding="utf-8", check=True,
+        out = git_runner.run(
+            ["hash-object", "-w", "--stdin-paths"],
+            input="\n".join(paths) + "\n",
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
         ).stdout
     return out.split()
 
 
 def git_bytes(*args):
-    result = subprocess.run(["git", *args], capture_output=True, check=False)
+    result = git_runner.run([*args], capture_output=True, check=False)
     if result.returncode != 0:
         raise SystemExit("git " + " ".join(args) + " failed: " + result.stderr.decode(errors="replace"))
     return result.stdout
@@ -143,8 +173,10 @@ def git_bytes(*args):
 
 def is_asset_candidate(path):
     name = Path(path).name.lower()
-    return name == "cover.jpg" or name == "doujin.xlsx" or (
-        name.endswith(".html") and "/fixtures/" in path.replace("\\", "/")
+    return (
+        name == "cover.jpg"
+        or name == "doujin.xlsx"
+        or (name.endswith(".html") and "/fixtures/" in path.replace("\\", "/"))
     )
 
 
@@ -204,11 +236,17 @@ def migrate_tag(tag, apply, license_shas, synth):
 
     headers = len(changed) - len(substituted)
     if compliant and not changed:
-        return {"tag": tag, "commit": commit, "new": commit, "headers": 0,
-                "substituted": "", "result": "already compliant"}
+        return {
+            "tag": tag,
+            "commit": commit,
+            "new": commit,
+            "headers": 0,
+            "substituted": "",
+            "result": "already compliant",
+        }
 
     written = write_blobs([body for _mode, _path, body in changed])
-    updates = [(mode, sha, path) for (mode, path, _body), sha in zip(changed, written)]
+    updates = [(mode, sha, path) for (mode, path, _body), sha in zip(changed, written, strict=False)]
     for name in LICENSE_FILES:
         if existing.get(name) != license_shas[name]:
             updates.append(("100644", license_shas[name], name))
@@ -227,20 +265,23 @@ def migrate_tag(tag, apply, license_shas, synth):
             after[path] = sha
         refused = [(path, sha) for _mode, sha, path in updates if after.get(path) != sha]
         if refused:
-            raise SystemExit("%s: the temporary index refused %d of %d update(s): %r"
-                             % (tag, len(refused), len(updates), refused[:3]))
+            raise SystemExit(
+                f"{tag!s}: the temporary index refused {len(refused):d} of {len(updates):d} update(s): {refused[:3]!r}"
+            )
         new_tree = git("write-tree", env=env).strip()
 
     if new_tree == tree:
-        raise SystemExit("%s: write-tree returned the original tree %s although %d path(s) changed"
-                         % (tag, tree, len(updates)))
+        raise SystemExit(
+            f"{tag!s}: write-tree returned the original tree {tree!s} although {len(updates):d} path(s) changed"
+        )
     if git("rev-parse", new_tree + ":LICENSE").strip() != CANONICAL_LICENSE_BLOB:
-        raise SystemExit("%s: the new tree does not carry the canonical LICENSE blob" % tag)
+        raise SystemExit(f"{tag}: the new tree does not carry the canonical LICENSE blob")
 
     message = (
         "licensing: GPL-3.0-or-later for " + tag + "\n\n"
         "Adds the canonical GPLv3 LICENSE, NOTICE and THIRD_PARTY_NOTICES.md, and the\n"
-        "SPDX-License-Identifier: GPL-3.0-or-later header on " + str(headers)
+        "SPDX-License-Identifier: GPL-3.0-or-later header on "
+        + str(headers)
         + " project-owned file(s)\nof this release snapshot. No application code or behaviour is changed.\n"
     )
     if substituted:
@@ -250,22 +291,43 @@ def migrate_tag(tag, apply, license_shas, synth):
             "ever established for them. Generated by tools/make-synthetic-fixtures.py.\n"
         )
     if not apply:
-        return {"tag": tag, "commit": commit, "new": "(dry-run)", "headers": headers,
-                "substituted": " ".join(substituted), "result": "would migrate"}
+        return {
+            "tag": tag,
+            "commit": commit,
+            "new": "(dry-run)",
+            "headers": headers,
+            "substituted": " ".join(substituted),
+            "result": "would migrate",
+        }
 
     original_message = ""
     if git("cat-file", "-t", "refs/tags/" + tag).strip() == "tag":
         parts = git("cat-file", "-p", "refs/tags/" + tag).split("\n\n", 1)
         original_message = parts[1].strip() if len(parts) > 1 else ""
     new_commit = git(
-        "-c", "user.name=BookCoverMatcher licensing",
-        "-c", "user.email=licensing@bookcovermatcher.invalid",
-        "commit-tree", new_tree, "-p", commit, "-m", message,
+        "-c",
+        "user.name=BookCoverMatcher licensing",
+        "-c",
+        "user.email=licensing@bookcovermatcher.invalid",
+        "commit-tree",
+        new_tree,
+        "-p",
+        commit,
+        "-m",
+        message,
     ).strip()
-    tag_message = message + ("\nOriginal tag message:\n" + original_message + "\n" if original_message else "")
+    tag_message = message + (
+        "\nOriginal tag message:\n" + original_message + "\n" if original_message else ""
+    )
     git("tag", "-f", "-a", tag, new_commit, "-m", tag_message.strip())
-    return {"tag": tag, "commit": commit, "new": new_commit, "headers": headers,
-            "substituted": " ".join(substituted), "result": "migrated"}
+    return {
+        "tag": tag,
+        "commit": commit,
+        "new": new_commit,
+        "headers": headers,
+        "substituted": " ".join(substituted),
+        "result": "migrated",
+    }
 
 
 def load_synthetic():
@@ -280,8 +342,9 @@ def load_synthetic():
     return {
         "cover": read(SYNTHETIC_COVER),
         "workbook": read(SYNTHETIC_WORKBOOK),
-        "pages": {provider: (read(search), read(empty))
-                  for provider, (search, empty) in SYNTHETIC_PAGES.items()},
+        "pages": {
+            provider: (read(search), read(empty)) for provider, (search, empty) in SYNTHETIC_PAGES.items()
+        },
     }
 
 
@@ -297,29 +360,57 @@ def main():
     tags = sorted(args.tag or git("tag", "--list").split())
     rows = [migrate_tag(tag, args.apply, license_shas, synth) for tag in tags]
 
-    print("%-18s %-10s %-10s %5s  %-16s %s" % ("tag", "original", "new", "hdrs", "result", "assets"))
+    print(
+        "{!s:<18} {!s:<10} {!s:<10} {!s:>5}  {!s:<16} {!s}".format(
+            "tag", "original", "new", "hdrs", "result", "assets"
+        )
+    )
     for row in rows:
         assets = len(row["substituted"].split()) if row["substituted"] else 0
-        print("%-18s %-10s %-10s %5d  %-16s %d" % (
-            row["tag"], row["commit"][:9], str(row["new"])[:9], row["headers"], row["result"], assets))
+        print(
+            "{!s:<18} {!s:<10} {!s:<10} {:>5d}  {!s:<16} {:d}".format(
+                row["tag"], row["commit"][:9], str(row["new"])[:9], row["headers"], row["result"], assets
+            )
+        )
 
     if args.apply:
         report = Path(args.report)
         report.parent.mkdir(parents=True, exist_ok=True)
         with report.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
-            writer.writerow(["tag", "original_commit", "licensing_commit", "license_blob",
-                             "license_sha256", "spdx_headers", "substituted_assets", "result"])
+            writer.writerow(
+                [
+                    "tag",
+                    "original_commit",
+                    "licensing_commit",
+                    "license_blob",
+                    "license_sha256",
+                    "spdx_headers",
+                    "substituted_assets",
+                    "result",
+                ]
+            )
             for row in rows:
-                writer.writerow([
-                    row["tag"], row["commit"], row["new"], CANONICAL_LICENSE_BLOB,
-                    "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
-                    row["headers"], row["substituted"], row["result"],
-                ])
+                writer.writerow(
+                    [
+                        row["tag"],
+                        row["commit"],
+                        row["new"],
+                        CANONICAL_LICENSE_BLOB,
+                        "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+                        row["headers"],
+                        row["substituted"],
+                        row["result"],
+                    ]
+                )
         print("\nreport: " + str(report))
 
     moved = [row for row in rows if row["result"] in ("migrated", "would migrate")]
-    print("\n%d of %d tag(s) %s" % (len(moved), len(rows), "migrated" if args.apply else "need migration"))
+    print(
+        "\n{:d} of {:d} tag(s) {!s}".format(
+            len(moved), len(rows), "migrated" if args.apply else "need migration"
+        )
+    )
     return 0
 
 

@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "app/src/test/resources/fixtures"
 
 DL_ITEMS = [
-    ("RJ01000001", "架空の書名 第一巻 ～テスト用の副題～", "見本サークル甲", "924", "円"),
+    ("RJ01000001", "架空の書名 第一巻 ～テスト用の副題～", "見本サークル甲", "924", "円"),  # noqa: RUF001  # Preserve the full-width Japanese fixture title.
     ("RJ01000002", "架空の書名 第二巻【全年齢版】", "見本サークル乙", "1,320", "円"),
     ("RJ01000003", "架空の書名 第三巻 -サンプル編-", "見本サークル丙", "770", "円"),
 ]
@@ -49,8 +49,12 @@ def dlsite_item(product_id: str, title: str, circle: str, amount: str, currency:
         '<thumb-with-ng-filter-block ref="popup_img" '
         'link="https://www.dlsite.com/books/work/=/product_id/' + product_id + '.html" '
         ":thumb-candidates=\"['//img.dlsite.jp/resize/images2/work/doujin/synthetic/"
-        + product_id + "_img_main_240x240.webp','//img.dlsite.jp/resize/images2/work/doujin/synthetic/"
-        + product_id + "_img_main_240x240.jpg']\" :use-filter=\"true\" alt=\"" + title + "\" >"
+        + product_id
+        + "_img_main_240x240.webp','//img.dlsite.jp/resize/images2/work/doujin/synthetic/"
+        + product_id
+        + '_img_main_240x240.jpg\']" :use-filter="true" alt="'
+        + title
+        + '" >'
         "</thumb-with-ng-filter-block></div></dt>"
         '<dd class="work_category_free_sample"><div class="work_category type_SLN type_free_sample">'
         '<a href="https://www.dlsite.com/books/fsr/=/work_type/SLN">見本分類</a></div></dd>'
@@ -58,7 +62,8 @@ def dlsite_item(product_id: str, title: str, circle: str, amount: str, currency:
         '<a href="https://www.dlsite.com/books/work/=/product_id/' + product_id + '.html" '
         'title="' + title + '">' + title + "</a></div></dd>"
         '<dd class="maker_name"><a href="https://www.dlsite.com/books/circle/profile/=/maker_id/RG00000000.html">'
-        + circle + "</a></dd>"
+        + circle
+        + "</a></dd>"
         '<dd class="work_price_wrap">\n<span class="work_price  ">\n  <span class="work_price_parts">\n'
         '    <span class="work_price_prefix"></span>\n'
         '    <span class="work_price_base">' + amount + "</span>\n"
@@ -69,14 +74,14 @@ def dlsite_item(product_id: str, title: str, circle: str, amount: str, currency:
 
 
 def dlsite_page(items: list[str], empty: bool) -> str:
-    inner = "" if items else ""
     return (
         '<div id="search_result_list">\n<div id="search_result_img_box_wrapper">\n'
-        '<ul id="search_result_img_box" class="n_worklist">\n'
-        + "\n".join(items) + "\n"
+        '<ul id="search_result_img_box" class="n_worklist">\n' + "\n".join(items) + "\n"
         "</ul>\n</div>\n"
         + ('<p class="search_result_empty">見本検索結果なし</p>\n' if empty else "")
-        + "</div>\n" + LICENCE_NOTE + "\n"
+        + "</div>\n"
+        + LICENCE_NOTE
+        + "\n"
     )
 
 
@@ -87,7 +92,8 @@ def melonbooks_item(product_id: str, title: str, people: list[str], price: str) 
     blocks = "".join(
         '<p class="search-item-author-author">'
         '<a href="https://www.melonbooks.co.jp/search/search.php?mode=search&name=sample">'
-        + person + "</a></p>\n"
+        + person
+        + "</a></p>\n"
         for person in people
     )
     # The markup carries `&amp;`, exactly as a shop page would, so the entity-decoding path is real.
@@ -98,11 +104,18 @@ def melonbooks_item(product_id: str, title: str, people: list[str], price: str) 
         '<div class="item-main">\n'
         '<div class="item-img"><img src="//www.melonbooks.co.jp/resize_image.php?image=now_printing.jpeg" '
         'data-src="//melonbooks.akamaized.net/user_data/packages/resize_image.php?image=synthetic_'
-        + product_id + '.jpg" alt="' + html_title + '"></div>\n'
+        + product_id
+        + '.jpg" alt="'
+        + html_title
+        + '"></div>\n'
         '<div class="item-info">\n'
-        '<p class="item-ttl product_title">' + html_title + "</p>\n"
-        + blocks +
-        '<p class="item-price">' + price + "</p>\n"
+        '<p class="item-ttl product_title">'
+        + html_title
+        + "</p>\n"
+        + blocks
+        + '<p class="item-price">'
+        + price
+        + "</p>\n"
         "</div>\n</div>\n</a>\n</li>"
     )
 
@@ -110,11 +123,12 @@ def melonbooks_item(product_id: str, title: str, people: list[str], price: str) 
 def melonbooks_page(items: list[str], empty: bool) -> str:
     return (
         "<html>\n<head><title>見本検索結果</title></head>\n<body>\n"
-        '<div class="item-list">\n<ul>\n'
-        + "\n".join(items) + "\n"
+        '<div class="item-list">\n<ul>\n' + "\n".join(items) + "\n"
         "</ul>\n</div>\n"
         + ('<p class="no-hit">見本検索結果なし</p>\n' if empty else "")
-        + "</body>\n</html>\n" + LICENCE_NOTE + "\n"
+        + "</body>\n</html>\n"
+        + LICENCE_NOTE
+        + "\n"
     )
 
 
@@ -133,8 +147,12 @@ def write_cover(path: Path) -> int:
     draw.rectangle([40, 340, 560, 470], fill=(198, 60, 52))
     draw.rectangle([40, 510, 560, 760], fill=(240, 236, 226), outline=(30, 34, 40), width=3)
     for x, y, text in [
-        (70, 120, "SYNTHETIC"), (70, 200, "TEST COVER"), (60, 380, "BOOK COVER"),
-        (60, 440, "MATCHER"), (70, 560, "SAMPLE 1"), (70, 620, "NOT A REAL BOOK"),
+        (70, 120, "SYNTHETIC"),
+        (70, 200, "TEST COVER"),
+        (60, 380, "BOOK COVER"),
+        (60, 440, "MATCHER"),
+        (70, 560, "SAMPLE 1"),
+        (70, 620, "NOT A REAL BOOK"),
         (70, 680, "GPL 3.0 OR LATER"),
     ]:
         draw.text((x, y), text, fill=(255, 255, 255) if y < 500 else (30, 34, 40))
@@ -147,42 +165,132 @@ SPREADSHEETML_NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/
 REL_NS = 'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"'
 REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
 COLUMNS = [
-    "管理番号", "タイトル", "サークル", "作者", "種別", "状態", "発行日", "ページ数", "価格", "通貨",
-    "URL", "メモ", "タグ1", "タグ2", "タグ3", "評価", "棚", "シリーズ", "巻", "版", "入手元",
-    "購入日", "サイズ", "備考",
+    "管理番号",
+    "タイトル",
+    "サークル",
+    "作者",
+    "種別",
+    "状態",
+    "発行日",
+    "ページ数",
+    "価格",
+    "通貨",
+    "URL",
+    "メモ",
+    "タグ1",
+    "タグ2",
+    "タグ3",
+    "評価",
+    "棚",
+    "シリーズ",
+    "巻",
+    "版",
+    "入手元",
+    "購入日",
+    "サイズ",
+    "備考",
 ]
 NUMERIC = {"発行日", "購入日", "ページ数", "価格", "評価", "巻"}
 RECORDS = [
-    ["S-0001", "見本タイトル 第一巻", "見本サークル甲", "見本 著者一", "同人誌", "未読", "46000",
-     "24", "924", "JPY", "https://example.invalid/w/1", "見本メモ 1", "タグA", "タグB", "", "4",
-     "棚1", "見本シリーズ", "1", "初版", "見本店", "46010", "A5", ""],
-    ["S-0002", "見本タイトル 第二巻", "見本サークル乙", "見本 著者二", "同人誌", "既読", "46030",
-     "32", "1320", "JPY", "https://example.invalid/w/2", "見本メモ 2", "タグB", "", "", "5", "棚2",
-     "見本シリーズ", "2", "初版", "見本店", "46040", "A5", "重複候補"],
-    ["S-0003", "見本タイトル 第三巻", "見本サークル丙", "見本 著者三", "同人誌", "未読", "46060",
-     "16", "770", "JPY", "https://example.invalid/w/3", "見本メモ 3", "タグC", "タグA", "", "", "3",
-     "棚1", "", "1", "初版", "見本店", "46070", "B6", ""],
+    [
+        "S-0001",
+        "見本タイトル 第一巻",
+        "見本サークル甲",
+        "見本 著者一",
+        "同人誌",
+        "未読",
+        "46000",
+        "24",
+        "924",
+        "JPY",
+        "https://example.invalid/w/1",
+        "見本メモ 1",
+        "タグA",
+        "タグB",
+        "",
+        "4",
+        "棚1",
+        "見本シリーズ",
+        "1",
+        "初版",
+        "見本店",
+        "46010",
+        "A5",
+        "",
+    ],
+    [
+        "S-0002",
+        "見本タイトル 第二巻",
+        "見本サークル乙",
+        "見本 著者二",
+        "同人誌",
+        "既読",
+        "46030",
+        "32",
+        "1320",
+        "JPY",
+        "https://example.invalid/w/2",
+        "見本メモ 2",
+        "タグB",
+        "",
+        "",
+        "5",
+        "棚2",
+        "見本シリーズ",
+        "2",
+        "初版",
+        "見本店",
+        "46040",
+        "A5",
+        "重複候補",
+    ],
+    [
+        "S-0003",
+        "見本タイトル 第三巻",
+        "見本サークル丙",
+        "見本 著者三",
+        "同人誌",
+        "未読",
+        "46060",
+        "16",
+        "770",
+        "JPY",
+        "https://example.invalid/w/3",
+        "見本メモ 3",
+        "タグC",
+        "タグA",
+        "",
+        "",
+        "3",
+        "棚1",
+        "",
+        "1",
+        "初版",
+        "見本店",
+        "46070",
+        "B6",
+        "",
+    ],
 ]
 
 
 def _sheet_xml() -> str:
     def inline(ref: str, text: str) -> str:
         escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        return '<c r="%s" t="inlineStr"><is><t>%s</t></is></c>' % (ref, escaped)
+        return f'<c r="{ref}" t="inlineStr"><is><t>{escaped}</t></is></c>'
 
-    rows = ['<row r="1">' + "".join(
-        inline("%s1" % column, column) for column in COLUMNS) + "</row>"]
+    rows = ['<row r="1">' + "".join(inline(f"{column}1", column) for column in COLUMNS) + "</row>"]
     for offset, record in enumerate(RECORDS, start=2):
         cells = []
-        for column, value in zip(COLUMNS, record):
+        for column, value in zip(COLUMNS, record, strict=False):
             if value == "":
                 continue
-            ref = "%s%d" % (column, offset)
+            ref = f"{column!s}{offset:d}"
             if value.isdigit() and column in NUMERIC:
-                cells.append('<c r="%s"><v>%s</v></c>' % (ref, value))
+                cells.append(f'<c r="{ref}"><v>{value}</v></c>')
             else:
                 cells.append(inline(ref, value))
-        rows.append('<row r="%d">' % offset + "".join(cells) + "</row>")
+        rows.append(f'<row r="{offset:d}">' + "".join(cells) + "</row>")
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
         "<worksheet " + SPREADSHEETML_NS + ' xmlns:r="' + REL_TYPE + '">\n'
@@ -193,11 +301,13 @@ def _sheet_xml() -> str:
 
 def _rels(entries: list) -> str:
     body = "".join(
-        '<Relationship Id="rId%d" Type="%s%s" Target="%s"/>' % (index, REL_TYPE, kind, target)
+        f'<Relationship Id="rId{index:d}" Type="{REL_TYPE!s}{kind!s}" Target="{target!s}"/>'
         for index, (kind, target) in enumerate(entries, start=1)
     )
-    return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-            "<Relationships " + REL_NS + ">" + body + "</Relationships>")
+    return (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+        "<Relationships " + REL_NS + ">" + body + "</Relationships>"
+    )
 
 
 def _workbook_parts(image: bytes) -> list:
@@ -208,42 +318,50 @@ def _workbook_parts(image: bytes) -> list:
         "/xl/comments1.xml": "spreadsheetml.comments+xml",
     }
     content_types = "".join(
-        '<Override PartName="%s" ContentType="application/vnd.openxmlformats-officedocument.%s"/>'
-        % (name, kind) for name, kind in overrides.items()
+        f'<Override PartName="{name}" ContentType="application/vnd.openxmlformats-officedocument.{kind}"/>'
+        for name, kind in overrides.items()
     )
     return [
-        ("[Content_Types].xml",
-         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-         '<Default Extension="xml" ContentType="application/xml"/>'
-         '<Default Extension="png" ContentType="image/png"/>' + content_types + "</Types>"),
+        (
+            "[Content_Types].xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Default Extension="png" ContentType="image/png"/>' + content_types + "</Types>",
+        ),
         ("_rels/.rels", _rels([("officeDocument", "xl/workbook.xml")])),
-        ("xl/workbook.xml",
-         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-         "<workbook " + SPREADSHEETML_NS + ' xmlns:r="' + REL_TYPE + '">'
-         '<sheets><sheet name="LIST" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+        (
+            "xl/workbook.xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            "<workbook " + SPREADSHEETML_NS + ' xmlns:r="' + REL_TYPE + '">'
+            '<sheets><sheet name="LIST" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        ),
         ("xl/_rels/workbook.xml.rels", _rels([("worksheet", "worksheets/sheet1.xml")])),
         ("xl/worksheets/sheet1.xml", _sheet_xml()),
         ("xl/worksheets/_rels/sheet1.xml.rels", _rels([("drawing", "../drawings/drawing1.xml")])),
-        ("xl/drawings/drawing1.xml",
-         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-         '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
-         'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="' + REL_TYPE + '">'
-         "<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff>"
-         "<xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>"
-         '<xdr:ext cx="914400" cy="914400"/><xdr:pic><xdr:nvPicPr>'
-         '<xdr:cNvPr id="2" name="synthetic-cover.png"/><xdr:cNvPicPr/></xdr:nvPicPr>'
-         '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
-         '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm>'
-         '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>'
-         "<xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>"),
+        (
+            "xl/drawings/drawing1.xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+            'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="' + REL_TYPE + '">'
+            "<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff>"
+            "<xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>"
+            '<xdr:ext cx="914400" cy="914400"/><xdr:pic><xdr:nvPicPr>'
+            '<xdr:cNvPr id="2" name="synthetic-cover.png"/><xdr:cNvPicPr/></xdr:nvPicPr>'
+            '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
+            '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm>'
+            '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>'
+            "<xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>",
+        ),
         ("xl/drawings/_rels/drawing1.xml.rels", _rels([("image", "../media/image1.png")])),
-        ("xl/comments1.xml",
-         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-         "<comments " + SPREADSHEETML_NS + "><authors><author>synthetic</author></authors>"
-         '<commentList><comment ref="C2" authorId="0"><text><r><t>見本コメント</t></r></text>'
-         "</comment></commentList></comments>"),
+        (
+            "xl/comments1.xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            "<comments " + SPREADSHEETML_NS + "><authors><author>synthetic</author></authors>"
+            '<commentList><comment ref="C2" authorId="0"><text><r><t>見本コメント</t></r></text>'
+            "</comment></commentList></comments>",
+        ),
         ("xl/media/image1.png", image),
     ]
 
@@ -252,7 +370,7 @@ def write_workbook(path: Path) -> int:
     """A compact synthetic catalogue workbook the production reader can open.
 
     Reproduces the structure the reader and the comment/image scanner walk — a `LIST` sheet with the
-    24 columns A–X, a header row plus three records, date columns as serial numbers, a hyperlink, an
+    24 columns A through X, a header row plus three records, date columns as serial numbers, a hyperlink, an
     embedded PNG behind a drawing anchor and a comment part — with invented titles and dates only.
     """
     import zipfile
@@ -286,11 +404,9 @@ def targets() -> list:
     dlsite_items = [dlsite_item(*item) for item in DL_ITEMS]
     melon_items = [melonbooks_item(*item) for item in MB_ITEMS]
     return [
-        (FIXTURES / "dlsite_books_search.html",
-         dlsite_page(dlsite_items, empty=False).encode("utf-8")),
+        (FIXTURES / "dlsite_books_search.html", dlsite_page(dlsite_items, empty=False).encode("utf-8")),
         (FIXTURES / "dlsite_books_empty.html", dlsite_page([], empty=True).encode("utf-8")),
-        (FIXTURES / "melonbooks_search.html",
-         melonbooks_page(melon_items, empty=False).encode("utf-8")),
+        (FIXTURES / "melonbooks_search.html", melonbooks_page(melon_items, empty=False).encode("utf-8")),
         (FIXTURES / "melonbooks_empty.html", melonbooks_page([], empty=True).encode("utf-8")),
     ]
 
@@ -312,23 +428,22 @@ def main() -> int:
         workbook_file = scratch / "synthetic_catalog.xlsx"
         write_cover(cover_file)
         write_workbook(workbook_file)
-        entries = list(targets()) + [
-            (cover, cover_file.read_bytes()),
-            (workbook, workbook_file.read_bytes()),
-        ]
+        entries = [*list(targets()), (cover, cover_file.read_bytes()), (workbook, workbook_file.read_bytes())]
 
-    print("%-52s %10s  %s" % ("path", "bytes", "sha256"))
+    print("{!s:<52} {!s:>10}  {!s}".format("path", "bytes", "sha256"))
     for path, body in entries:
         digest = hashlib.sha256(body).hexdigest()
-        print("%-52s %10d  %s" % (str(path.relative_to(ROOT)).replace("\\", "/"), len(body), digest[:16]))
+        print(
+            "{!s:<52} {:>10d}  {!s}".format(
+                str(path.relative_to(ROOT)).replace("\\", "/"), len(body), digest[:16]
+            )
+        )
         if args.apply:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(body)
-    print("\n%d fixture(s) %s" % (len(entries), "written" if args.apply else "would be written"))
+    print("\n{:d} fixture(s) {!s}".format(len(entries), "written" if args.apply else "would be written"))
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-

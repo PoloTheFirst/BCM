@@ -21,6 +21,9 @@ Every changelog entry must follow this exact Markdown structure:
 
 [Brief conclusion describing the release, its purpose, and its most significant changes.]
 
+Release details
+---------------
+
 ### Added
 
 - [New features, capabilities, components, or supported workflows.]

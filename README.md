@@ -1,18 +1,18 @@
-<p align="center"><img src="docs/ui/bookcovermatcher.svg" width="92" height="92" alt="BCM open book"></p>
+<p align="center"><img src="branding/bookcovermatcher.svg" width="92" height="92" alt="BCM open book"></p>
 
 <h1 align="center">BCM</h1>
 
 <p align="center"><strong>Match a cover photo to a row in your Excel workbook.</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/source-3.0.0--dev.9-80435c" alt="Source 3.0.0-dev.9">
+  <img src="https://img.shields.io/badge/source-3.0.0--dev.10-80435c" alt="Source 3.0.0-dev.10">
   <img src="https://img.shields.io/badge/edition-Google_Play-795244" alt="Edition Google Play">
   <img src="https://img.shields.io/badge/platform-Android-826331" alt="Platform Android">
 </p>
 
 <p align="center"><a href="https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
-<p align="center"><sub>Preview source · 3.0.0-dev.9</sub></p>
+<p align="center"><sub>Unreleased source · 3.0.0-dev.10</sub></p>
 
 ## Features
 
@@ -95,6 +95,23 @@ Open **More → Display** to follow the phone’s light/dark setting or choose L
 Development releases are available on GitHub. [v3.0.0-dev.4 (230)](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.4) · [v3.0.0-dev.3 (229)](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.3) · [v3.0.0-dev.2 (228)](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.2) · [v3.0.0-dev.1 (227)](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.1)
 
 The current stable APK is **v2.7.0 (226)** from `google_play`. [Stable release](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Distribution guide](docs/guides/DISTRIBUTION_VARIANTS.md)
+
+</details>
+
+<details>
+<summary>Quick Commands</summary>
+
+### Quick Commands
+
+From this Android checkout, print the configured version, check the documentation and run the locked host OCR tests:
+
+```sh
+python3 tools/android_version.py
+python3 tools/docs/manage.py check
+cargo test --locked --manifest-path native/ocr/Cargo.toml
+```
+
+For the BCM JVM suite, run `bash gradlew :app:testPlayDebugUnitTest` with the Android development environment described in the [installation guide](docs/guides/INSTALL.md). [Build and recovery](docs/OPERATIONS.md)
 
 </details>
 

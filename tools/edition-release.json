@@ -1,0 +1,10 @@
+{
+  "version": "3.0.0-dev.9",
+  "versionCode": 2999909,
+  "channel": "development",
+  "sourceTag": "v3.0.0-dev.9",
+  "releaseTag": "v3.0.0-dev.9",
+  "asset": "BCM-v3.0.0-dev.9.apk",
+  "commit": "c9ff710a6cc3cd567b3a268d61374f2a41028e75",
+  "sha256": "135be5222e9e57f466b9b35a5c102d28ad14fc9e1f2e5a4b03233d39793e5df0"
+}

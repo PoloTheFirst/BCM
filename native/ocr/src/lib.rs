@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `bc_ocr` — the native PP-OCRv6 OCR core for BookCoverMatcher.
+//! `bc_ocr` — the native PP-OCRv6 OCR core for `BookCoverMatcher`.
 //!
 //! # Status (v2.5.0-dev.5, migration in progress — **not** complete)
 //!
@@ -37,3 +37,36 @@ pub mod wire;
 
 /// The version recorded in logs and in the agent report, so a device log can be tied to a build.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+// The OCR graphs use binary32 inputs and scores. Only convert after calculating
+// sizes and offsets as integers, so rounding cannot affect buffer lengths.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "ONNX consumes f32 coordinates and scores, including the rounded mean of a large region"
+)]
+fn model_scalar(value: usize) -> f32 {
+    value as f32
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "The caller chooses floor, ceil or round. The Rust float cast saturates negative coordinates to zero."
+)]
+fn pixel_index(rounded: f32) -> usize {
+    rounded as usize
+}
+
+#[cfg(test)]
+mod conversion_tests {
+    use super::{model_scalar, pixel_index};
+
+    #[test]
+    fn clipped_pixels_and_maximum_camera_dimensions() {
+        assert_eq!(pixel_index(-2.0), 0);
+        assert_eq!(pixel_index(f32::NAN), 0);
+        assert_eq!(pixel_index(model_scalar(8192)), 8192);
+        assert_eq!(pixel_index(3.7_f32.ceil()), 4);
+        assert_eq!(pixel_index(3.7_f32.floor()), 3);
+    }
+}

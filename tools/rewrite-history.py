@@ -33,23 +33,38 @@ from __future__ import annotations
 import argparse
 import csv
 import os
-import subprocess
 from pathlib import Path
+
+import git_runner
 
 IDENTIFIER = "SPDX-License-Identifier: GPL-3.0-or-later"
 LICENSE_FILES = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 
 LINE_STYLES = {
-    ".kt": "//", ".kts": "//", ".rs": "//", ".java": "//", ".js": "//", ".ts": "//",
-    ".py": "#", ".ps1": "#", ".sh": "#", ".pro": "#", ".yaml": "#", ".yml": "#",
+    ".kt": "//",
+    ".kts": "//",
+    ".rs": "//",
+    ".java": "//",
+    ".js": "//",
+    ".ts": "//",
+    ".py": "#",
+    ".ps1": "#",
+    ".sh": "#",
+    ".pro": "#",
+    ".yaml": "#",
+    ".yml": "#",
 }
 XML_STYLE_EXTENSIONS = {".xml"}
 
 #: Third-party or generated material that must never receive the project's identifier.
 EXCLUDED_PREFIXES = (".idea/", "gradle/", "BookCoverMatcher-QA/")
 EXCLUDED_FILES = {
-    "gradlew", "gradlew.bat", "native/ocr/Cargo.lock", "app/release/output-metadata.json",
-    "app/src/main/assets/models/openclip_image.json", "native/ocr/assets/ppocrv6_dict.txt",
+    "gradlew",
+    "gradlew.bat",
+    "native/ocr/Cargo.lock",
+    "app/release/output-metadata.json",
+    "app/src/main/assets/models/openclip_image.json",
+    "native/ocr/assets/ppocrv6_dict.txt",
 }
 
 #: Generated fixtures in the clone's current HEAD, keyed by the role they play.
@@ -75,9 +90,14 @@ FLAGGED_BLOBS = {
 
 
 def git(*args, stdin=None):
-    result = subprocess.run(
-        ["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
-        input=stdin, check=False,
+    result = git_runner.run(
+        [*args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        input=stdin,
+        check=False,
     )
     if result.returncode != 0:
         raise SystemExit("git " + " ".join(args) + " failed: " + result.stderr.strip()[:400])
@@ -85,10 +105,9 @@ def git(*args, stdin=None):
 
 
 def git_bytes(*args, stdin=None):
-    result = subprocess.run(["git", *args], capture_output=True, input=stdin, check=False)
+    result = git_runner.run([*args], capture_output=True, input=stdin, check=False)
     if result.returncode != 0:
-        raise SystemExit("git " + " ".join(args) + " failed: "
-                         + result.stderr.decode(errors="replace")[:400])
+        raise SystemExit("git " + " ".join(args) + " failed: " + result.stderr.decode(errors="replace")[:400])
     return result.stdout
 
 
@@ -105,8 +124,11 @@ def hash_tag(payload: str) -> str:
     from the original object and re-validated afterwards by `git fsck`, so nothing unverified is
     introduced.
     """
-    return git_bytes("hash-object", "-t", "tag", "-w", "--stdin", "--literally",
-                     stdin=payload.encode("utf-8")).decode().strip()
+    return (
+        git_bytes("hash-object", "-t", "tag", "-w", "--stdin", "--literally", stdin=payload.encode("utf-8"))
+        .decode()
+        .strip()
+    )
 
 
 def read_blob(sha: str) -> bytes:
@@ -178,7 +200,7 @@ class Rewriter:
             meta, name = record.split("\t", 1)
             mode, kind, osha = meta.split()
             path = prefix + name
-            if kind == "commit":                       # submodule pointer
+            if kind == "commit":  # submodule pointer
                 entries.append((mode, kind, osha, name))
             elif kind == "blob":
                 entries.append((mode, kind, self.rewrite_blob(path, osha, mode), name))
@@ -195,16 +217,16 @@ class Rewriter:
                 else:
                     entries.append(("100644", "blob", blob, name))
         entries.sort(key=lambda item: item[3])
-        payload = "".join("%s %s %s\t%s\0" % (mode, kind, sha, name) for mode, kind, sha, name in entries)
+        payload = "".join(f"{mode} {kind} {sha}\t{name}\0" for mode, kind, sha, name in entries)
         new = git("mktree", "-z", stdin=payload).strip()
         self.tree_cache[key] = new
         self.stats["trees"] += 1
         return new
 
     def rewrite_blob(self, path: str, sha: str, mode: str) -> str:
-        if mode.startswith("120000"):                  # a symlink stores a path, never text
+        if mode.startswith("120000"):  # a symlink stores a path, never text
             return sha
-        if sha in FLAGGED_BLOBS:                       # by blob id, whatever the path says
+        if sha in FLAGGED_BLOBS:  # by blob id, whatever the path says
             self.stats["assets"] += 1
             return self.synthetic[FLAGGED_BLOBS[sha]]
         style = style_for(path)
@@ -256,6 +278,8 @@ class Rewriter:
             elif line.startswith("gpgsig"):
                 in_signature = True
                 self.dropped_signatures.append("commit " + sha)
+        if tree is None or author is None or committer is None:
+            raise ValueError("Commit metadata is incomplete for " + sha)
         new_tree = self.rewrite_tree(tree)
         args = ["commit-tree", new_tree]
         for parent in parents:
@@ -263,10 +287,17 @@ class Rewriter:
         env = dict(os.environ)
         env.update(identity("GIT_AUTHOR", author))
         env.update(identity("GIT_COMMITTER", committer))
-        result = subprocess.run(["git", *args], input=message.encode("utf-8"),
-                                capture_output=True, env=env, check=False)
+        result = git_runner.run(
+            [*args],
+            input=message.encode("utf-8"),
+            capture_output=True,
+            env=env,
+            check=False,
+        )
         if result.returncode != 0:
-            raise SystemExit("commit-tree failed for " + sha + ": " + result.stderr.decode(errors="replace")[:300])
+            raise SystemExit(
+                "commit-tree failed for " + sha + ": " + result.stderr.decode(errors="replace")[:300]
+            )
         new = result.stdout.decode().strip()
         self.commit_cache[sha] = new
         self.stats["commits"] += 1
@@ -302,18 +333,28 @@ def identity(prefix: str, value: str) -> dict:
 
 def rev(ref_path: str) -> str:
     """`rev-parse --verify --quiet`: without it Git echoes the argument when the path is absent."""
-    result = subprocess.run(["git", "rev-parse", "--verify", "--quiet", ref_path],
-                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    result = git_runner.run(
+        ["rev-parse", "--verify", "--quiet", ref_path],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     return result.stdout.strip()
 
 
 def read_blobs_batch(shas) -> dict:
     """One `cat-file --batch` for many blobs; spawning Git per blob dominated the verification time."""
-    blobs, shas = {}, sorted(shas)
+    blobs: dict[str, bytes] = {}
+    shas = sorted(shas)
     if not shas:
         return blobs
-    out = subprocess.run(["git", "cat-file", "--batch"],
-                         input=("\n".join(shas) + "\n").encode(), capture_output=True, check=True).stdout
+    out = git_runner.run(
+        ["cat-file", "--batch"],
+        input=("\n".join(shas) + "\n").encode(),
+        capture_output=True,
+        check=True,
+    ).stdout
     position = 0
     while position < len(out):
         end = out.index(b"\n", position)
@@ -321,7 +362,7 @@ def read_blobs_batch(shas) -> dict:
         if len(header) != 3:
             break
         sha, _kind, size = header[0], header[1], int(header[2])
-        blobs[sha] = out[end + 1:end + 1 + size]
+        blobs[sha] = out[end + 1 : end + 1 + size]
         position = end + 1 + size + 1
     return blobs
 
@@ -332,16 +373,16 @@ def verify_history(tips, license_blob: str):
     commits = git("rev-list", *tips).split()
     without_license = [commit for commit in commits if rev(commit + ":LICENSE") != license_blob]
     if without_license:
-        problems.append("%d commit(s) without the canonical LICENSE, e.g. %s"
-                        % (len(without_license), without_license[:3]))
+        problems.append(
+            f"{len(without_license):d} commit(s) without the canonical LICENSE, e.g. {without_license[:3]!s}"
+        )
     leftover = []
     for line in git("rev-list", "--objects", *tips).splitlines():
         if line.split(" ", 1)[0] in FLAGGED_BLOBS:
             leftover.append(line[:80])
     if leftover:
-        problems.append("%d flagged original blob(s) still reachable: %s"
-                        % (len(leftover), leftover[:3]))
-    seen = {}
+        problems.append(f"{len(leftover):d} flagged original blob(s) still reachable: {leftover[:3]!s}")
+    seen: dict[str, str] = {}
     for commit in commits:
         for record in git("ls-tree", "-r", "-z", commit).split("\0"):
             if not record:
@@ -367,8 +408,7 @@ def verify_history(tips, license_blob: str):
         if IDENTIFIER not in text:
             unlabelled.append(path)
     if unlabelled:
-        problems.append("%d source blob(s) without the identifier, e.g. %s"
-                        % (len(unlabelled), unlabelled[:5]))
+        problems.append(f"{len(unlabelled):d} source blob(s) without the identifier, e.g. {unlabelled[:5]!s}")
     return problems, len(commits), len(seen)
 
 
@@ -380,12 +420,17 @@ def main() -> int:
     args = parser.parse_args()
 
     if Path(args.done).exists():
-        raise SystemExit("this clone has already been rewritten (" + args.done + " exists); "
-                         "start from a fresh clone")
-    heads = dict(line.split() for line in
-                 git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads").splitlines())
-    tags = dict(line.split() for line in
-                git("for-each-ref", "--format=%(refname) %(objectname)", "refs/tags").splitlines())
+        raise SystemExit(
+            "this clone has already been rewritten (" + args.done + " exists); start from a fresh clone"
+        )
+    heads = dict(
+        line.split()
+        for line in git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads").splitlines()
+    )
+    tags = dict(
+        line.split()
+        for line in git("for-each-ref", "--format=%(refname) %(objectname)", "refs/tags").splitlines()
+    )
     if not heads or not tags:
         raise SystemExit("expected branches and tags - is this a mirror clone of the repository?")
 
@@ -402,15 +447,22 @@ def main() -> int:
     new_heads = {ref: rewriter.rewrite_commit(sha) for ref, sha in heads.items()}
     new_tags = {ref: rewriter.rewrite_tag(sha) for ref, sha in tags.items()}
 
-    print("branches: %d, tags: %d" % (len(new_heads), len(new_tags)))
-    print("commits %d, trees %d, blobs relabelled %d, assets replaced %d, tags rebuilt %d"
-          % (rewriter.stats["commits"], rewriter.stats["trees"], rewriter.stats["headers"],
-             rewriter.stats["assets"], rewriter.stats["tags"]))
-    print("dropped signatures: %d" % len(rewriter.dropped_signatures))
+    print(f"branches: {len(new_heads):d}, tags: {len(new_tags):d}")
+    print(
+        "commits {:d}, trees {:d}, blobs relabelled {:d}, assets replaced {:d}, tags rebuilt {:d}".format(
+            rewriter.stats["commits"],
+            rewriter.stats["trees"],
+            rewriter.stats["headers"],
+            rewriter.stats["assets"],
+            rewriter.stats["tags"],
+        )
+    )
+    print(f"dropped signatures: {len(rewriter.dropped_signatures):d}")
 
     problems, commits, blobs = verify_history(
-        sorted(set(new_heads.values()) | set(new_tags.values())), license_blobs["LICENSE"])
-    print("verified %d commit(s) and %d distinct source blob(s)" % (commits, blobs))
+        sorted(set(new_heads.values()) | set(new_tags.values())), license_blobs["LICENSE"]
+    )
+    print(f"verified {commits:d} commit(s) and {blobs:d} distinct source blob(s)")
     for problem in problems:
         print("FAIL " + problem)
     if problems:
@@ -438,7 +490,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-
-

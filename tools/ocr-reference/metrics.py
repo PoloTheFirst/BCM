@@ -18,7 +18,6 @@ no punctuation stripping, no script-specific rules.
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import sys
 import unicodedata
@@ -36,9 +35,7 @@ def edit_distance(a: str, b: str) -> int:
     for i, ca in enumerate(a, 1):
         current = [i]
         for j, cb in enumerate(b, 1):
-            current.append(
-                min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (ca != cb))
-            )
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (ca != cb)))
         previous = current
     return previous[-1]
 
@@ -74,7 +71,7 @@ def score_fixture(entry: dict, result: dict) -> dict:
         truth = region["text"]
         best = min(
             lines,
-            key=lambda l: edit_distance(normalise(l.get("text", "")), normalise(truth)),
+            key=lambda line: edit_distance(normalise(line.get("text", "")), normalise(truth)),
             default=None,
         )
         got = (best or {}).get("text", "")
@@ -86,9 +83,9 @@ def score_fixture(entry: dict, result: dict) -> dict:
                 "cer": distance / max(len(normalise(truth)), 1),
                 "exact": normalise(got) == normalise(truth),
                 "detected": any(
-                    iou(as_points(l.get("box") or []), as_points(region["box"])) >= 0.3
-                    for l in lines
-                    if l.get("box")
+                    iou(as_points(line.get("box") or []), as_points(region["box"])) >= 0.3
+                    for line in lines
+                    if line.get("box")
                 ),
                 "score": round(float((best or {}).get("score", 0.0)), 3),
             }
@@ -105,9 +102,7 @@ def score_fixture(entry: dict, result: dict) -> dict:
         "exact_rate": sum(1 for r in rows if r["exact"]) / max(len(rows), 1),
         "recall": sum(1 for r in rows if r["detected"]) / max(len(rows), 1),
         "extra_lines": unmatched_lines,
-        "title_exact": any(
-            normalise(r["got"]) == normalise(entry["title"]) for r in rows
-        ),
+        "title_exact": any(normalise(r["got"]) == normalise(entry["title"]) for r in rows),
     }
 
 
@@ -118,9 +113,10 @@ def main() -> None:
     parser.add_argument("--label", default="")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
 
-    truth = json.load(io.open(args.truth, encoding="utf-8"))
+    truth = json.loads(Path(args.truth).read_text(encoding="utf-8"))
     results_dir = Path(args.results)
     label = args.label or results_dir.name
 
@@ -133,12 +129,10 @@ def main() -> None:
         if not path.is_file():
             print(f"{entry['name']:15s} {'':8s} {'(no result)':>6s}")
             continue
-        result = json.load(io.open(path, encoding="utf-8"))
+        result = json.loads(Path(path).read_text(encoding="utf-8"))
         row = score_fixture(entry, result)
         scored += 1
-        total_errors += sum(
-            edit_distance(normalise(r["got"]), normalise(r["truth"])) for r in row["regions"]
-        )
+        total_errors += sum(edit_distance(normalise(r["got"]), normalise(r["truth"])) for r in row["regions"])
         total_chars += sum(max(len(normalise(r["truth"])), 1) for r in row["regions"])
         print(
             f"{row['name']:15s} {row['lang']:8s} {row['cer']:6.3f} "

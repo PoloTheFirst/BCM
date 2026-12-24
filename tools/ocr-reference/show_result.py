@@ -9,18 +9,21 @@ Kept as a file (not a one-liner) because the console here mangles inline quoting
 
 from __future__ import annotations
 
-import io
 import json
 import sys
+from pathlib import Path
 
 
 def main(paths: list[str]) -> None:
-    sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     for path in paths:
-        data = json.load(io.open(path, encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
         det = data.get("det", {})
         print(f"--- {data.get('engine')} | {data.get('image')}")
-        print(f"    image {data.get('image_size')} det input {det.get('input')} map {det.get('map')} regions {det.get('regions')}")
+        print(
+            f"    image {data.get('image_size')} det input {det.get('input')} map {det.get('map')} regions {det.get('regions')}"
+        )
         for line in data.get("lines", []):
             box = line.get("box") or []
             xs = [p[0] for p in box]

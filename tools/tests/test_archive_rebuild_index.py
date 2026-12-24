@@ -8,7 +8,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
-from android_version import resolve_version, source_identity
+from android_version import resolve_version, source_identity  # noqa: E402  # Import only after adding the repository tools directory.
 
 
 class ArchiveRebuildIndexTest(unittest.TestCase):
@@ -23,17 +23,25 @@ class ArchiveRebuildIndexTest(unittest.TestCase):
                 tag = entry["releaseTag"]
                 self.assertEqual(resolve_version(tag)[1], entry["code"])
                 self.assertEqual(source_identity(entry["sourceTag"]), (entry["versionName"], entry["code"]))
-                self.assertEqual(entry["sourceTag"], tag + ("-plus" if entry["edition"] == "BCM Plus" else ""))
+                self.assertEqual(
+                    entry["sourceTag"], tag + ("-plus" if entry["edition"] == "BCM Plus" else "")
+                )
                 self.assertRegex(entry["sourceCommit"], r"^[0-9a-f]{40}$")
                 self.assertIn(entry["package"], {"com.polo.bookcovermatcher", "com.bookcovermatcher"})
-                self.assertEqual(entry["rebuildFile"], entry["originalFile"][:-4] + f"-code{entry['code']}.apk")
+                self.assertEqual(
+                    entry["rebuildFile"], entry["originalFile"][:-4] + f"-code{entry['code']}.apk"
+                )
                 for key in ("originalSha256", "gradleSha256", "rebuildSha256"):
                     self.assertRegex(entry[key], r"^[0-9a-f]{64}$")
                 if "pythonLock" in entry:
                     lock = folder / entry["pythonLock"]
                     self.assertEqual(lock.stem, hashlib.sha256(lock.read_bytes()).hexdigest()[:16])
-                    self.assertTrue(all(re.fullmatch(r"[a-z0-9-]+==[A-Za-z0-9.+-]+", line)
-                                        for line in lock.read_text().splitlines()))
+                    self.assertTrue(
+                        all(
+                            re.fullmatch(r"[a-z0-9-]+==[A-Za-z0-9.+-]+", line)
+                            for line in lock.read_text().splitlines()
+                        )
+                    )
                 for patch in entry.get("sourceCorrections", []):
                     self.assertTrue((folder / patch).is_file())
 

@@ -3,7 +3,7 @@
 //! Pins the **real** PP-OCRv6 vocabulary: counts, ordering and index→character mapping.
 //!
 //! The dictionary is committed at `native/ocr/assets/ppocrv6_dict.txt` (75 KB, Apache-2.0), taken
-//! from the upstream PaddleOCR repository:
+//! from the upstream `PaddleOCR` repository:
 //!
 //! ```text
 //! https://github.com/PaddlePaddle/PaddleOCR/blob/main/ppocr/utils/dict/ppocrv6_dict.txt
@@ -53,11 +53,22 @@ fn every_entry_is_exactly_one_character_and_none_is_empty() {
     let cs = charset();
     // char_at(0) is the blank; 1..=18,708 are the dictionary entries.
     for class in 1..=cs.dict_len() {
-        assert!(cs.char_at(class).is_some(), "class {class} must map to a character");
+        assert!(
+            cs.char_at(class).is_some(),
+            "class {class} must map to a character"
+        );
     }
     assert_eq!(cs.char_at(0), None, "class 0 is the CTC blank");
-    assert_eq!(cs.char_at(cs.dict_len() + 1), Some(' '), "the space class is last");
-    assert_eq!(cs.char_at(cs.dict_len() + 2), None, "there is no class past the space");
+    assert_eq!(
+        cs.char_at(cs.dict_len() + 1),
+        Some(' '),
+        "the space class is last"
+    );
+    assert_eq!(
+        cs.char_at(cs.dict_len() + 2),
+        None,
+        "there is no class past the space"
+    );
 }
 
 #[test]
@@ -96,7 +107,10 @@ fn the_vocabulary_covers_the_scripts_the_application_needs() {
         has_han |= (0x4E00..=0x9FFF).contains(&code);
         has_latin |= ch.is_ascii_alphabetic();
     }
-    assert!(has_hiragana && has_katakana, "Japanese kana must be present");
+    assert!(
+        has_hiragana && has_katakana,
+        "Japanese kana must be present"
+    );
     assert!(has_han, "CJK ideographs must be present (Japanese/Chinese)");
     assert!(has_latin, "Latin letters must be present (English)");
 }
@@ -106,7 +120,10 @@ fn a_dictionary_with_an_empty_entry_is_refused_instead_of_shifting_every_charact
     // The exact failure mode that blocked decoding: an entry that whitespace trimming emptied.
     let broken = DICT.replacen('\u{3000}', "\n", 1);
     let err = Charset::from_dict_text(&broken, true).expect_err("an empty entry must be refused");
-    assert!(err.contains("empty"), "the error must say what is wrong: {err}");
+    assert!(
+        err.contains("empty"),
+        "the error must say what is wrong: {err}"
+    );
     // And the unbroken dictionary is 18,710 classes, so a 18,709-class tensor is refused too.
     let cs = charset();
     let logits = vec![0f32; 40 * 18_709];
@@ -122,9 +139,13 @@ fn a_full_width_tensor_decodes_through_the_real_vocabulary() {
     let mut logits = vec![0f32; steps * classes];
     logits[43] = 30.0; // step 0, class 43 = 'A'; large enough to dominate 18,709 competitors
     logits[classes] = 30.0; // step 1, class 0 = blank
-    let (text, confidence) = bc_ocr::rec::decode_output(&logits, steps, classes, &cs).expect("decode");
+    let (text, confidence) =
+        bc_ocr::rec::decode_output(&logits, steps, classes, &cs).expect("decode");
     assert_eq!(text, "A");
-    assert!(confidence > 0.99, "a dominant logit yields ~1.0: {confidence}");
+    assert!(
+        confidence > 0.99,
+        "a dominant logit yields ~1.0: {confidence}"
+    );
 }
 
 #[test]
@@ -136,7 +157,9 @@ fn repeated_classes_collapse_and_a_blank_keeps_a_genuine_repeat() {
     collapsed[43] = 20.0;
     collapsed[classes + 43] = 20.0;
     assert_eq!(
-        bc_ocr::rec::decode_output(&collapsed, 2, classes, &cs).unwrap().0,
+        bc_ocr::rec::decode_output(&collapsed, 2, classes, &cs)
+            .unwrap()
+            .0,
         "A",
         "two identical timesteps are one character in CTC"
     );
@@ -145,7 +168,9 @@ fn repeated_classes_collapse_and_a_blank_keeps_a_genuine_repeat() {
     separated[classes] = 20.0; // blank
     separated[2 * classes + 43] = 20.0;
     assert_eq!(
-        bc_ocr::rec::decode_output(&separated, 3, classes, &cs).unwrap().0,
+        bc_ocr::rec::decode_output(&separated, 3, classes, &cs)
+            .unwrap()
+            .0,
         "AA",
         "a blank between two identical classes is a genuine double letter"
     );
@@ -158,10 +183,20 @@ fn the_last_dictionary_entry_and_the_appended_space_are_both_addressable() {
     // 18,708 = last dictionary character (U+1F6C5), 18,709 = the appended space class.
     let mut emoji = vec![0f32; classes];
     emoji[18_708] = 25.0;
-    assert_eq!(bc_ocr::rec::decode_output(&emoji, 1, classes, &cs).unwrap().0, "\u{1F6C5}");
+    assert_eq!(
+        bc_ocr::rec::decode_output(&emoji, 1, classes, &cs)
+            .unwrap()
+            .0,
+        "\u{1F6C5}"
+    );
     let mut space = vec![0f32; classes];
     space[18_709] = 25.0;
-    assert_eq!(bc_ocr::rec::decode_output(&space, 1, classes, &cs).unwrap().0, " ");
+    assert_eq!(
+        bc_ocr::rec::decode_output(&space, 1, classes, &cs)
+            .unwrap()
+            .0,
+        " "
+    );
 }
 
 #[test]
@@ -171,7 +206,10 @@ fn a_class_count_that_is_one_off_in_either_direction_is_refused() {
         let logits = vec![0f32; 8 * wrong];
         let err = bc_ocr::rec::decode_output(&logits, 8, wrong, &cs)
             .expect_err("an off-by-one class count must be refused");
-        assert!(err.contains("refusing to decode"), "the refusal must be explicit: {err}");
+        assert!(
+            err.contains("refusing to decode"),
+            "the refusal must be explicit: {err}"
+        );
     }
 }
 
@@ -181,15 +219,26 @@ fn a_japanese_and_a_chinese_character_decode_through_their_real_classes() {
     let classes = cs.class_count();
     // Find a hiragana and a Han character, then encode them the way the model would.
     let hiragana = (1..=cs.dict_len())
-        .find(|c| (cs.char_at(*c).unwrap() as u32) >= 0x3040 && (cs.char_at(*c).unwrap() as u32) <= 0x309F)
+        .find(|c| {
+            (cs.char_at(*c).unwrap() as u32) >= 0x3040 && (cs.char_at(*c).unwrap() as u32) <= 0x309F
+        })
         .expect("hiragana");
     let han = (1..=cs.dict_len())
-        .find(|c| (cs.char_at(*c).unwrap() as u32) >= 0x4E00 && (cs.char_at(*c).unwrap() as u32) <= 0x9FFF)
+        .find(|c| {
+            (cs.char_at(*c).unwrap() as u32) >= 0x4E00 && (cs.char_at(*c).unwrap() as u32) <= 0x9FFF
+        })
         .expect("han");
     let steps = 2usize;
     let mut logits = vec![0f32; steps * classes];
     logits[hiragana] = 10.0;
     logits[classes + han] = 10.0;
     let (text, _) = bc_ocr::rec::decode_output(&logits, steps, classes, &cs).expect("decode");
-    assert_eq!(text, format!("{}{}", cs.char_at(hiragana).unwrap(), cs.char_at(han).unwrap()));
+    assert_eq!(
+        text,
+        format!(
+            "{}{}",
+            cs.char_at(hiragana).unwrap(),
+            cs.char_at(han).unwrap()
+        )
+    );
 }

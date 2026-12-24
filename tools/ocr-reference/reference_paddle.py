@@ -55,7 +55,7 @@ def load_charset(path: Path) -> list[str]:
     if chars and chars[-1] == "":
         chars.pop()
     chars = [c[:-1] if c.endswith("\r") else c for c in chars]
-    return ["blank"] + chars + [" "]
+    return ["blank", *chars, " "]
 
 
 def det_preprocess(image: np.ndarray, limit_type: str = "min", order: str = "bgr"):
@@ -185,7 +185,7 @@ def ctc_decode(probs: np.ndarray, charset: list[str]):
     indices = probs.argmax(axis=1)
     scores = probs.max(axis=1)
     out, kept, previous = [], [], -1
-    for index, score in zip(indices, scores):
+    for index, score in zip(indices, scores, strict=False):
         if index != 0 and index != previous:
             out.append(charset[index])
             kept.append(float(score))

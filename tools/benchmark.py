@@ -23,6 +23,7 @@ Engines:
 Example:
   python tools/benchmark.py --xlsx catalog.xlsx --range A1:B40 --onnx app/src/main/assets/models/openclip_image.onnx --trials 5
 """
+
 from __future__ import annotations
 
 import argparse
@@ -33,22 +34,30 @@ import sys
 import time
 import zipfile
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import faiss
 
 import cv2
 import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from synthetic import make_cover, simulate_capture  # noqa: E402
+from synthetic import (
+    make_cover,
+    simulate_capture,
+)  # Resolve the local fixtures after adding the tools directory.
 
 CLIP_MEAN = np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)[:, None, None]
 CLIP_STD = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)[:, None, None]
-HIGH_PERCENT, MID_PERCENT = 70.0, 45.0   # keep in sync with ScoreScale.kt
+HIGH_PERCENT, MID_PERCENT = 70.0, 45.0  # keep in sync with ScoreScale.kt
 
 
 # --------------------------------------------------------------------------------------------
 # Catalogue loading (mirrors the app's Excel workflow: cell-note picture fills + anchored pictures)
 # --------------------------------------------------------------------------------------------
+
 
 def col_letters(i: int) -> str:
     s, n = "", i + 1
@@ -62,7 +71,10 @@ def parse_range(text: str):
     m = re.match(r"^([A-Z]+)(\d+)\s*:\s*([A-Z]+)(\d+)$", text.strip().upper().replace("$", ""))
     if not m:
         raise SystemExit("Invalid range - use a format like A1:B20.")
-    col = lambda L: sum((ord(c) - 64) * 26 ** i for i, c in enumerate(reversed(L))) - 1
+
+    def col(L):
+        return sum((ord(c) - 64) * 26**i for i, c in enumerate(reversed(L))) - 1
+
     a, b = (col(m[1]), int(m[2]) - 1), (col(m[3]), int(m[4]) - 1)
     return min(a[1], b[1]), max(a[1], b[1]), min(a[0], b[0]), max(a[0], b[0])
 
@@ -103,7 +115,11 @@ def flatten(img: Image.Image, max_edge: int) -> Image.Image:
     bg.alpha_composite(img)
     out = bg.convert("RGB")
     s = min(1.0, max_edge / max(out.size))
-    return out.resize((max(1, round(out.width * s)), max(1, round(out.height * s))), Image.LANCZOS) if s < 1 else out
+    return (
+        out.resize((max(1, round(out.width * s)), max(1, round(out.height * s))), Image.LANCZOS)
+        if s < 1
+        else out
+    )
 
 
 def extract_xlsx(path: Path, range_text: str, floating: bool):
@@ -116,18 +132,34 @@ def extract_xlsx(path: Path, range_text: str, floating: bool):
         try:
             wb = z.read("xl/workbook.xml").decode("utf8", "replace")
             wrels = z.read("xl/_rels/workbook.xml.rels").decode("utf8", "replace")
-            rid = re.search(r'\br:id="([^"]+)"', re.search(r"<sheet\b[^>]*>", wb)[0])[1]
+            sheet_tag = re.search(r"<sheet\b[^>]*>", wb)
+            relation = re.search(r'\br:id="([^"]+)"', sheet_tag[0]) if sheet_tag else None
+            if relation is None:
+                raise KeyError("Missing first-sheet relationship")
+            rid = relation[1]
             sheet = resolve("xl/", rels_map(wrels)[rid])
-            srels = z.read(sheet.rsplit("/", 1)[0] + "/_rels/" + sheet.rsplit("/", 1)[1] + ".rels").decode("utf8", "replace")
+            srels = z.read(sheet.rsplit("/", 1)[0] + "/_rels/" + sheet.rsplit("/", 1)[1] + ".rels").decode(
+                "utf8", "replace"
+            )
             drawing = None
             for el in re.findall(r"<Relationship\b[^>]*/?>", srels):
                 if re.search(r'\bType="[^"]*/drawing"', el):
-                    drawing = resolve(sheet.rsplit("/", 1)[0] + "/", re.search(r'\bTarget="([^"]+)"', el)[1])
+                    target = re.search(r'\bTarget="([^"]+)"', el)
+                    if target is None:
+                        raise KeyError("Missing drawing target")
+                    drawing = resolve(sheet.rsplit("/", 1)[0] + "/", target[1])
                     break
             if drawing:
                 dxml = z.read(drawing).decode("utf8", "replace")
-                drels = rels_map(z.read(drawing.rsplit("/", 1)[0] + "/_rels/" + drawing.rsplit("/", 1)[1] + ".rels").decode("utf8", "replace"))
-                for m in re.finditer(r"<(?:\w+:)?(twoCellAnchor|oneCellAnchor|absoluteAnchor)\b[^>]*>([\s\S]*?)</(?:\w+:)?\1>", dxml):
+                drels = rels_map(
+                    z.read(
+                        drawing.rsplit("/", 1)[0] + "/_rels/" + drawing.rsplit("/", 1)[1] + ".rels"
+                    ).decode("utf8", "replace")
+                )
+                for m in re.finditer(
+                    r"<(?:\w+:)?(twoCellAnchor|oneCellAnchor|absoluteAnchor)\b[^>]*>([\s\S]*?)</(?:\w+:)?\1>",
+                    dxml,
+                ):
                     body = m[2]
                     fr = re.search(r"<(?:\w+:)?from\b[^>]*>([\s\S]*?)</(?:\w+:)?from>", body)
                     if not fr or not re.search(r"<(?:\w+:)?pic\b", body):
@@ -163,8 +195,12 @@ def extract_xlsx(path: Path, range_text: str, floating: bool):
             if not (r1 <= row_i <= r2 and c1 <= col_i <= c2):
                 continue
             rid = None
-            for pat in (r'<v:fill\b[^>]*\bo:relid="([^"]+)"', r'<v:imagedata\b[^>]*\br:id="([^"]+)"',
-                        r'<v:fill\b[^>]*\br:id="([^"]+)"', r'<v:imagedata\b[^>]*\bo:relid="([^"]+)"'):
+            for pat in (
+                r'<v:fill\b[^>]*\bo:relid="([^"]+)"',
+                r'<v:imagedata\b[^>]*\br:id="([^"]+)"',
+                r'<v:fill\b[^>]*\br:id="([^"]+)"',
+                r'<v:imagedata\b[^>]*\bo:relid="([^"]+)"',
+            ):
                 mm = re.search(pat, sm[0], re.I)
                 if mm:
                     rid = mm[1]
@@ -181,7 +217,7 @@ def extract_xlsx(path: Path, range_text: str, floating: bool):
                 items.append((cell, "comment-fill", img))
 
     seen, out = set(), []
-    for cell, src, img in items:                    # first picture per cell wins (floating first)
+    for cell, src, img in items:  # first picture per cell wins (floating first)
         if cell not in seen:
             seen.add(cell)
             out.append((cell, src, img))
@@ -192,7 +228,11 @@ def load_catalogue(args):
     if args.xlsx:
         return extract_xlsx(args.xlsx, args.range, not args.no_floating)
     if args.images:
-        files = sorted(p for p in args.images.rglob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".bmp"})
+        files = sorted(
+            p
+            for p in args.images.rglob("*")
+            if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+        )
         return [(p.stem, "file", im) for p in files if (im := load_image(p.read_bytes()))]
     n = args.demo or 24
     return [(f"C{i + 1}", "synthetic", make_cover(i, args.series).convert("RGBA")) for i in range(n)]
@@ -201,6 +241,7 @@ def load_catalogue(args):
 # --------------------------------------------------------------------------------------------
 # Engines
 # --------------------------------------------------------------------------------------------
+
 
 def phash_v1(rgb: np.ndarray) -> np.ndarray:
     """The v1 OpenCV.js pipeline (js/phash.js, phashWithOpenCV)."""
@@ -234,7 +275,7 @@ class PHashEngine:
 
 
 def preprocess_clip(img: Image.Image, size: int) -> np.ndarray:
-    rgb = flatten(img.convert("RGBA"), 800).resize((size, size), Image.BICUBIC)     # whole image, like the app
+    rgb = flatten(img.convert("RGBA"), 800).resize((size, size), Image.BICUBIC)  # whole image, like the app
     arr = np.asarray(rgb, dtype=np.float32).transpose(2, 0, 1) / 255.0
     return ((arr - CLIP_MEAN) / CLIP_STD).astype(np.float32)
 
@@ -243,7 +284,7 @@ class ClipEngine:
     def __init__(self, label: str, embed_fn, size: int):
         self.name, self.embed_fn, self.size = label, embed_fn, size
         self.cells: list[str] = []
-        self.index = None
+        self.index: faiss.IndexFlatIP | None = None
         self.baseline = 0.5
 
     def embed(self, img: Image.Image) -> np.ndarray:
@@ -264,7 +305,11 @@ class ClipEngine:
 
     def rank(self, query: Image.Image, k: int):
         q = self.embed(query)[None]
-        scores, ids = self.index.search(q, len(self.cells))        # full ranking, then the app's tie-break (cell address)
+        if self.index is None:
+            raise RuntimeError("Build the catalogue before ranking images")
+        scores, ids = self.index.search(
+            q, len(self.cells)
+        )  # full ranking, then the app's tie-break (cell address)
         order = sorted(range(len(self.cells)), key=lambda j: (-scores[0][j], self.cells[int(ids[0][j])]))[:k]
         return [int(ids[0][j]) for j in order], [float(scores[0][j]) for j in order]
 
@@ -277,7 +322,9 @@ def make_clip_engines(args) -> list[ClipEngine]:
         sess = ort.InferenceSession(str(args.onnx), providers=["CPUExecutionProvider"])
         inp = sess.get_inputs()[0]
         size = int(inp.shape[-1]) if isinstance(inp.shape[-1], int) else 224
-        engines.append(ClipEngine(f"OpenCLIP ONNX ({args.onnx.name})", lambda x: sess.run(None, {inp.name: x})[0], size))
+        engines.append(
+            ClipEngine(f"OpenCLIP ONNX ({args.onnx.name})", lambda x: sess.run(None, {inp.name: x})[0], size)
+        )
     if args.open_clip:
         import open_clip
         import torch
@@ -286,10 +333,13 @@ def make_clip_engines(args) -> list[ClipEngine]:
         model = open_clip.create_model(name, pretrained=tag or None).eval()
         cfg = open_clip.get_model_preprocess_cfg(model)
         size = cfg["size"][0] if isinstance(cfg["size"], (tuple, list)) else int(cfg["size"])
-        mean, std = np.array(cfg["mean"], np.float32)[:, None, None], np.array(cfg["std"], np.float32)[:, None, None]
+        mean, std = (
+            np.array(cfg["mean"], np.float32)[:, None, None],
+            np.array(cfg["std"], np.float32)[:, None, None],
+        )
 
         def embed(x, model=model, mean=mean, std=std):
-            x = x * CLIP_STD[None] + CLIP_MEAN[None]                 # back to 0..1, then the model's own normalisation
+            x = x * CLIP_STD[None] + CLIP_MEAN[None]  # back to 0..1, then the model's own normalisation
             x = (x - mean[None]) / std[None]
             with torch.no_grad():
                 return model.encode_image(torch.from_numpy(x.astype(np.float32))).numpy()
@@ -299,6 +349,7 @@ def make_clip_engines(args) -> list[ClipEngine]:
 
 
 # --------------------------------------------------------------------------------------------
+
 
 def evaluate(engine, catalogue, queries, topk=5):
     t0 = time.perf_counter()
@@ -315,13 +366,26 @@ def evaluate(engine, catalogue, queries, topk=5):
         top_scores.append(scores[0])
         true_scores.append(scores[order.index(true_idx)])
     ranks = np.array(ranks)
-    res = dict(engine=engine.name, queries=len(ranks), top1=float((ranks == 1).mean()), top5=float((ranks <= topk).mean()),
-               mrr=float((1.0 / ranks).mean()), build_s=build_s, ms_per_query=1000 * float(np.mean(times)))
+    res = dict(
+        engine=engine.name,
+        queries=len(ranks),
+        top1=float((ranks == 1).mean()),
+        top5=float((ranks <= topk).mean()),
+        mrr=float((1.0 / ranks).mean()),
+        build_s=build_s,
+        ms_per_query=1000 * float(np.mean(times)),
+    )
     if isinstance(engine, ClipEngine):
-        pct = lambda c: 100 * np.clip((np.array(c) - engine.baseline) / (1 - engine.baseline), 0, 1)
+
+        def pct(c):
+            return 100 * np.clip((np.array(c) - engine.baseline) / (1 - engine.baseline), 0, 1)
+
         top_pct, ok = pct(top_scores), np.array(top1_ok)
         res["baseline_cosine"] = engine.baseline
-        res["genuine_cosine_p5_p50"] = [float(np.percentile(true_scores, 5)), float(np.percentile(true_scores, 50))]
+        res["genuine_cosine_p5_p50"] = [
+            float(np.percentile(true_scores, 5)),
+            float(np.percentile(true_scores, 50)),
+        ]
         for label, thr in (("HIGH", HIGH_PERCENT), ("MID", MID_PERCENT)):
             hit = top_pct >= thr
             res[f"{label}_share_of_correct"] = float(hit[ok].mean()) if ok.any() else 0.0
@@ -340,7 +404,9 @@ def main() -> int:
     ap.add_argument("--onnx", type=Path)
     ap.add_argument("--open-clip", help="NAME:PRETRAINED, e.g. ViT-B-32:laion2b_s34b_b79k")
     ap.add_argument("--trials", type=int, default=4, help="simulated photos per cover")
-    ap.add_argument("--strength", type=float, default=1.0, help="distortion strength (1.0 = typical handheld photo)")
+    ap.add_argument(
+        "--strength", type=float, default=1.0, help="distortion strength (1.0 = typical handheld photo)"
+    )
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--json", type=Path, help="also write the results here")
     args = ap.parse_args()
@@ -360,21 +426,25 @@ def main() -> int:
             queries.append((idx, simulate_capture(base, rng, args.strength)))
     print(f"Queries:   {len(queries)} simulated phone photos (strength {args.strength}, seed {args.seed})\n")
 
-    engines = [PHashEngine()] + make_clip_engines(args)
+    engines = [PHashEngine(), *make_clip_engines(args)]
     if len(engines) == 1:
         print("(no --onnx / --open-clip given: only the pHash baseline is measured)\n")
     results = [evaluate(e, catalogue, queries) for e in engines]
 
     print(f"{'engine':46s} {'top-1':>7s} {'top-5':>7s} {'MRR':>6s} {'ms/query':>9s}")
     for r in results:
-        print(f"{r['engine'][:46]:46s} {100 * r['top1']:6.1f}% {100 * r['top5']:6.1f}% {r['mrr']:6.3f} {r['ms_per_query']:9.1f}")
+        print(
+            f"{r['engine'][:46]:46s} {100 * r['top1']:6.1f}% {100 * r['top5']:6.1f}% {r['mrr']:6.3f} {r['ms_per_query']:9.1f}"
+        )
     for r in results:
         if "baseline_cosine" in r:
-            print(f"\n{r['engine']}\n  catalogue baseline cosine (median impostor): {r['baseline_cosine']:.3f}"
-                  f"\n  cosine to the TRUE cover: p5 {r['genuine_cosine_p5_p50'][0]:.3f}, median {r['genuine_cosine_p5_p50'][1]:.3f}"
-                  f"\n  top-1 shown as HIGH (>= {HIGH_PERCENT:.0f}%): {100 * r['HIGH_share_of_correct']:.0f}% of correct, {100 * r['HIGH_share_of_wrong']:.0f}% of wrong results"
-                  f"\n  top-1 shown as HIGH or MID (>= {MID_PERCENT:.0f}%): {100 * r['MID_share_of_correct']:.0f}% of correct, {100 * r['MID_share_of_wrong']:.0f}% of wrong results"
-                  f"\n  -> if wrong results are often HIGH, raise ScoreScale.HIGH_PERCENT; if correct ones are rarely HIGH, lower it.")
+            print(
+                f"\n{r['engine']}\n  catalogue baseline cosine (median impostor): {r['baseline_cosine']:.3f}"
+                f"\n  cosine to the TRUE cover: p5 {r['genuine_cosine_p5_p50'][0]:.3f}, median {r['genuine_cosine_p5_p50'][1]:.3f}"
+                f"\n  top-1 shown as HIGH (>= {HIGH_PERCENT:.0f}%): {100 * r['HIGH_share_of_correct']:.0f}% of correct, {100 * r['HIGH_share_of_wrong']:.0f}% of wrong results"
+                f"\n  top-1 shown as HIGH or MID (>= {MID_PERCENT:.0f}%): {100 * r['MID_share_of_correct']:.0f}% of correct, {100 * r['MID_share_of_wrong']:.0f}% of wrong results"
+                f"\n  -> if wrong results are often HIGH, raise ScoreScale.HIGH_PERCENT; if correct ones are rarely HIGH, lower it."
+            )
     if args.json:
         args.json.write_text(json.dumps(results, indent=2))
     return 0

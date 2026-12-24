@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import itertools
 import subprocess
 import sys
 import unittest
@@ -6,7 +7,8 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
-from android_version import resolve_version
+
+from android_version import resolve_version  # noqa: E402  # Import only after adding the repository tools directory.
 
 
 class AndroidVersionTest(unittest.TestCase):
@@ -31,28 +33,48 @@ class AndroidVersionTest(unittest.TestCase):
                 self.assertEqual(resolve_version(name), (name, code))
                 self.assertEqual(resolve_version("v" + name), (name, code))
                 codes.append(resolve_version(name)[1])
-        self.assertTrue(all(a < b for a, b in zip(codes, codes[1:])))
+        self.assertTrue(all(a < b for a, b in itertools.pairwise(codes)))
 
     def test_unsupported_new_builds(self):
         for value in (
-            "v2.5.1-rc.1", "v2.5.1-dev.0", "v2.5.1-dev.100", "v2.99.0",
-            "v2.5.99", "v0.0.0", "v0.0.0-dev.1", "v2100.0.0", "v3.00.0",
-            "03.0.0", "3.0.00", "3.0.0-dev.01", "3.0.0-dev.1-plus",
-            "３.0.0", "3.0.0\n", " 3.0.0", "9999999999999.0.0", "",
+            "v2.5.1-rc.1",
+            "v2.5.1-dev.0",
+            "v2.5.1-dev.100",
+            "v2.99.0",
+            "v2.5.99",
+            "v0.0.0",
+            "v0.0.0-dev.1",
+            "v2100.0.0",
+            "v3.00.0",
+            "03.0.0",
+            "3.0.00",
+            "3.0.0-dev.01",
+            "3.0.0-dev.1-plus",
+            "３.0.0",  # noqa: RUF001  # This test must reject full-width digits.
+            "3.0.0\n",
+            " 3.0.0",
+            "9999999999999.0.0",
+            "",
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 resolve_version(value)
 
     def test_plus_source_tag_and_historical_rc(self):
         script = [sys.executable, str(TOOLS / "android_version.py"), "--source-tag"]
+
+        def run_version(tag, *, check=True):
+            return subprocess.run(  # noqa: S603  # This interpreter, the repository script and fixed test tags.
+                [*script, tag], capture_output=True, text=True, check=check
+            )
+
         for tag in ("v3.0.0-dev.8", "v3.0.0-dev.8-plus"):
-            result = subprocess.run([*script, tag], capture_output=True, text=True, check=True)
+            result = run_version(tag)
             self.assertEqual(result.stdout.strip(), "3.0.0-dev.8 2999908")
         for tag, code in (("v1.1.0", 1010000), ("v2.0.0-dev.1", 1999901)):
-            result = subprocess.run([*script, tag], capture_output=True, text=True, check=True)
+            result = run_version(tag)
             self.assertEqual(result.stdout.strip(), f"1.1.0-dev.1 {code}")
         for tag in ("v2.5.1-rc.1", "v2.5.1-rc.1-plus", "3.0.0-dev.8-plus"):
-            result = subprocess.run([*script, tag], capture_output=True)
+            result = run_version(tag, check=False)
             self.assertNotEqual(result.returncode, 0)
 
 

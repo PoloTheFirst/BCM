@@ -1,0 +1,71 @@
+schema_version: 2
+project:
+  id: bookcovermatcher-play
+  name: BCM
+  lifecycle: active
+  expected_branch: google_play
+  github: PoloTheFirst/BookCoverMatcher
+  release_tag_pattern: "v*[0-9]"
+  platform: mobile
+  confidentiality: public
+  connectivity: hybrid
+maintenance:
+  profile: atelier-universe
+  cadence: standard
+  release_track: edition
+  purpose: general
+  docs_synced_version: "3.0.0-dev.10"
+  standards:
+    agent_surface: android
+    backend: kotlin
+    lint_profile: strict
+    design_system: material-3-expressive
+    icon: branding/bookcovermatcher.svg
+  components:
+    - {id: play-android, surface: app, version_rule: lockstep}
+    - {id: plugin-descriptors, surface: configuration, version_rule: unversioned}
+blueprint:
+  archetype: mobile-and-store-apps
+  tier: store-release
+  version: "1.11.0"
+  skills:
+    - skills/project-blueprint
+    - skills/atelier-design-system
+    - skills/atelier-design-android
+governance:
+  adapters: [codex, antigravity, dsh]
+  public_repo: true
+  sync_managed_blocks: true
+docs:
+  index: README.md
+  include:
+    - README.md
+    - CHANGELOG.md
+    - docs/SECURITY.md
+    - ":(glob)docs/**/*.md"
+  exclude: []
+drift_rules:
+  - id: android-client
+    code:
+      - ":(glob)app/src/**/*.kt"
+      - app/build.gradle.kts
+    docs:
+      - README.md
+      - docs/ARCHITECTURE.md
+      - docs/guides/USER_GUIDE.md
+    max_commits: 10
+    max_days: 30
+versions:
+  - id: version-name
+    kind: semver
+    file: gradle/android-version.txt
+  - id: version-code
+    kind: bcm_version_code
+    file: gradle/android-version.txt
+    transform: bcm_version_code
+couplings: []
+links: []
+services:
+  github:
+    repo: PoloTheFirst/BookCoverMatcher
+    release: tag-exact

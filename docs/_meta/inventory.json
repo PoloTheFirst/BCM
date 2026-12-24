@@ -1590,6 +1590,160 @@
       "frozen": false,
       "sha256": "67408c24057d50c365e3c54fd80b72e45c9521c33f922b242055d96c7bca1626",
       "note": "Historical migration output; do not rerun tag/history tools as housekeeping."
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "originalPath": "docs/ARCHITECTURE.md",
+      "version": "current-source",
+      "category": "reference",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "60fab55a673d6c6fbe85a6ae2b764c4c492682d948d76bcaeac7074774a66f5c",
+      "note": "Maintained guidance for development, verification and review."
+    },
+    {
+      "path": "docs/OPERATIONS.md",
+      "originalPath": "docs/OPERATIONS.md",
+      "version": "current-source",
+      "category": "reference",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "eadd58906665f6e8f6ebdf099bdf3a4a3bb4d0fdad5733dc06ebd31e1048e266",
+      "note": "Maintained guidance for development, verification and review."
+    },
+    {
+      "path": "docs/SECURITY.md",
+      "originalPath": "docs/SECURITY.md",
+      "version": "current-source",
+      "category": "reference",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "2662730143b4868b919e080fc6cedae2e1d0208083ea1f4379006b3655b58e9c",
+      "note": "Maintained guidance for development, verification and review."
+    },
+    {
+      "path": "docs/adr/0001-record-architecture-decisions.md",
+      "originalPath": "docs/adr/0001-record-architecture-decisions.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "bc61b5fd2166f6e9c7113a0b3c753e90a73953c88057cc30a8fd92ecc8835dbc",
+      "note": "Maintained guidance for development, verification and review."
+    },
+    {
+      "path": ".github/PULL_REQUEST_TEMPLATE.md",
+      "originalPath": ".github/PULL_REQUEST_TEMPLATE.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "8a0a3d37d5bfe349d28ecaab261ca00271528407c75bdc53b8c30c82e7541e99",
+      "note": "Maintained guidance for development, verification and review."
+    },
+    {
+      "path": "PRIVACY.md",
+      "originalPath": "PRIVACY.md",
+      "version": "current-source",
+      "category": "reference",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "39d497d48da788ad43f3b8022ccdb270906e5d50f36cc9cf50b89629104092f3",
+      "note": "Maintained guidance for development, verification and review."
+    },
+    {
+      "path": ".agent/rules/atelier-standards.md",
+      "originalPath": ".agent/rules/atelier-standards.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "6f0b49c5e123b31b62b00a6e63e8d27df6f0867f2c0d9063786ea40a470bc577",
+      "note": "Managed Atelier Cockpit guidance for this checkout."
+    },
+    {
+      "path": ".agent/workflows/atelier-plan.md",
+      "originalPath": ".agent/workflows/atelier-plan.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "76842134135c86457927eae2b80d792625d0e37a664f766a65adb52f13336dd2",
+      "note": "Managed Atelier Cockpit guidance for this checkout."
+    },
+    {
+      "path": ".agent/workflows/atelier-audit.md",
+      "originalPath": ".agent/workflows/atelier-audit.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "f5b33fbdfc8e311e058a13406078ed0346df4941c75a2efa065742d4478efae7",
+      "note": "Managed Atelier Cockpit guidance for this checkout."
+    },
+    {
+      "path": ".agent/workflows/atelier-release.md",
+      "originalPath": ".agent/workflows/atelier-release.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "a2b9d94f82daf894d9d4e26b2572b0191b68effc3161b046384b0289bbe331aa",
+      "note": "Managed Atelier Cockpit guidance for this checkout."
+    },
+    {
+      "path": ".dsh/atelier-preamble.md",
+      "originalPath": ".dsh/atelier-preamble.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "4796d41ecc6c95d5effd27bdf6f60aad9a090e4a391699f688c543a383aeffbd",
+      "note": "Managed Atelier Cockpit guidance for this checkout."
+    },
+    {
+      "path": "docs/history/android/v3.0.0-dev.9/release/reports/published-changelog.md",
+      "originalPath": "CHANGELOG.md",
+      "version": "3.0.0-dev.9",
+      "category": "release",
+      "kind": "record",
+      "frozen": true,
+      "sha256": "f893a199a07d5a38110996b987dd9561a731af3387d4197ebc0dbb75d2a99958",
+      "bytes": 2062,
+      "note": "Verbatim changelog from lightweight tag v3.0.0-dev.9 at c9ff710a6cc3cd567b3a268d61374f2a41028e75."
+    },
+    {
+      "path": "docs/prompts/INDEX.md",
+      "originalPath": "docs/prompts/INDEX.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "df8d15f63709088fe2ad669091501472a972479c1388dc161aa69f3d3d581f86",
+      "bytes": 354,
+      "note": "Index of verified governance instructions."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.10/01-repository-governance.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.10/01-repository-governance.md",
+      "version": "3.0.0-dev.10",
+      "category": "governance",
+      "kind": "prompt",
+      "frozen": true,
+      "sha256": "e68baedc7078670d3673d5bef0496b6fb0f31427710a744d0a1227502c256852",
+      "bytes": 973,
+      "note": "Verbatim Lane 3 instructions for the governance update."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.10/INDEX.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.10/INDEX.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "92ceb388f6a4b335300324de95d8cc21550a9ce934d16d15372ecaaae01798c1",
+      "bytes": 340,
+      "note": "Index of verified governance instructions."
     }
   ],
   "moves": [
@@ -2138,6 +2292,9 @@
       "destination": "docs/history/android/v2.7.0-dev.2/release/prompts/v2.7.0-dev.2.md",
       "sha256": "28cd1ac30541fb1aaca63f1013d8904dc183d859db7f3a3ee166779902e2da19"
     }
+  ],
+  "pinnedRootMarkdown": [
+    "PRIVACY.md"
   ],
   "privacyCorrections": [
     {

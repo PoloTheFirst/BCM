@@ -15,11 +15,11 @@ simulated phone photos of them so you can test the "upload an image" path.
 The file is built with openpyxl and then given Excel-style VML (`v:` / `x:` / `o:` prefixes). It has been
 read back with ExcelJS, openpyxl and the app's extractor; it has not been opened in desktop Excel.
 """
+
 from __future__ import annotations
 
 import argparse
 import io
-import re
 import sys
 import zipfile
 from pathlib import Path
@@ -29,7 +29,10 @@ import openpyxl
 from openpyxl.comments import Comment
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from synthetic import make_cover, simulate_capture  # noqa: E402
+from synthetic import (
+    make_cover,
+    simulate_capture,
+)  # Resolve the local fixtures after adding the tools directory.
 
 
 def vml_shape(shape_id: int, row: int, col: int, rid: str) -> str:
@@ -46,13 +49,15 @@ def main() -> None:
     ap.add_argument("--count", type=int, default=24)
     ap.add_argument("--series", type=int, default=1, help="group size; >1 makes covers in a group look alike")
     ap.add_argument("--out", type=Path, default=Path("sample_catalog.xlsx"))
-    ap.add_argument("--covers-dir", type=Path, default=None, help="also save covers + simulated phone photos here")
+    ap.add_argument(
+        "--covers-dir", type=Path, default=None, help="also save covers + simulated phone photos here"
+    )
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     covers = [make_cover(i, args.series) for i in range(args.count)]
-    cells = [((i // 2), (i % 2)) for i in range(args.count)]          # (row, col) zero-based: A1, B1, A2, ...
+    cells = [((i // 2), (i % 2)) for i in range(args.count)]  # (row, col) zero-based: A1, B1, A2, ...
 
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -71,36 +76,52 @@ def main() -> None:
         b = io.BytesIO()
         cover.save(b, "PNG")
         out.writestr(f"xl/media/cover{i + 1}.png", b.getvalue())
-        rel_entries.append(f'<Relationship Id="rId{i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/cover{i + 1}.png"/>')
+        rel_entries.append(
+            f'<Relationship Id="rId{i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/cover{i + 1}.png"/>'
+        )
 
-    vml = ('<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">\n'
-           ' <o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="1"/></o:shapelayout>\n'
-           ' <v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>\n'
-           + "\n".join(vml_shape(1025 + i, r, c, f"rId{i + 1}") for i, (r, c) in enumerate(cells)) + "\n</xml>")
+    vml = (
+        '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">\n'
+        ' <o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="1"/></o:shapelayout>\n'
+        ' <v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>\n'
+        + "\n".join(vml_shape(1025 + i, r, c, f"rId{i + 1}") for i, (r, c) in enumerate(cells))
+        + "\n</xml>"
+    )
 
     for item in src.infolist():
         data = src.read(item.filename)
         name = item.filename
         if name == "xl/drawings/commentsDrawing1.vml":
-            continue                                   # replaced by Excel-style vmlDrawing1.vml below
+            continue  # replaced by Excel-style vmlDrawing1.vml below
         if name == "xl/comments/comment1.xml":
-            name = "xl/comments1.xml"                  # Excel's part name (ExcelJS and Excel look for this one)
+            name = "xl/comments1.xml"  # Excel's part name (ExcelJS and Excel look for this one)
         if name == "xl/worksheets/_rels/sheet1.xml.rels":
-            data = (data.decode()
-                    .replace("/xl/drawings/commentsDrawing1.vml", "../drawings/vmlDrawing1.vml")
-                    .replace("/xl/comments/comment1.xml", "../comments1.xml")).encode()
+            data = (
+                data.decode()
+                .replace("/xl/drawings/commentsDrawing1.vml", "../drawings/vmlDrawing1.vml")
+                .replace("/xl/comments/comment1.xml", "../comments1.xml")
+            ).encode()
         if name == "[Content_Types].xml":
             text = data.decode().replace("/xl/comments/comment1.xml", "/xl/comments1.xml")
             if 'Extension="png"' not in text:
-                text = text.replace("<Default Extension=\"xml\"", "<Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"xml\"", 1)
+                text = text.replace(
+                    '<Default Extension="xml"',
+                    '<Default Extension="png" ContentType="image/png"/><Default Extension="xml"',
+                    1,
+                )
             data = text.encode()
         out.writestr(name, data)
     out.writestr("xl/drawings/vmlDrawing1.vml", vml)
-    out.writestr("xl/drawings/_rels/vmlDrawing1.vml.rels",
-                 '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                 + "".join(rel_entries) + "</Relationships>")
+    out.writestr(
+        "xl/drawings/_rels/vmlDrawing1.vml.rels",
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + "".join(rel_entries)
+        + "</Relationships>",
+    )
     out.close()
-    print(f"Wrote {args.out} with {args.count} covers in A1:B{(args.count + 1) // 2} (picture fills of cell notes)")
+    print(
+        f"Wrote {args.out} with {args.count} covers in A1:B{(args.count + 1) // 2} (picture fills of cell notes)"
+    )
 
     if args.covers_dir:
         rng = np.random.default_rng(args.seed)
@@ -108,7 +129,9 @@ def main() -> None:
         for i, cover in enumerate(covers):
             cover.save(args.covers_dir / f"cover_{i + 1:02d}.png")
         for i in range(min(6, args.count)):
-            simulate_capture(covers[i], rng).save(args.covers_dir / f"photo_of_cover_{i + 1:02d}.jpg", quality=88)
+            simulate_capture(covers[i], rng).save(
+                args.covers_dir / f"photo_of_cover_{i + 1:02d}.jpg", quality=88
+            )
         print(f"Saved covers and simulated phone photos to {args.covers_dir}/")
 
 

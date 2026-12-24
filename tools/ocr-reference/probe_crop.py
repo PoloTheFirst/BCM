@@ -28,7 +28,8 @@ def main() -> None:
     parser.add_argument("--image", default="app/src/androidTest/assets/cover.jpg")
     parser.add_argument("--box", default="51,165,254,197")
     args = parser.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
 
     x0, y0, x1, y1 = (int(v) for v in args.box.split(","))
     charset = ref.load_charset(Path(ref.DEFAULT_DICT))
@@ -36,7 +37,7 @@ def main() -> None:
     image = cv2.imread(args.image, cv2.IMREAD_COLOR)
 
     def read(name: str, crop) -> None:
-        tensor, width = ref.rec_preprocess(crop)
+        tensor, _width = ref.rec_preprocess(crop)
         probs = rec.run(None, {rec.get_inputs()[0].name: tensor})[0][0]
         text, score = ref.ctc_decode(probs, charset)
         print(f"{name:12s} {crop.shape[1]:4d}x{crop.shape[0]:<4d} -> {score:.3f} {text!r}")
@@ -44,9 +45,7 @@ def main() -> None:
     naive = image[y0:y1, x0:x1]
     read("naive", naive)
 
-    rounded = np.array(
-        [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], dtype=np.float32
-    )
+    rounded = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], dtype=np.float32)
     read("quad", ref.rotate_crop(image, rounded))
     cv2.imwrite("tools/ocr-reference/out/probe_naive.png", naive)
     cv2.imwrite("tools/ocr-reference/out/probe_quad.png", ref.rotate_crop(image, rounded))

@@ -94,8 +94,7 @@ def apply_header(rel: str, text: str) -> tuple[str, str]:
     insert_at = 0
     # Keep a shebang first, and an XML declaration first, so neither becomes invalid.
     while insert_at < len(lines) and (
-        lines[insert_at].startswith("#!")
-        or lines[insert_at].lstrip().startswith("<?xml")
+        lines[insert_at].startswith("#!") or lines[insert_at].lstrip().startswith("<?xml")
     ):
         insert_at += 1
     block = [line + "\n" for line in header]

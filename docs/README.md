@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="STATUS.md">Release guide</a> · <a href="VERSIONS.md">Versions</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Source 3.0.0-dev.9](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Source 3.0.0-dev.10](../README.md)
 
 ## Start here
 
@@ -43,7 +43,14 @@
 <details>
 <summary>Governance</summary>
 
+- [.agent/rules/atelier-standards.md](../.agent/rules/atelier-standards.md)
+- [.agent/workflows/atelier-audit.md](../.agent/workflows/atelier-audit.md)
+- [.agent/workflows/atelier-plan.md](../.agent/workflows/atelier-plan.md)
+- [.agent/workflows/atelier-release.md](../.agent/workflows/atelier-release.md)
+- [.dsh/atelier-preamble.md](../.dsh/atelier-preamble.md)
+- [.github/PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md)
 - [AGENTS.md](../AGENTS.md)
+- [docs/adr/0001-record-architecture-decisions.md](adr/0001-record-architecture-decisions.md)
 - [docs/maintainers/AUTHORING.md](maintainers/AUTHORING.md)
 - [docs/maintainers/CHANGELOG_GUIDELINES.md](maintainers/CHANGELOG_GUIDELINES.md)
 - [docs/maintainers/README.md](maintainers/README.md)
@@ -54,6 +61,8 @@
 - [docs/maintainers/templates/report.md](maintainers/templates/report.md)
 - [docs/maintainers/VERSIONING.md](maintainers/VERSIONING.md)
 - [docs/maintainers/WORKFLOW.md](maintainers/WORKFLOW.md)
+- [docs/prompts/INDEX.md](prompts/INDEX.md)
+- [docs/prompts/v3.0.0-dev.10/INDEX.md](prompts/v3.0.0-dev.10/INDEX.md)
 
 </details>
 
@@ -115,17 +124,21 @@
 <details>
 <summary>Reference</summary>
 
+- [docs/ARCHITECTURE.md](ARCHITECTURE.md)
 - [docs/diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md](diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md)
 - [docs/guides/INSTALL.md](guides/INSTALL.md)
 - [docs/guides/USER_GUIDE.md](guides/USER_GUIDE.md)
 - [docs/integrations/APP_AUTH_PROTOTYPE.md](integrations/APP_AUTH_PROTOTYPE.md)
 - [docs/integrations/GOOGLE_DRIVE_SETUP.md](integrations/GOOGLE_DRIVE_SETUP.md)
 - [docs/integrations/ONEDRIVE_SETUP.md](integrations/ONEDRIVE_SETUP.md)
+- [docs/OPERATIONS.md](OPERATIONS.md)
 - [docs/reference/ARCHITECTURE.md](reference/ARCHITECTURE.md)
 - [docs/reference/ARCHIVE_REBUILDS.md](reference/ARCHIVE_REBUILDS.md)
 - [docs/reference/NATIVE_OCR_ANDROID.md](reference/NATIVE_OCR_ANDROID.md)
 - [docs/reference/ONLINE_SEARCH.md](reference/ONLINE_SEARCH.md)
 - [docs/reference/RELEASE_INDEX.md](reference/RELEASE_INDEX.md)
+- [docs/SECURITY.md](SECURITY.md)
+- [PRIVACY.md](../PRIVACY.md)
 - [README.md](../README.md)
 
 </details>

@@ -20,7 +20,7 @@ import numpy as np
 import onnxruntime as ort
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import reference_paddle as ref  # noqa: E402
+import reference_paddle as ref  # Resolve the adjacent reference module after setting the search path.
 
 
 def build_variant(crop, *, order: str, pad: str, norm: str) -> np.ndarray:
@@ -52,7 +52,8 @@ def main() -> None:
     parser.add_argument("--models", default=str(ref.DEFAULT_MODELS))
     parser.add_argument("--dict", default=str(ref.DEFAULT_DICT))
     args = parser.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
 
     charset = ref.load_charset(Path(args.dict))
     det = ort.InferenceSession(str(Path(args.models) / "det.onnx"), providers=["CPUExecutionProvider"])
@@ -62,7 +63,7 @@ def main() -> None:
     print(f"rec input {rec.get_inputs()[0].name} type={dtype} shape={shape}")
 
     image = cv2.imread(args.image, cv2.IMREAD_COLOR)
-    tensor, src_shape, ratio, det_size = ref.det_preprocess(image)
+    tensor, src_shape, ratio, _det_size = ref.det_preprocess(image)
     pred = det.run(None, {det.get_inputs()[0].name: tensor})[0][0][0]
     boxes = ref.db_postprocess(pred, src_shape, ratio)
     boxes.sort(key=lambda b: -abs((b[1][0] - b[0][0]) * (b[2][1] - b[1][1])))

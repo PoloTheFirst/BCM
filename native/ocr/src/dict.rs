@@ -14,6 +14,8 @@
 //! so the mapping is built once, from the model's own dictionary, and the class count is checked
 //! against the graph's output width at load time.
 
+use crate::model_scalar;
+
 /// The character space of one recognition model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Charset {
@@ -28,6 +30,13 @@ impl Charset {
     ///
     /// A trailing `\r`, a UTF-8 BOM and the final empty line are stripped; **empty lines inside**
     /// the dictionary are rejected, because silently skipping one would shift every later index.
+    ///
+    /// # Errors
+    /// Returns an error for an empty dictionary or a line with zero or multiple characters.
+    ///
+    /// # Panics
+    /// The character extraction assumes each validated line is nonempty. The preceding check
+    /// rejects empty lines before they reach that step.
     pub fn from_dict_text(text: &str, use_space_char: bool) -> Result<Self, String> {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut chars = Vec::new();
@@ -56,20 +65,26 @@ impl Charset {
         if chars.is_empty() {
             return Err("dictionary is empty".into());
         }
-        Ok(Self { chars, use_space_char })
+        Ok(Self {
+            chars,
+            use_space_char,
+        })
     }
 
     /// Number of dictionary characters (classes minus blank and the optional space).
+    #[must_use]
     pub fn dict_len(&self) -> usize {
         self.chars.len()
     }
 
     /// The number of classes the model must output for this charset.
+    #[must_use]
     pub fn class_count(&self) -> usize {
         self.chars.len() + 1 + usize::from(self.use_space_char)
     }
 
     /// The character for a class index, or `None` for the blank class.
+    #[must_use]
     pub fn char_at(&self, index: usize) -> Option<char> {
         if index == 0 {
             return None;
@@ -88,6 +103,7 @@ impl Charset {
     /// `probs` is `[t][c]` row-major scores for a single sample. Returns the decoded string and the
     /// mean score of the classes that were actually emitted — the number a UI can honestly call
     /// "confidence"; blanks and collapsed repeats are excluded because they are not characters.
+    #[must_use]
     pub fn decode_ctc(&self, probs: &[Vec<f32>]) -> (String, f32) {
         let mut out = String::new();
         let mut total = 0.0f32;
@@ -104,12 +120,17 @@ impl Charset {
             }
             prev = best;
         }
-        let confidence = if emitted == 0 { 0.0 } else { total / emitted as f32 };
+        let confidence = if emitted == 0 {
+            0.0
+        } else {
+            total / model_scalar(emitted)
+        };
         (out, confidence)
     }
 }
 
-/// Index and value of the maximum of one row; ties resolve to the lowest index, as PaddleOCR does.
+/// Index and value of the maximum of one row; ties resolve to the lowest index, as `PaddleOCR` does.
+#[must_use]
 pub fn argmax(row: &[f32]) -> (usize, f32) {
     let mut best = 0usize;
     let mut value = f32::NEG_INFINITY;
@@ -121,7 +142,6 @@ pub fn argmax(row: &[f32]) -> (usize, f32) {
     }
     (best, if value.is_finite() { value } else { 0.0 })
 }
-
 
 #[cfg(test)]
 mod tests {

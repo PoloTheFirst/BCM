@@ -10,6 +10,7 @@ device and no API key.
 """
 
 import json
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -21,7 +22,6 @@ USER_AGENT = "BookCoverMatcher/2.1 (Android; on-device cover matcher)"
 COVER_SITE = "https://covers.openlibrary.org"
 SITE = "https://openlibrary.org"
 
-import re
 
 KEY_PATTERN = re.compile(r"^/(works|books)/(OL[0-9]+[A-Z]?)$")
 
@@ -30,13 +30,23 @@ def build_url(query: str, limit: int) -> str:
     return f"{ENDPOINT}?limit={limit}&fields={FIELDS}&q={urllib.parse.quote_plus(query)}"
 
 
+def fetch(url: str, *, json_response: bool = False):
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or parts.netloc not in {"openlibrary.org", "covers.openlibrary.org"}:
+        raise ValueError("Expected an HTTPS Open Library endpoint")
+    headers = {"User-Agent": USER_AGENT}
+    if json_response:
+        headers["Accept"] = "application/json"
+    request = urllib.request.Request(url, headers=headers)  # noqa: S310  # Both origin and scheme checked above.
+    return urllib.request.urlopen(request, timeout=30)  # noqa: S310  # Only checked Open Library URLs are requested.
+
+
 def main() -> int:
     query = sys.argv[1] if len(sys.argv) > 1 else "The Hobbit"
     url = build_url(query, 5)
     print("GET", url)
 
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with fetch(url, json_response=True) as response:
         print("HTTP", response.status, response.headers.get("Content-Type"))
         body = json.load(response)
 
@@ -69,16 +79,19 @@ def main() -> int:
 
     # The cover host is a second origin; confirm it really serves the image the card will show.
     first_cover = next(
-        (f"{COVER_SITE}/b/id/{int((d['cover_i'][0] if isinstance(d.get('cover_i'), list) else d.get('cover_i')))}-M.jpg"
-         for d in docs if d.get("cover_i")),
+        (
+            f"{COVER_SITE}/b/id/{int((d['cover_i'][0] if isinstance(d.get('cover_i'), list) else d.get('cover_i')))}-M.jpg"
+            for d in docs
+            if d.get("cover_i")
+        ),
         None,
     )
     if first_cover:
         try:
-            with urllib.request.urlopen(urllib.request.Request(first_cover, headers={"User-Agent": USER_AGENT}), timeout=30) as r:
+            with fetch(first_cover) as r:
                 blob = r.read()
             print(f"cover fetch: HTTP {r.status} {r.headers.get('Content-Type')} {len(blob)} bytes")
-        except Exception as exc:  # noqa: BLE001 - diagnostics only
+        except Exception as exc:  # Log a failed optional cover probe without failing the search check.
             print("cover fetch failed:", exc)
     return 0
 

@@ -33,6 +33,7 @@ pub struct Region {
 /// * Everything else is treated as a **line**: top-to-bottom by band, left-to-right inside a band.
 ///   Bands overlap by half a line height, so a slightly tilted line does not become two bands.
 /// * The result is stable: equal keys keep their input order (`sort_by_key` on `(key, index)`).
+#[must_use]
 pub fn reading_order(regions: &[Region]) -> Vec<Ordered> {
     let mut lines: Vec<usize> = Vec::new();
     let mut columns: Vec<usize> = Vec::new();
@@ -49,7 +50,10 @@ pub fn reading_order(regions: &[Region]) -> Vec<Ordered> {
     // Horizontal text first: band by vertical centre, then left-to-right inside the band.
     lines.sort_by(|a, b| {
         let (qa, qb) = (&regions[*a].quad, &regions[*b].quad);
-        let (ca, cb) = ((qa.min_y() + qa.max_y()) / 2.0, (qb.min_y() + qb.max_y()) / 2.0);
+        let (ca, cb) = (
+            f32::midpoint(qa.min_y(), qa.max_y()),
+            f32::midpoint(qb.min_y(), qb.max_y()),
+        );
         let (ha, hb) = (qa.max_y() - qa.min_y(), qb.max_y() - qb.min_y());
         let tolerance = (ha + hb) * 0.25;
         if (ca - cb).abs() <= tolerance {
@@ -67,7 +71,10 @@ pub fn reading_order(regions: &[Region]) -> Vec<Ordered> {
     // Vertical Japanese columns: right-to-left by x centre, then top-to-bottom.
     columns.sort_by(|a, b| {
         let (qa, qb) = (&regions[*a].quad, &regions[*b].quad);
-        let (ca, cb) = ((qa.min_x() + qa.max_x()) / 2.0, (qb.min_x() + qb.max_x()) / 2.0);
+        let (ca, cb) = (
+            f32::midpoint(qa.min_x(), qa.max_x()),
+            f32::midpoint(qb.min_x(), qb.max_x()),
+        );
         if (ca - cb).abs() <= 1.0 {
             qa.min_y().total_cmp(&qb.min_y())
         } else {
@@ -89,30 +96,51 @@ mod tests {
 
     fn region(x0: f32, y0: f32, x1: f32, y1: f32) -> Region {
         let quad = axis_aligned_quad(x0, y0, x1, y1);
-        Region { quad, vertical: (y1 - y0) >= 2.0 * (x1 - x0) }
+        Region {
+            quad,
+            vertical: (y1 - y0) >= 2.0 * (x1 - x0),
+        }
     }
 
     #[test]
     fn two_horizontal_lines_are_read_top_to_bottom() {
-        let regions = vec![region(0.0, 100.0, 200.0, 130.0), region(0.0, 10.0, 200.0, 40.0)];
+        let regions = vec![
+            region(0.0, 100.0, 200.0, 130.0),
+            region(0.0, 10.0, 200.0, 40.0),
+        ];
         let order = reading_order(&regions);
-        assert_eq!(order.iter().map(|o| o.index).collect::<Vec<_>>(), vec![1, 0]);
+        assert_eq!(
+            order.iter().map(|o| o.index).collect::<Vec<_>>(),
+            vec![1, 0]
+        );
         assert_eq!(order.iter().map(|o| o.rank).collect::<Vec<_>>(), vec![1, 2]);
     }
 
     #[test]
     fn a_line_with_two_words_is_read_left_to_right() {
-        let regions = vec![region(120.0, 10.0, 200.0, 40.0), region(0.0, 12.0, 100.0, 42.0)];
+        let regions = vec![
+            region(120.0, 10.0, 200.0, 40.0),
+            region(0.0, 12.0, 100.0, 42.0),
+        ];
         let order = reading_order(&regions);
-        assert_eq!(order.iter().map(|o| o.index).collect::<Vec<_>>(), vec![1, 0]);
+        assert_eq!(
+            order.iter().map(|o| o.index).collect::<Vec<_>>(),
+            vec![1, 0]
+        );
     }
 
     #[test]
     fn vertical_japanese_columns_are_read_right_to_left() {
         // Tall, narrow columns: right one first, then the left one.
-        let regions = vec![region(10.0, 0.0, 40.0, 200.0), region(60.0, 0.0, 90.0, 200.0)];
+        let regions = vec![
+            region(10.0, 0.0, 40.0, 200.0),
+            region(60.0, 0.0, 90.0, 200.0),
+        ];
         let order = reading_order(&regions);
-        assert_eq!(order.iter().map(|o| o.index).collect::<Vec<_>>(), vec![1, 0]);
+        assert_eq!(
+            order.iter().map(|o| o.index).collect::<Vec<_>>(),
+            vec![1, 0]
+        );
     }
 
     #[test]
@@ -124,15 +152,25 @@ mod tests {
         ];
         let order = reading_order(&regions);
         let indices: Vec<usize> = order.iter().map(|o| o.index).collect();
-        assert_eq!(indices, vec![1, 0, 2], "line first, then columns right-to-left");
-        assert_eq!(order.iter().map(|o| o.rank).collect::<Vec<_>>(), vec![1, 2, 3]);
+        assert_eq!(
+            indices,
+            vec![1, 0, 2],
+            "line first, then columns right-to-left"
+        );
+        assert_eq!(
+            order.iter().map(|o| o.rank).collect::<Vec<_>>(),
+            vec![1, 2, 3]
+        );
     }
 
     #[test]
     fn ordering_is_deterministic_for_identical_geometry() {
         let regions = vec![region(0.0, 0.0, 10.0, 10.0), region(0.0, 0.0, 10.0, 10.0)];
         assert_eq!(
-            reading_order(&regions).iter().map(|o| o.index).collect::<Vec<_>>(),
+            reading_order(&regions)
+                .iter()
+                .map(|o| o.index)
+                .collect::<Vec<_>>(),
             vec![0, 1]
         );
     }

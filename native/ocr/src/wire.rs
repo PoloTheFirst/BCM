@@ -36,12 +36,14 @@
 //! let one line impersonate two.
 
 use crate::engine::{ModelInfo, OcrOutcome};
+use std::fmt::Write as _;
 
 pub const RESULT_HEADER: &str = "BC-OCR-RESULT 1";
 pub const INFO_HEADER: &str = "BC-OCR-INFO 1";
 pub const END: &str = "END";
 
 /// Escapes the four characters that could break the line/field structure.
+#[must_use]
 pub fn escape(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for ch in value.chars() {
@@ -57,6 +59,7 @@ pub fn escape(value: &str) -> String {
 }
 
 /// The exact inverse of [`escape`]; an unknown escape keeps the escaped character.
+#[must_use]
 pub fn unescape(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut chars = value.chars();
@@ -66,7 +69,6 @@ pub fn unescape(value: &str) -> String {
             continue;
         }
         match chars.next() {
-            Some('\\') => out.push('\\'),
             Some('t') => out.push('\t'),
             Some('n') => out.push('\n'),
             Some('r') => out.push('\r'),
@@ -78,6 +80,7 @@ pub fn unescape(value: &str) -> String {
 }
 
 /// One recognised line, in the format Kotlin parses.
+#[must_use]
 pub fn result(outcome: &OcrOutcome) -> String {
     let mut out = String::with_capacity(64 + outcome.lines.len() * 96);
     out.push_str(RESULT_HEADER);
@@ -92,15 +95,23 @@ pub fn result(outcome: &OcrOutcome) -> String {
         out.push('\t');
         // Six decimals: enough to compare host and device scores, short enough to keep the payload
         // small for a 300-region cover.
-        out.push_str(&format!("{:.6}", line.score));
+        write!(out, "{:.6}", line.score).expect("writing to a String cannot fail");
         out.push('\t');
         out.push_str(if line.vertical { "1" } else { "0" });
         out.push('\t');
-        out.push_str(&format!(
+        write!(
+            out,
             "{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2}",
-            corners[0].x, corners[0].y, corners[1].x, corners[1].y,
-            corners[2].x, corners[2].y, corners[3].x, corners[3].y,
-        ));
+            corners[0].x,
+            corners[0].y,
+            corners[1].x,
+            corners[1].y,
+            corners[2].x,
+            corners[2].y,
+            corners[3].x,
+            corners[3].y,
+        )
+        .expect("writing to a String cannot fail");
         out.push('\t');
         out.push_str(&escape(&line.text));
         out.push('\n');
@@ -116,16 +127,30 @@ pub fn result(outcome: &OcrOutcome) -> String {
 }
 
 /// Model metadata, so a device log can be tied to the exact graphs that were loaded.
+#[must_use]
 pub fn info(info: &ModelInfo, crate_version: &str) -> String {
     let mut out = String::new();
     out.push_str(INFO_HEADER);
     out.push('\n');
-    out.push_str(&format!("VERSION\t{}\n", escape(crate_version)));
-    out.push_str(&format!("CLASSES\t{}\n", info.rec_classes));
-    out.push_str(&format!("DICT\t{}\n", info.dict_len));
-    out.push_str(&format!("SPACE\t{}\n", u8::from(info.use_space_char)));
-    out.push_str(&format!("DET\t{}\t{}\n", escape(&info.det_input), shape(&info.det_input_shape)));
-    out.push_str(&format!("REC\t{}\t{}\n", escape(&info.rec_output), shape(&info.rec_input_shape)));
+    writeln!(out, "VERSION\t{}", escape(crate_version)).expect("writing to a String cannot fail");
+    writeln!(out, "CLASSES\t{}", info.rec_classes).expect("writing to a String cannot fail");
+    writeln!(out, "DICT\t{}", info.dict_len).expect("writing to a String cannot fail");
+    writeln!(out, "SPACE\t{}", u8::from(info.use_space_char))
+        .expect("writing to a String cannot fail");
+    writeln!(
+        out,
+        "DET\t{}\t{}",
+        escape(&info.det_input),
+        shape(&info.det_input_shape)
+    )
+    .expect("writing to a String cannot fail");
+    writeln!(
+        out,
+        "REC\t{}\t{}",
+        escape(&info.rec_output),
+        shape(&info.rec_input_shape)
+    )
+    .expect("writing to a String cannot fail");
     out.push_str(END);
     out.push('\n');
     out
@@ -213,7 +238,9 @@ mod tests {
         assert_eq!(lines.last().copied(), Some(END));
         assert!(lines.contains(&"REGIONS\t3"));
         assert!(
-            text.contains("LINE\t1\t0.500000\t0\t0.00,0.00,10.00,0.00,10.00,20.00,0.00,20.00\tTHE HOBBIT"),
+            text.contains(
+                "LINE\t1\t0.500000\t0\t0.00,0.00,10.00,0.00,10.00,20.00,0.00,20.00\tTHE HOBBIT"
+            ),
             "{text}"
         );
         assert!(text.contains("ERROR\tregion 2: degenerate"));
@@ -239,7 +266,10 @@ mod tests {
         assert!(text.contains("CLASSES\t18710"));
         assert!(text.contains("DICT\t18708"));
         assert!(text.contains("SPACE\t1"));
-        assert!(text.contains("DET\tx\t[?,3,?,?]"), "dynamic dims render as ?: {text}");
+        assert!(
+            text.contains("DET\tx\t[?,3,?,?]"),
+            "dynamic dims render as ?: {text}"
+        );
         assert!(text.contains("REC\tfetch_name_0\t[?,3,48,?]"), "{text}");
         assert!(text.ends_with("END\n"));
     }
