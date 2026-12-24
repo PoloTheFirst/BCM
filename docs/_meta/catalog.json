@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "cf0178c5ebf5e7df59a488ba327003f095439cf347b5f0cf87e062a93262e1e8",
+  "fingerprint": "57681158f4d31d71d6c1a81e328bd510fc24689d73d41a7eff61fd778a47c797",
   "files": [
     {
       "path": ".agent/rules/atelier-standards.md",
@@ -3003,8 +3003,8 @@
     },
     {
       "path": "docs/maintainers/VERSIONING.md",
-      "bytes": 4733,
-      "sha256": "ac590f8cd0bfa28736b87bc25ee4ef9b3f1f90c073b650ee851bc2491072e9a7",
+      "bytes": 5334,
+      "sha256": "8f5ba8e54f71801d9f666e94ca3c2b761f9abe56bfd720c543384dfa05ea4c0c",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -3271,8 +3271,8 @@
     },
     {
       "path": "tools/docs/release_title.py",
-      "bytes": 1968,
-      "sha256": "d3af22bb0fa13aac6f86b89fa358c7adb50f6fcb26370889536004e141e2663d",
+      "bytes": 2759,
+      "sha256": "c88f85c1e6643884241c55c7d9305755f28e1598926dd0379a46887d6eaf4098",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",

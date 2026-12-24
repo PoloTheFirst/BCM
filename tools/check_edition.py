@@ -13,16 +13,16 @@ from android_version import resolve_version
 from git_runner import output
 
 ROOT = Path(__file__).resolve().parents[1]
-# id, branch, flavor, tag pattern, suffix, published asset prefix
+# id, branch, flavor, tag pattern, published asset prefix
 EDITIONS = {
-    "plus": ("bookcovermatcher", "main", "github", "v*-plus", "-plus", "BCM-Plus"),
-    "play": ("bookcovermatcher-play", "google_play", "play", "v*[0-9]", "", "BCM"),
+    "plus": ("bookcovermatcher", "main", "github", "v*[0-9]", "BCM-Plus"),
+    "play": ("bookcovermatcher-play", "google_play", "play", "v*[0-9]", "BCM"),
 }
 
 
 def select(edition: str, manifest: str, version: str, tag: str | None = None) -> dict:
     """Read the four scalar fields from this repository's reviewed manifest layout."""
-    project, branch, flavor, pattern, suffix, prefix = EDITIONS[edition]
+    project, branch, flavor, pattern, prefix = EDITIONS[edition]
     matches = re.findall(r"^project:\n((?:  [^\n]+\n)+)", manifest, re.M)
     if len(matches) != 1:
         raise ValueError("Expected one project section")
@@ -38,9 +38,9 @@ def select(edition: str, manifest: str, version: str, tag: str | None = None) ->
     name, code = resolve_version(version)
     if name != version:
         raise ValueError("Use the configured Android version name without a tag prefix")
-    source_tag = f"v{name}{suffix}"
+    source_tag = f"v{name}"
     if tag is not None and tag != source_tag:
-        raise ValueError(f"Expected the {edition} source tag {source_tag}")
+        raise ValueError(f"Expected the shared tag {source_tag}")
     return {
         "project": project,
         "branch": branch,
@@ -77,12 +77,13 @@ def check_release(plan: dict, publication: dict, receipt: dict) -> None:
         not isinstance(receipt, dict)
         or plan["channel"] != "development"
         or receipt.get("tag_name") != plan["releaseTag"]
+        or receipt.get("name") != plan["releaseTag"]
         or receipt.get("html_url") != url
         or receipt.get("draft") is not False
         or receipt.get("prerelease") is not True
         or not receipt.get("published_at")
     ):
-        raise ValueError("Expected the published BookCoverMatcher preview")
+        raise ValueError("Expected the published BCM preview")
     assets = receipt.get("assets")
     if not isinstance(assets, list) or not all(isinstance(a, dict) for a in assets):
         raise ValueError("Missing GitHub release assets")
@@ -95,6 +96,42 @@ def check_release(plan: dict, publication: dict, receipt: dict) -> None:
         raise ValueError("Expected one uploaded edition APK with the recorded digest")
 
 
+def publication_commit(plan: dict, record: dict, requested: str | None) -> str:
+    """The shared tag pins Play. Pin the separate Plus build by its exact main commit."""
+    legacy = (
+        plan["flavor"] == "github"
+        and plan["version"] == "3.0.0-dev.9"
+        and record.get("sourceTag") == "v3.0.0-dev.9-plus"
+    )
+    if legacy:
+        # Last published dual-tag receipt. Older pairs use the immutable rebuild index.
+        plan["sourceTag"] = record["sourceTag"]
+    if requested is not None and requested != plan["sourceTag"]:
+        raise ValueError("Unexpected source tag for recorded release")
+    ref = "refs/tags/" + plan["sourceTag"]
+    tagged = output(["rev-parse", "--verify", ref + "^{commit}"], cwd=ROOT, text=True).strip()
+    version_file = ":gradle/android-version.txt"
+    if output(["show", tagged + version_file], cwd=ROOT, text=True).strip() != plan["version"]:
+        raise ValueError("Shared tag version disagrees with the recorded APK")
+    if legacy or (plan["version"] == "3.0.0-dev.9" and plan["flavor"] == "play"):
+        return tagged
+    if output(["cat-file", "-t", ref], cwd=ROOT, text=True).strip() != "tag":
+        raise ValueError("Expected an annotated shared release tag")
+    play_manifest = output(["show", tagged + ":atelier.yaml"], cwd=ROOT, text=True)
+    select("play", play_manifest, plan["version"], plan["releaseTag"])
+    if plan["flavor"] == "play":
+        return tagged
+    pin = record.get("commit")
+    if not isinstance(pin, str) or not re.fullmatch("[0-9a-f]{40}", pin):
+        raise ValueError("Expected the full Plus build commit")
+    if output(["show", pin + version_file], cwd=ROOT, text=True).strip() != plan["version"]:
+        raise ValueError("Plus commit version disagrees with the shared tag")
+    output(["merge-base", "--is-ancestor", pin, "HEAD"], cwd=ROOT, text=True)
+    manifest = output(["show", pin + ":atelier.yaml"], cwd=ROOT, text=True)
+    select("plus", manifest, plan["version"], plan["releaseTag"])
+    return pin
+
+
 def check(args: argparse.Namespace) -> dict:
     manifest = (ROOT / "atelier.yaml").read_text(encoding="utf-8")
     current = (ROOT / "gradle/android-version.txt").read_text(encoding="utf-8").strip()
@@ -103,13 +140,9 @@ def check(args: argparse.Namespace) -> dict:
             raise ValueError("Use --published to check an APK or GitHub release")
         return {**select(args.edition, manifest, current, args.source_tag), "evidence": "source-only"}
     record = json.loads((ROOT / "tools/edition-release.json").read_text(encoding="utf-8"))
-    plan = select(args.edition, manifest, record["version"], args.source_tag)
-    ref = "refs/tags/" + plan["sourceTag"]
-    commit = output(["rev-parse", "--verify", ref + "^{commit}"], cwd=ROOT, text=True).strip()
+    plan = select(args.edition, manifest, record["version"])
+    commit = publication_commit(plan, record, args.source_tag)
     check_publication(plan, record, commit, args.apk)
-    tagged_version = output(["show", ref + ":gradle/android-version.txt"], cwd=ROOT, text=True).strip()
-    if tagged_version != plan["version"]:
-        raise ValueError("Version in source tag disagrees with recorded APK")
     result = {**plan, "commit": commit, "evidence": "apk-verified" if args.apk else "tag-and-record"}
     if args.release_json:
         check_release(plan, record, json.loads(args.release_json.read_text(encoding="utf-8")))
@@ -120,7 +153,7 @@ def check(args: argparse.Namespace) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--edition", choices=EDITIONS, required=True)
-    parser.add_argument("--source-tag", help="Require the exact edition-specific source tag")
+    parser.add_argument("--source-tag", help="Require the shared tag or the recorded historical source tag")
     parser.add_argument("--published", action="store_true", help="Check the recorded development release")
     parser.add_argument(
         "--apk", type=Path, help="Also check a local signed download against its pinned SHA-256"

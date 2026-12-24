@@ -5,7 +5,7 @@ project:
   lifecycle: active
   expected_branch: main
   github: PoloTheFirst/BCM
-  release_tag_pattern: "v*-plus"
+  release_tag_pattern: "v*[0-9]"
   platform: mobile
   confidentiality: public
   connectivity: hybrid
