@@ -40,13 +40,15 @@ def source_identity(tag: str) -> tuple[str, int]:
             if build["code"] != code:
                 raise ValueError("Historical release tag and recorded rebuild code disagree.")
             return build["versionName"], code
+    if tag.endswith("-plus") and tag != "v3.0.0-dev.9-plus":
+        raise ValueError("Use one shared vX.Y.Z or vX.Y.Z-dev.W tag for both editions.")
     return name, code
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", nargs="?", help="Android version name or v-prefixed tag")
-    parser.add_argument("--source-tag", help="Release source tag, including BCM Plus -plus aliases")
+    parser.add_argument("--source-tag", help="Shared BCM tag or a recorded historical source tag")
     args = parser.parse_args()
     if args.version is not None and args.source_tag is not None:
         parser.error("Specify either an Android version or a source tag.")
