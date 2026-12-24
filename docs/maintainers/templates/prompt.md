@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Prompt</strong></p>
 
-<p align="center"><a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/main/README.md">BCM Plus</a> · <a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/main/docs/README.md">Guides</a> · <a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/main/docs/maintainers/AUTHORING.md">Authoring</a> · <a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/main/docs/maintainers/TEMPLATES.md">Templates</a></p>
+<p align="center"><a href="https://github.com/PoloTheFirst/BCM/blob/main/README.md">BCM Plus</a> · <a href="https://github.com/PoloTheFirst/BCM/blob/main/docs/README.md">Guides</a> · <a href="https://github.com/PoloTheFirst/BCM/blob/main/docs/maintainers/AUTHORING.md">Authoring</a> · <a href="https://github.com/PoloTheFirst/BCM/blob/main/docs/maintainers/TEMPLATES.md">Templates</a></p>
 
 ## Archive context
 

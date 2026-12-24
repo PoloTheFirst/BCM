@@ -77,7 +77,7 @@ internal fun EditionImportHelp(onOpenUrl: (String) -> Unit) {
             Text("Restore a removed marketplace", Modifier.padding(top = 12.dp), color = Palette.Text)
             Text("marketplace.bcmplugin is the setup file for the Plugin Marketplace switch. Follow these steps if you removed the marketplace itself.", color = Palette.Muted)
             Text("1. Tap Get marketplace.bcmplugin below. On GitHub, choose Download raw file. If the file lands in Downloads, use the Files app to move it to the Plugins folder you opened above.", color = Palette.Muted)
-            TextButton(onClick = { onOpenUrl("https://github.com/PoloTheFirst/BookCoverMatcher/blob/plugin/plugin-marketplace/plugins/manifests/marketplace.bcmplugin") }) {
+            TextButton(onClick = { onOpenUrl("https://github.com/PoloTheFirst/BCM/blob/plugin/plugin-marketplace/plugins/manifests/marketplace.bcmplugin") }) {
                 Text("Get marketplace.bcmplugin")
             }
             Text("2. Return to BCM. Tap the Plugins tab (the puzzle piece next to More), then tap Import plugin. In the file picker, open Documents → BookCoverMatcher → Plugins and select marketplace.bcmplugin. If you already see the file, tap it.", color = Palette.Muted)

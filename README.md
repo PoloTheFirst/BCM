@@ -5,14 +5,16 @@
 <p align="center"><strong>Compare cover photos with your workbook and save promising matches.</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/source-3.0.0--dev.10-80435c" alt="Source 3.0.0-dev.10">
+  <img src="https://img.shields.io/badge/source-3.0.0--dev.11-80435c" alt="Source 3.0.0-dev.11">
   <img src="https://img.shields.io/badge/edition-Plus-795244" alt="Edition Plus">
   <img src="https://img.shields.io/badge/platform-Android-826331" alt="Platform Android">
 </p>
 
-<p align="center"><a href="https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
+<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
-<p align="center"><sub>Unreleased source · 3.0.0-dev.10</sub></p>
+<p align="center"><sub>Unreleased source · 3.0.0-dev.11</sub></p>
+
+<p align="center">Pronounce BCM <strong>/ˈbek.əm/</strong>, like Beckham in British English.</p>
 
 ## Features
 
@@ -57,7 +59,7 @@ Check which plugins ship with Plus and which online lookups you want to use.
 
 ## Editions
 
-[Stable v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.9](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.9)
+[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.9](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9)
 
 The two editions use the same Android app ID. Back up your data before switching. A v3 preview may have a higher version code than the stable APK.
 
@@ -80,19 +82,19 @@ If Android rejects an update, keep the installed app and its data. Check the sig
 
 ### Development prereleases
 
-**v3.0.0-dev.8** puts workbook comments and images on Home, clarifies Chrome Lens language settings, and opens the Author README expanded. Its original APKs carry code **234** and its historical rebuilds carry **2999908**. [Release notes and downloads](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.8)
+**v3.0.0-dev.8** puts workbook comments and images on Home, clarifies Chrome Lens language settings, and opens the Author README expanded. Its original APKs carry code **234** and its historical rebuilds carry **2999908**. [Release notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.8)
 
-**v3.0.0-dev.7 (233)** fixes a stale full-color launcher icon after the phone switches between light and dark. The home-screen shortcut keeps its original launch target in both editions. [BCM](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.7/BCM-v3.0.0-dev.7.apk) · [BCM Plus](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.7/BCM-Plus-v3.0.0-dev.7.apk)
+**v3.0.0-dev.7 (233)** fixes a stale full-color launcher icon after the phone switches between light and dark. The home-screen shortcut keeps its original launch target in both editions. [BCM](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.7/BCM-v3.0.0-dev.7.apk) · [BCM Plus](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.7/BCM-Plus-v3.0.0-dev.7.apk)
 
-**v3.0.0-dev.6 (232)** adds phone colors and a custom accent hue in both editions. Open **More → Display** to try them. The default is the Sophie palette from Polo’s Atelier. [BCM](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.6/BCM-v3.0.0-dev.6.apk) · [BCM Plus](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.6/BCM-Plus-v3.0.0-dev.6.apk)
+**v3.0.0-dev.6 (232)** adds phone colors and a custom accent hue in both editions. Open **More → Display** to try them. The default is the Sophie palette from Polo’s Atelier. [BCM](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.6/BCM-v3.0.0-dev.6.apk) · [BCM Plus](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.6/BCM-Plus-v3.0.0-dev.6.apk)
 
-**v3.0.0-dev.5 (231)** updates the matching button, Online result actions and release APK names. Download either signed edition. [BCM](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.5/BCM-v3.0.0-dev.5.apk) · [BCM Plus](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.5/BCM-Plus-v3.0.0-dev.5.apk)
+**v3.0.0-dev.5 (231)** updates the matching button, Online result actions and release APK names. Download either signed edition. [BCM](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.5/BCM-v3.0.0-dev.5.apk) · [BCM Plus](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.5/BCM-Plus-v3.0.0-dev.5.apk)
 
 **3.0.0-dev.4 (230)** lets you deselect DLsite in **Online** and select it again from the same row. **Plugins → DLsite Fetch** controls whether that row is available. The light mark pairs rose-outlined blush and ivory pages with a cream tile. The dark mark pairs blush and ivory pages with a rose tile. The **BCM Plus** GitHub edition includes **Plugin Marketplace**, **Ordinary Library Fetch**, **DLsite Fetch**, **Doujin Shop Shortcuts**, **Explicit Database Shortcuts**, and **Reverse Image Discovery**. On a fresh installation the six switches are on, including offline. Open **Plugins** to change them. Switching the marketplace off pauses its groups and preserves their choices. Search, upload, cloud sign-in and OCR use their existing controls.
 
 Open **More → Display** to follow the phone’s light/dark setting or choose Light or Dark. The app and scanner controls share your selected palette in either mode.
 
-The current public standard APK is **v2.7.0 (226)** from `google_play`. [Published release](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Distribution guide](docs/guides/DISTRIBUTION_VARIANTS.md)
+The current public standard APK is **v2.7.0 (226)** from `google_play`. [Published release](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Distribution guide](docs/guides/DISTRIBUTION_VARIANTS.md)
 
 </details>
 

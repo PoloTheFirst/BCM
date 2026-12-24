@@ -21,7 +21,7 @@ internal val editionPanels = listOf(Registration(marketplace) {
 internal class MarketplaceEntry(val name: String, val slug: String, private val commit: String, val summary: String) {
     val id = "bcm.$slug"
     val filename = "$slug.bcmplugin"
-    val url get() = URL("https://raw.githubusercontent.com/PoloTheFirst/BookCoverMatcher/$commit/plugins/manifests/$filename")
+    val url get() = URL("https://raw.githubusercontent.com/PoloTheFirst/BCM/$commit/plugins/manifests/$filename")
 
     fun validatedBytes(input: InputStream): ByteArray {
         val file = readPluginFile(input)

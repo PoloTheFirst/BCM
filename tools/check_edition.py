@@ -28,7 +28,7 @@ def select(edition: str, manifest: str, version: str, tag: str | None = None) ->
         raise ValueError("Expected one project section")
     for key, expected in {
         "id": project,
-        "github": "PoloTheFirst/BookCoverMatcher",
+        "github": "PoloTheFirst/BCM",
         "expected_branch": branch,
         "release_tag_pattern": pattern,
     }.items():
@@ -72,7 +72,7 @@ def check_publication(plan: dict, publication: dict, commit: str, apk: Path | No
 
 def check_release(plan: dict, publication: dict, receipt: dict) -> None:
     """Check a saved GitHub API response for the shared preview, never a stable Latest."""
-    url = f"https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/{plan['releaseTag']}"
+    url = f"https://github.com/PoloTheFirst/BCM/releases/tag/{plan['releaseTag']}"
     if (
         not isinstance(receipt, dict)
         or plan["channel"] != "development"

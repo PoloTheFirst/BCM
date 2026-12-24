@@ -38,6 +38,6 @@ Under **More**, review **Use online services** and **Search after reading the co
 
 ## Switching editions
 
-The editions share an Android application ID. Back up your library before switching and check [installation and signing](INSTALL.md). For the other edition, open the [BCM first match guide](https://github.com/PoloTheFirst/BookCoverMatcher/blob/google_play/docs/guides/BCM_PLAY.md).
+The editions share an Android application ID. Back up your library before switching and check [installation and signing](INSTALL.md). For the other edition, open the [BCM first match guide](https://github.com/PoloTheFirst/BCM/blob/google_play/docs/guides/BCM_PLAY.md).
 
 [Full user guide](USER_GUIDE.md) · [Edition and update history](DISTRIBUTION_VARIANTS.md)

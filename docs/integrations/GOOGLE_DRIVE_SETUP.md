@@ -255,10 +255,10 @@ Complete branding materials before creating the Play app, as requested by the ow
 
 Planned repository locations:
 
-- Home/source: https://github.com/PoloTheFirst/BookCoverMatcher
-- Privacy Policy: https://github.com/PoloTheFirst/BookCoverMatcher/blob/main/PRIVACY_POLICY.md
-- Terms and Conditions: https://github.com/PoloTheFirst/BookCoverMatcher/blob/main/TERMS_AND_CONDITIONS.md
-- Logo for review/download: https://github.com/PoloTheFirst/BookCoverMatcher/blob/main/branding/bookcovermatcher-logo-120.png
+- Home/source: https://github.com/PoloTheFirst/BCM
+- Privacy Policy: https://github.com/PoloTheFirst/BCM/blob/main/PRIVACY_POLICY.md
+- Terms and Conditions: https://github.com/PoloTheFirst/BCM/blob/main/TERMS_AND_CONDITIONS.md
+- Logo for review/download: https://github.com/PoloTheFirst/BCM/blob/main/branding/bookcovermatcher-logo-120.png
 
 The Markdown files remain the shared source for repository and in-app copies. Verify these links anonymously after dev.2 files are actually published; until then, a planned URL may return 404. The Branding logo control takes the actual local PNG upload, not a GitHub file-page URL.
 

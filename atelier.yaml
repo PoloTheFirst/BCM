@@ -4,7 +4,7 @@ project:
   name: BCM Plus
   lifecycle: active
   expected_branch: main
-  github: PoloTheFirst/BookCoverMatcher
+  github: PoloTheFirst/BCM
   release_tag_pattern: "v*-plus"
   platform: mobile
   confidentiality: public
@@ -14,7 +14,7 @@ maintenance:
   cadence: standard
   release_track: edition
   purpose: general
-  docs_synced_version: "3.0.0-dev.10"
+  docs_synced_version: "3.0.0-dev.11"
   standards:
     agent_surface: android
     backend: kotlin
@@ -67,5 +67,5 @@ couplings: []
 links: []
 services:
   github:
-    repo: PoloTheFirst/BookCoverMatcher
+    repo: PoloTheFirst/BCM
     release: tag-exact

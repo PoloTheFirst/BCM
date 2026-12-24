@@ -16,7 +16,7 @@ class MarketplaceTest {
         assertEquals(pins.map { it.first }, marketplaceEntries.map { it.slug })
         for ((entry, pin) in marketplaceEntries.zip(pins)) {
             val (slug, commit) = pin
-            assertEquals("https://raw.githubusercontent.com/PoloTheFirst/BookCoverMatcher/$commit/plugins/manifests/$slug.bcmplugin",
+            assertEquals("https://raw.githubusercontent.com/PoloTheFirst/BCM/$commit/plugins/manifests/$slug.bcmplugin",
                 entry.url.toExternalForm())
             val bytes = "BCM-PLUGIN/1\r\nbcm.$slug\r\n".toByteArray()
             assertArrayEquals(bytes, entry.validatedBytes(bytes.inputStream()))

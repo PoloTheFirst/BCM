@@ -14,27 +14,27 @@ def manifest(edition):
     project, branch, _, pattern, *_ = EDITIONS[edition]
     return (
         f"project:\n  id: {project}\n  expected_branch: {branch}\n"
-        f'  release_tag_pattern: "{pattern}"\n  github: PoloTheFirst/BookCoverMatcher\n'
+        f'  release_tag_pattern: "{pattern}"\n  github: PoloTheFirst/BCM\n'
     )
 
 
 class SelectEdition(unittest.TestCase):
     def test_tracks_are_distinct(self):
         for edition, tag, asset in (
-            ("play", "v3.0.0-dev.10", "BCM-v3.0.0-dev.10.apk"),
-            ("plus", "v3.0.0-dev.10-plus", "BCM-Plus-v3.0.0-dev.10.apk"),
+            ("play", "v3.0.0-dev.11", "BCM-v3.0.0-dev.11.apk"),
+            ("plus", "v3.0.0-dev.11-plus", "BCM-Plus-v3.0.0-dev.11.apk"),
         ):
-            result = select(edition, manifest(edition), "3.0.0-dev.10", tag)
+            result = select(edition, manifest(edition), "3.0.0-dev.11", tag)
             self.assertEqual(result["asset"], asset)
-            self.assertEqual(result["versionCode"], 2999910)
+            self.assertEqual(result["versionCode"], 2999911)
             self.assertEqual(result["channel"], "development")
-            self.assertEqual(result["releaseTag"], "v3.0.0-dev.10")
+            self.assertEqual(result["releaseTag"], "v3.0.0-dev.11")
 
     def test_rejects_swapped_tags_and_stable_latest(self):
-        for edition, wrong in (("play", "v3.0.0-dev.10-plus"), ("plus", "v3.0.0-dev.10")):
-            for tag in (wrong, "v2.7.0", "v3.0.0-dev.9", "v3.0.0-dev.10-extra"):
+        for edition, wrong in (("play", "v3.0.0-dev.11-plus"), ("plus", "v3.0.0-dev.11")):
+            for tag in (wrong, "v2.7.0", "v3.0.0-dev.9", "v3.0.0-dev.11-extra"):
                 with self.assertRaises(ValueError):
-                    select(edition, manifest(edition), "3.0.0-dev.10", tag)
+                    select(edition, manifest(edition), "3.0.0-dev.11", tag)
 
     def test_branch_and_selector_cannot_drift(self):
         for wrong in (
@@ -44,7 +44,7 @@ class SelectEdition(unittest.TestCase):
             manifest("plus") + "  id: bookcovermatcher\n",
         ):
             with self.assertRaises(ValueError):
-                select("plus", wrong, "3.0.0-dev.10")
+                select("plus", wrong, "3.0.0-dev.11")
 
     def test_release_uses_shared_preview_tag_and_exact_edition_digest(self):
         tag = "v3.0.0-dev.9"
@@ -60,7 +60,7 @@ class SelectEdition(unittest.TestCase):
                 }
                 receipt = {
                     "tag_name": tag,
-                    "html_url": f"https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/{tag}",
+                    "html_url": f"https://github.com/PoloTheFirst/BCM/releases/tag/{tag}",
                     "published_at": "2026-11-26T01:35:40Z",
                     "draft": False,
                     "prerelease": True,
@@ -70,7 +70,7 @@ class SelectEdition(unittest.TestCase):
                 for patch in (
                     {"tag_name": tag + "-plus"},
                     {"tag_name": "v2.7.0"},
-                    {"tag_name": "v3.0.0-dev.10"},
+                    {"tag_name": "v3.0.0-dev.11"},
                     {"html_url": "https://github.com/other/other/releases/tag/" + tag},
                     {"draft": True},
                     {"published_at": None},
