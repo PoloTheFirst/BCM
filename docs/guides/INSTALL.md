@@ -1,6 +1,21 @@
-# Installing BCM on a device
+<p align="center"><img src="../../branding/bookcovermatcher.svg" width="44" height="44" alt="BCM open book"></p>
+
+<h1 align="center">Installing BCM on a device</h1>
 
 <p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [Stable release](#stable-release)
+- [Development and published builds](#development-and-published-builds)
+- [1. Which artifact to install](#1-which-artifact-to-install)
+- [2. Check the APK before blaming the phone](#2-check-the-apk-before-blaming-the-phone)
+- [3. Check the phone](#3-check-the-phone)
+- [4. Transferring the file](#4-transferring-the-file)
+- [5. What is known to work](#5-what-is-known-to-work)
+
+</details>
 
 ## Stable release
 

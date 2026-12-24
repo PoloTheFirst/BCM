@@ -1,4 +1,25 @@
-# Changelog Writing Guidelines for Coding Agents
+<p align="center"><img src="../../branding/bookcovermatcher.svg" width="44" height="44" alt="BCM open book"></p>
+
+<h1 align="center">Changelog Writing Guidelines for Coding Agents</h1>
+
+<p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="README.md">Maintainers</a> · <a href="../STATUS.md">Release guide</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [1. Purpose](#1-purpose)
+- [2. Required format](#2-required-format)
+- [3. Version heading, release title, and conclusion](#3-version-heading-release-title-and-conclusion)
+- [4. Section-specific writing rules](#4-section-specific-writing-rules)
+- [5. Technical detail and writing quality](#5-technical-detail-and-writing-quality)
+- [6. Version code and version name](#6-version-code-and-version-name)
+- [7. Stable and development release handling](#7-stable-and-development-release-handling)
+- [8. Workflow for coding agents](#8-workflow-for-coding-agents)
+- [9. CHANGELOG.md maintenance policy](#9-changelogmd-maintenance-policy)
+- [10. Definition of Done](#10-definition-of-done)
+- [11. GitHub release log and APK filename](#11-github-release-log-and-apk-filename)
+
+</details>
 
 ## 1. Purpose
 

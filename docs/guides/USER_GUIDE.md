@@ -1,6 +1,26 @@
-# BCM user guide
+<p align="center"><img src="../../branding/bookcovermatcher.svg" width="44" height="44" alt="BCM open book"></p>
+
+<h1 align="center">BCM user guide</h1>
 
 <p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [Display](#display)
+- [Home](#home)
+- [Search](#search)
+- [Wishlist](#wishlist)
+- [More](#more)
+- [OneDrive (v2.6.0)](#onedrive-v260)
+- [Three bookmark workflows](#three-bookmark-workflows)
+- [Data and privacy](#data-and-privacy)
+- [Troubleshooting](#troubleshooting)
+- [Workbook source details (dev.2 local update)](#workbook-source-details-dev2-local-update)
+- [App Website (v2.7.0)](#app-website-v270)
+- [Plugins (v2.7.0)](#plugins-v270)
+
+</details>
 
 BCM matches captured or selected covers against the pictures in an Excel workbook. For installation, see the [installation guide](INSTALL.md).
 

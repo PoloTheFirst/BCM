@@ -1,4 +1,8 @@
-# Rebuilding a historical BCM APK
+<p align="center"><img src="../../branding/bookcovermatcher.svg" width="44" height="44" alt="BCM open book"></p>
+
+<h1 align="center">Rebuilding a historical BCM APK</h1>
+
+<p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../ARCHITECTURE.md">Architecture</a> · <a href="../FILE_INDEX.md">Files</a></p>
 
 The [release index](RELEASE_INDEX.md) identifies original and renumbered builds. Both files belong to the same GitHub release. The original file keeps its published name, and the renumbered file adds `-code<versionCode>.apk`. The [artifact manifest](../../tools/archive-rebuild/artifacts.json) records each original APK SHA-256, source tag and commit, edition, manifest version name, old and new version codes, and checksum of the rebuilt Gradle configuration. The full and lite v2.0.0 APKs use different model contents. The BCM Plus editions use their own source tags.
 

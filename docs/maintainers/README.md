@@ -1,4 +1,8 @@
-# Maintainer guidance
+<p align="center"><img src="../../branding/bookcovermatcher.svg" width="44" height="44" alt="BCM open book"></p>
+
+<h1 align="center">Maintainer guidance</h1>
+
+<p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
 
 Read [workflow](WORKFLOW.md) for task intake and execution, [authoring](AUTHORING.md) for autonomous filing and revision rules, [versioning](VERSIONING.md) for Android/release identity, [templates](TEMPLATES.md) for record formats, and [changelog guidelines](CHANGELOG_GUIDELINES.md) for publication text.
 

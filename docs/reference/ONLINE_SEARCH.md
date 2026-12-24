@@ -1,4 +1,26 @@
-# Online search, OCR and bookmarks — implementation notes (v2.4.0)
+<p align="center"><img src="../../branding/bookcovermatcher.svg" width="44" height="44" alt="BCM open book"></p>
+
+<h1 align="center">Online search, OCR and bookmarks — implementation notes (v2.4.0)</h1>
+
+<p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../ARCHITECTURE.md">Architecture</a> · <a href="../FILE_INDEX.md">Files</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [1. Request flow](#1-request-flow)
+- [2. Providers](#2-providers)
+- [3. Identity and de-duplication](#3-identity-and-de-duplication)
+- [4. Toggle, cancellation and cache](#4-toggle-cancellation-and-cache)
+- [5. OCR bridge contract](#5-ocr-bridge-contract)
+- [6. Bookmarks and wishlist sessions (online side)](#6-bookmarks-and-wishlist-sessions-online-side)
+- [7. Verification (actual, not planned)](#7-verification-actual-not-planned)
+- [8. Configuration and costs](#8-configuration-and-costs)
+- [9. v2.5.0-dev.1 — the query, capability and matching core](#9-v250-dev1--the-query-capability-and-matching-core)
+- [10. v2.5.0-dev.2 — reverse-image discovery, manual fallback and decisions](#10-v250-dev2--reverse-image-discovery-manual-fallback-and-decisions)
+- [11. v2.5.0-dev.3 — the SauceNAO key fix, and the IQDB UI round](#11-v250-dev3--the-saucenao-key-fix-and-the-iqdb-ui-round)
+- [12. v2.5.0-dev.4 — discovery parity: pictures, dismissal, collection actions](#12-v250-dev4--discovery-parity-pictures-dismissal-collection-actions)
+
+</details>
 
 This document describes what the online feature actually does. It deliberately separates four
 capabilities that are easy to confuse:

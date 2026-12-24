@@ -1,5 +1,9 @@
 # {{TITLE}}
 
+<p align="center"><strong>Guide</strong></p>
+
+<p align="center"><a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/google_play/README.md">BCM</a> · <a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/google_play/docs/README.md">Guides</a> · <a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/google_play/docs/maintainers/AUTHORING.md">Authoring</a> · <a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/google_play/docs/maintainers/TEMPLATES.md">Templates</a></p>
+
 ## Archive context
 
 BookCoverMatcher Android repository documentation. Read root README.md and AGENTS.md, docs/maintainers/AUTHORING.md, docs/STATUS.md and docs/_meta/versions.json. A historical guide does not establish current server/account state or authorize deployment.

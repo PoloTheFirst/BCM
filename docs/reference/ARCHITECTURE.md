@@ -1,4 +1,32 @@
-# Architecture and developer notes (v2.6.0)
+<p align="center"><img src="../../branding/bookcovermatcher.svg" width="44" height="44" alt="BCM open book"></p>
+
+<h1 align="center">Architecture and developer notes (v2.6.0)</h1>
+
+<p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../ARCHITECTURE.md">Architecture</a> · <a href="../FILE_INDEX.md">Files</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [Dev.2 packaged policies](#dev2-packaged-policies)
+- [Layers](#layers)
+- [Online providers](#online-providers)
+- [Reverse-image discovery (v2.5.0-dev.2)](#reverse-image-discovery-v250-dev2)
+- [Saved-data invariants](#saved-data-invariants)
+- [Batch operations](#batch-operations)
+- [Image status and OCR text](#image-status-and-ocr-text)
+- [Offline matching](#offline-matching)
+- [Online pipeline](#online-pipeline)
+- [Navigation and state](#navigation-and-state)
+- [Testing](#testing)
+- [Native OCR core (v2.5.0-dev.5 — staged, not yet the production path)](#native-ocr-core-v250-dev5--staged-not-yet-the-production-path)
+- [OneDrive (v2.6.0)](#onedrive-v260)
+- [Known architectural limits](#known-architectural-limits)
+- [Google Drive import (2.7.0-dev.1)](#google-drive-import-270-dev1)
+- [Dev.2 native and diagnostics readiness follow-up](#dev2-native-and-diagnostics-readiness-follow-up)
+- [Current workbook source UI architecture (14 November 2026)](#current-workbook-source-ui-architecture-14-november-2026)
+
+</details>
+
 
 > **Local AppAuth prototype (2026-11-13):** Google and Microsoft sign-in now use AppAuth browser authorization with PKCE, with memory-only refresh sessions. The prior GIS/MSAL setup and verification evidence below are historical. Direct cloud browsing remains; Google has no dedicated document-picker fallback. Live authorization is pending portal configuration and testing. Publication is blocked; local release APK builds are allowed for testing. Follow [APP_AUTH_PROTOTYPE.md](../integrations/APP_AUTH_PROTOTYPE.md) for the current setup and limitations.
 
