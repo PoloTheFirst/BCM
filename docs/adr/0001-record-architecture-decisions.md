@@ -4,6 +4,8 @@
 
 <p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../ARCHITECTURE.md">Architecture</a> · <a href="../VERSIONS.md">Versions</a></p>
 
+**Status:** accepted
+
 ## Context
 
 BCM and BCM Plus share the Android application identity, workbook formats and core matching code. Their distributions expose different provider sets. Builds and verification therefore need an explicit flavor.

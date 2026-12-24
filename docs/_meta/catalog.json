@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "57681158f4d31d71d6c1a81e328bd510fc24689d73d41a7eff61fd778a47c797",
+  "fingerprint": "1d0ec3c513d402a8b9fa4cbc70b212e9be7d4f1e98ac345de91aa28b7c7d913c",
   "files": [
     {
       "path": ".agent/rules/atelier-standards.md",
@@ -553,7 +553,7 @@
     {
       "path": "docs/_meta/inventory.json",
       "bytes": 123739,
-      "sha256": "81df46dd7e3b474f3b7bb77b3ed840a7bb58c6a10ebba9ee02c344fc0f14e561",
+      "sha256": "13261528880ce79528223360aa40fb69891fb6dabd3a5fbf5b164b3b3f748dd1",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -602,8 +602,8 @@
     },
     {
       "path": "docs/adr/0001-record-architecture-decisions.md",
-      "bytes": 1147,
-      "sha256": "3c88ccbcf299d01400213c836f0a5db87263a7b055b6ca7a5fc028c85008dcd1",
+      "bytes": 1169,
+      "sha256": "f2e0659c88fb4876032e95a4ab53a4b8387794c194359b17488e376332242d74",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -3036,8 +3036,8 @@
     },
     {
       "path": "docs/prompts/INDEX.md",
-      "bytes": 510,
-      "sha256": "e8eb6d0c538b1d88bb909936b2e90fafc11ac295a875a46057b3104b0223ac52",
+      "bytes": 668,
+      "sha256": "62ab5d84dab257f542247fc8bcbf7b943701b0be70a5ee28a192eea67bff6ea8",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -3058,8 +3058,8 @@
     },
     {
       "path": "docs/prompts/v3.0.0-dev.10/INDEX.md",
-      "bytes": 340,
-      "sha256": "92ceb388f6a4b335300324de95d8cc21550a9ce934d16d15372ecaaae01798c1",
+      "bytes": 451,
+      "sha256": "a3eefe53731cb7a580fef3a6a1d29ae0a717c969fad09cdf95b835c4a2cde7cc",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -3080,8 +3080,8 @@
     },
     {
       "path": "docs/prompts/v3.0.0-dev.11/INDEX.md",
-      "bytes": 237,
-      "sha256": "5f8be6cb8170a2ebdf600697662abf307af476eb444603341a9905037a708a48",
+      "bytes": 334,
+      "sha256": "dcc19980adabddc81f7e53f3bdaed516bb16fc3f3c078f4508bed012a8b010ee",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",

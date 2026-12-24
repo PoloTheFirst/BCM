@@ -1719,8 +1719,8 @@
       "category": "governance",
       "kind": "guide",
       "frozen": false,
-      "sha256": "e8eb6d0c538b1d88bb909936b2e90fafc11ac295a875a46057b3104b0223ac52",
-      "bytes": 510,
+      "sha256": "62ab5d84dab257f542247fc8bcbf7b943701b0be70a5ee28a192eea67bff6ea8",
+      "bytes": 668,
       "note": "Index of verified governance instructions."
     },
     {
@@ -1741,8 +1741,8 @@
       "category": "governance",
       "kind": "guide",
       "frozen": false,
-      "sha256": "92ceb388f6a4b335300324de95d8cc21550a9ce934d16d15372ecaaae01798c1",
-      "bytes": 340,
+      "sha256": "a3eefe53731cb7a580fef3a6a1d29ae0a717c969fad09cdf95b835c4a2cde7cc",
+      "bytes": 451,
       "note": "Index of verified governance instructions."
     },
     {
@@ -1762,7 +1762,7 @@
       "category": "governance",
       "kind": "guide",
       "frozen": false,
-      "sha256": "5f8be6cb8170a2ebdf600697662abf307af476eb444603341a9905037a708a48",
+      "sha256": "dcc19980adabddc81f7e53f3bdaed516bb16fc3f3c078f4508bed012a8b010ee",
       "note": "Version prompt index."
     }
   ],
