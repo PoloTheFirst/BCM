@@ -1,4 +1,24 @@
-# Native OCR on Android — integration notes (`v2.5.0-dev.5-crash-fix-8`)
+<p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
+
+<h1 align="center">Native OCR on Android — integration notes (<code>v2.5.0-dev.5-crash-fix-8</code>)</h1>
+
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../ARCHITECTURE.md">Architecture</a> · <a href="../FILE_INDEX.md">Files</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [1 · Layers](#1--layers)
+- [2 · JNI design](#2--jni-design)
+- [3 · Threading, lifecycle and cancellation](#3--threading-lifecycle-and-cancellation)
+- [4 · Error mapping](#4--error-mapping)
+- [5 · Model distribution — bundled, verified, extracted on first use](#5--model-distribution--bundled-verified-extracted-on-first-use)
+- [6 · Engine selection](#6--engine-selection)
+- [7 · What was verified, and where](#7--what-was-verified-and-where)
+- [8 · Known limitations](#8--known-limitations)
+- [9 · Reproducing the device run](#9--reproducing-the-device-run)
+- [10 · Accuracy: what was measured (crash-fix-9)](#10--accuracy-what-was-measured-crash-fix-9)
+
+</details>
 
 This document describes how the verified Rust PP-OCRv6 pipeline (`native/ocr`) is wired into the
 Android app, what has actually been proven on a device, and what is deliberately still missing.

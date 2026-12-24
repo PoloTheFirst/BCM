@@ -1,4 +1,8 @@
-# Build-time distribution variants
+<p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
+
+<h1 align="center">Build-time distribution variants</h1>
+
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../ARCHITECTURE.md">Architecture</a> · <a href="../VERSIONS.md">Versions</a></p>
 
 ## Context
 

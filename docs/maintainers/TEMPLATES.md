@@ -1,4 +1,8 @@
-# Record templates
+<p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
+
+<h1 align="center">Record templates</h1>
+
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="README.md">Maintainers</a> · <a href="../STATUS.md">Release guide</a></p>
 
 Use [prompt](templates/prompt.md), [report](templates/report.md), [guide](templates/guide.md) or [handoff](templates/handoff.md) according to the deliverable. Do not create a report skeleton merely because a prompt exists. A draft's TODO fields are not evidence; final records must describe actual results and limitations.
 

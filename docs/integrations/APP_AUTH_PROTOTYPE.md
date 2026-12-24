@@ -1,4 +1,20 @@
-# Browser authentication prototype
+<p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
+
+<h1 align="center">Browser authentication prototype</h1>
+
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [Implemented scope](#implemented-scope)
+- [Google owner setup](#google-owner-setup)
+- [Microsoft owner setup](#microsoft-owner-setup)
+- [Local checks (PowerShell from repository root)](#local-checks-powershell-from-repository-root)
+- [Gates before publication](#gates-before-publication)
+
+</details>
+
 
 Local, unpublished work for **225 / 2.7.0-dev.2**, authorized on 2026-11-13. Local debug and release APK builds are allowed for device testing. The explicit `verifyAuthPublicationEligibility` publication check deliberately fails until the remaining gates are closed. Building or signing an APK does not authorize uploading it. This document supersedes the GIS/MSAL authentication instructions for this local build. It does not authorize changing Google publishing status, deploying the website, or uploading an app.
 

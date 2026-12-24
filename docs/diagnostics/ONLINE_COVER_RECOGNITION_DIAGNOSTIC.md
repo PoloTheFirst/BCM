@@ -1,4 +1,29 @@
-# Online Cover Recognition — Diagnostic Report
+<p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
+
+<h1 align="center">Online Cover Recognition — Diagnostic Report</h1>
+
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [1. Executive summary](#1-executive-summary)
+- [2. Confirmed symptoms and reproduction](#2-confirmed-symptoms-and-reproduction)
+- [3. Relevant project structure and file/function references](#3-relevant-project-structure-and-filefunction-references)
+- [4. End-to-end execution flow](#4-end-to-end-execution-flow)
+- [5. Image-data flow and type-conversion table](#5-image-data-flow-and-type-conversion-table)
+- [6. Where the generic message comes from](#6-where-the-generic-message-comes-from)
+- [7. Ranked root-cause hypotheses](#7-ranked-root-cause-hypotheses)
+- [8. Evidence inventory: available vs missing](#8-evidence-inventory-available-vs-missing)
+- [9. Missing information, per hypothesis](#9-missing-information-per-hypothesis)
+- [10. Online vs offline workflow comparison](#10-online-vs-offline-workflow-comparison)
+- [11. Minimal ordered diagnostic test plan](#11-minimal-ordered-diagnostic-test-plan)
+- [12. Risks and regression areas](#12-risks-and-regression-areas)
+- [13. Recommended next investigation steps (no fixes applied)](#13-recommended-next-investigation-steps-no-fixes-applied)
+- [14. What was inspected, tested, and not tested](#14-what-was-inspected-tested-and-not-tested)
+- [15. Resolution (2026-10-21)](#15-resolution-2026-10-21)
+
+</details>
 
 > **Update for v2.2.0 (2026-10-22).** The OCR bridge described here was exercised for real:
 > `chrome-lens-py` 3.8.2 read the bundled Hobbit cover on an x86_64 emulator in 2.2 s, and the

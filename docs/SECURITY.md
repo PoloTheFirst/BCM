@@ -1,4 +1,8 @@
-# BCM Plus security
+<p align="center"><img src="../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
+
+<h1 align="center">BCM Plus security</h1>
+
+<p align="center"><a href="../README.md">BCM Plus</a> · <a href="README.md">Guides</a> · <a href="STATUS.md">Release guide</a> · <a href="VERSIONS.md">Versions</a></p>
 
 ## Supported Versions
 

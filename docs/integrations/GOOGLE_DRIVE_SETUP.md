@@ -1,4 +1,28 @@
-# Set up Google Drive for BookCoverMatcher
+<p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
+
+<h1 align="center">Set up Google Drive for BookCoverMatcher</h1>
+
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [Dev.2 preparation; Google actions deferred to stable v2.7.0](#dev2-preparation-google-actions-deferred-to-stable-v270)
+- [1. Select or create the project](#1-select-or-create-the-project)
+- [2. Enable Google Drive API](#2-enable-google-drive-api)
+- [3. Configure Google Auth Platform and the test account](#3-configure-google-auth-platform-and-the-test-account)
+- [4. Add the read-only Drive scope](#4-add-the-read-only-drive-scope)
+- [5. Register the installed Android build](#5-register-the-installed-android-build)
+- [5A. Register the signed release APK used on a physical phone](#5a-register-the-signed-release-apk-used-on-a-physical-phone)
+- [6. Test in the emulator](#6-test-in-the-emulator)
+- [If a step fails](#if-a-step-fails)
+- [What the app retains](#what-the-app-retains)
+- [If the emulator signs in but a physical phone does not](#if-the-emulator-signs-in-but-a-physical-phone-does-not)
+- [Planned dev.2 Google Play and OAuth production agenda](#planned-dev2-google-play-and-oauth-production-agenda)
+- [Planned dev.2 preparation order and repository links](#planned-dev2-preparation-order-and-repository-links)
+- [Current local dev.2 refinement (2026-11-13)](#current-local-dev2-refinement-2026-11-13)
+
+</details>
 
 > **Local AppAuth prototype (2026-11-13):** Google and Microsoft sign-in now use AppAuth browser authorization with PKCE, with memory-only refresh sessions. The prior GIS/MSAL setup and verification evidence below are historical. Direct cloud browsing remains; Google has no dedicated document-picker fallback. Live authorization is pending portal configuration and testing. Publication is blocked; local release APK builds are allowed for testing. Follow [APP_AUTH_PROTOTYPE.md](APP_AUTH_PROTOTYPE.md) for the current setup and limitations.
 

@@ -1,4 +1,27 @@
-# Play and GitHub editions
+<p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
+
+<h1 align="center">Play and GitHub editions</h1>
+
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [Development prerelease v3.0.0-dev.9](#development-prerelease-v300-dev9)
+- [Development prerelease v3.0.0-dev.8](#development-prerelease-v300-dev8)
+- [Development prerelease v3.0.0-dev.7](#development-prerelease-v300-dev7)
+- [Development prerelease v3.0.0-dev.6](#development-prerelease-v300-dev6)
+- [Development prerelease v3.0.0-dev.5](#development-prerelease-v300-dev5)
+- [Development build 3.0.0-dev.4](#development-build-300-dev4)
+- [v2.7.0 distribution checkpoints](#v270-distribution-checkpoints)
+- [What each edition contains](#what-each-edition-contains)
+- [Plugins navigation](#plugins-navigation)
+- [Build and verify locally](#build-and-verify-locally)
+- [Running on the existing CachyOS emulator](#running-on-the-existing-cachyos-emulator)
+- [Update and data compatibility](#update-and-data-compatibility)
+- [Before publication](#before-publication)
+
+</details>
 
 ## Development prerelease v3.0.0-dev.9
 

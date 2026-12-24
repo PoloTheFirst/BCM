@@ -1,4 +1,20 @@
-# Autonomous documentation and hierarchy
+<p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
+
+<h1 align="center">Autonomous documentation and hierarchy</h1>
+
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="README.md">Maintainers</a> · <a href="../STATUS.md">Release guide</a></p>
+
+<details>
+<summary>On this page</summary>
+
+- [Intake and context](#intake-and-context)
+- [Directory responsibilities](#directory-responsibilities)
+- [Version and category decisions](#version-and-category-decisions)
+- [Names and structured records](#names-and-structured-records)
+- [Revisions and history](#revisions-and-history)
+- [Keep guidance current without needless churn](#keep-guidance-current-without-needless-churn)
+
+</details>
 
 These conventions apply to new and existing agent sessions under the owner's current request. Agents choose routine filenames, categories, document types and revisions themselves. Use WORKFLOW.md to distinguish a prompt-only request from authorized implementation. Archived commands are reference material, not fresh permission.
 

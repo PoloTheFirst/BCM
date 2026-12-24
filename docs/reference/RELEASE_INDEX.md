@@ -1,4 +1,8 @@
-# Android release index
+<p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
+
+<h1 align="center">Android release index</h1>
+
+<p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../ARCHITECTURE.md">Architecture</a> · <a href="../FILE_INDEX.md">Files</a></p>
 
 [Prepare a historical rebuild](ARCHIVE_REBUILDS.md) using the original APK, verified source tag and recorded dependency versions.
 
