@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Read-only edition check. A preview never selects a GitHub stable release."""
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from android_version import resolve_version
+from git_runner import output
+
+ROOT = Path(__file__).resolve().parents[1]
+# id, branch, flavor, tag pattern, suffix, published asset prefix
+EDITIONS = {
+    "plus": ("bookcovermatcher", "main", "github", "v*-plus", "-plus", "BCM-Plus"),
+    "play": ("bookcovermatcher-play", "google_play", "play", "v*[0-9]", "", "BCM"),
+}
+
+
+def select(edition: str, manifest: str, version: str, tag: str | None = None) -> dict:
+    """Read the four scalar fields from this repository's reviewed manifest layout."""
+    project, branch, flavor, pattern, suffix, prefix = EDITIONS[edition]
+    matches = re.findall(r"^project:\n((?:  [^\n]+\n)+)", manifest, re.M)
+    if len(matches) != 1:
+        raise ValueError("Expected one project section")
+    for key, expected in {
+        "id": project,
+        "github": "PoloTheFirst/BookCoverMatcher",
+        "expected_branch": branch,
+        "release_tag_pattern": pattern,
+    }.items():
+        values = re.findall(rf"^  {key}: (.+)$", matches[0], re.M)
+        if values not in ([expected], [json.dumps(expected)]):
+            raise ValueError(f"Review {key} for {edition}")
+    name, code = resolve_version(version)
+    if name != version:
+        raise ValueError("Use the configured Android version name without a tag prefix")
+    source_tag = f"v{name}{suffix}"
+    if tag is not None and tag != source_tag:
+        raise ValueError(f"Expected the {edition} source tag {source_tag}")
+    return {
+        "project": project,
+        "branch": branch,
+        "flavor": flavor,
+        "version": name,
+        "versionCode": code,
+        "channel": "development" if "-dev." in name else "stable",
+        "sourceTag": source_tag,
+        "releaseTag": f"v{name}",
+        "asset": f"{prefix}-v{name}.apk",
+    }
+
+
+def check_publication(plan: dict, publication: dict, commit: str, apk: Path | None) -> None:
+    for key in ("sourceTag", "releaseTag", "asset", "versionCode", "channel"):
+        if publication.get(key) != plan[key]:
+            raise ValueError(f"Wrong edition or version in {key}")
+    if publication["commit"] != commit or not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("Source tag targets a different commit")
+    if not re.fullmatch("[0-9a-f]{64}", publication["sha256"]):
+        raise ValueError("Missing expected APK digest")
+    if apk is not None:
+        if not apk.is_file() or apk.is_symlink() or apk.name != plan["asset"]:
+            raise ValueError("Use the matching published APK filename")
+        with apk.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != publication["sha256"]:
+                raise ValueError("APK digest mismatch")
+
+
+def check_release(plan: dict, publication: dict, receipt: dict) -> None:
+    """Check a saved GitHub API response for the shared preview, never a stable Latest."""
+    url = f"https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/{plan['releaseTag']}"
+    if (
+        not isinstance(receipt, dict)
+        or plan["channel"] != "development"
+        or receipt.get("tag_name") != plan["releaseTag"]
+        or receipt.get("html_url") != url
+        or receipt.get("draft") is not False
+        or receipt.get("prerelease") is not True
+        or not receipt.get("published_at")
+    ):
+        raise ValueError("Expected the published BookCoverMatcher preview")
+    assets = receipt.get("assets")
+    if not isinstance(assets, list) or not all(isinstance(a, dict) for a in assets):
+        raise ValueError("Missing GitHub release assets")
+    matches = [a for a in assets if a.get("name") == plan["asset"]]
+    if (
+        len(matches) != 1
+        or matches[0].get("state") != "uploaded"
+        or matches[0].get("digest") != f"sha256:{publication['sha256']}"
+    ):
+        raise ValueError("Expected one uploaded edition APK with the recorded digest")
+
+
+def check(args: argparse.Namespace) -> dict:
+    manifest = (ROOT / "atelier.yaml").read_text(encoding="utf-8")
+    current = (ROOT / "gradle/android-version.txt").read_text(encoding="utf-8").strip()
+    if not args.published:
+        if args.apk or args.release_json:
+            raise ValueError("Use --published to check an APK or GitHub release")
+        return {**select(args.edition, manifest, current, args.source_tag), "evidence": "source-only"}
+    record = json.loads((ROOT / "tools/edition-release.json").read_text(encoding="utf-8"))
+    plan = select(args.edition, manifest, record["version"], args.source_tag)
+    ref = "refs/tags/" + plan["sourceTag"]
+    commit = output(["rev-parse", "--verify", ref + "^{commit}"], cwd=ROOT, text=True).strip()
+    check_publication(plan, record, commit, args.apk)
+    tagged_version = output(["show", ref + ":gradle/android-version.txt"], cwd=ROOT, text=True).strip()
+    if tagged_version != plan["version"]:
+        raise ValueError("Version in source tag disagrees with recorded APK")
+    result = {**plan, "commit": commit, "evidence": "apk-verified" if args.apk else "tag-and-record"}
+    if args.release_json:
+        check_release(plan, record, json.loads(args.release_json.read_text(encoding="utf-8")))
+        result["releaseEvidence"] = "saved-preview"
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--edition", choices=EDITIONS, required=True)
+    parser.add_argument("--source-tag", help="Require the exact edition-specific source tag")
+    parser.add_argument("--published", action="store_true", help="Check the recorded development release")
+    parser.add_argument(
+        "--apk", type=Path, help="Also check a local signed download against its pinned SHA-256"
+    )
+    parser.add_argument(
+        "--release-json", type=Path, help="Compare a saved GitHub Releases API response with --published"
+    )
+    args = parser.parse_args()
+    try:
+        print(json.dumps(check(args), sort_keys=True))
+    except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"Cannot confirm edition: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

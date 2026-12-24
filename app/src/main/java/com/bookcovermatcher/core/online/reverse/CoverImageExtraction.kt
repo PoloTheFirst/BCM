@@ -117,7 +117,7 @@ object SafeImageUrl {
         val h = host.removePrefix("[").removeSuffix("]")
         if (h == "::1" || h == "::") return true
         if (h.startsWith("fe80") || h.startsWith("fc") || h.startsWith("fd")) return true
-        // An IPv4-mapped address (`::ffff:10.0.0.1`) hides a private v4 target behind a v6 literal.
+        // An IPv4-mapped IPv6 literal can hide a private IPv4 address in its dotted suffix.
         val mapped = h.substringAfterLast(':', "")
         return mapped.contains('.') && isIPv4Literal(mapped) && isPrivateIPv4(mapped)
     }

@@ -31,8 +31,12 @@ impl<T> Default for Registry<T> {
 }
 
 impl<T> Registry<T> {
+    #[must_use]
     pub const fn new() -> Self {
-        Self { items: Mutex::new(BTreeMap::new()), next: AtomicI64::new(1) }
+        Self {
+            items: Mutex::new(BTreeMap::new()),
+            next: AtomicI64::new(1),
+        }
     }
 
     /// Stores `value` and returns its id.
@@ -40,7 +44,7 @@ impl<T> Registry<T> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         self.items
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(id, Arc::new(value));
         id
     }
@@ -49,7 +53,7 @@ impl<T> Registry<T> {
     pub fn get(&self, id: i64) -> Option<Arc<T>> {
         self.items
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(&id)
             .cloned()
     }
@@ -59,13 +63,16 @@ impl<T> Registry<T> {
     pub fn remove(&self, id: i64) -> bool {
         self.items
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&id)
             .is_some()
     }
 
     pub fn len(&self) -> usize {
-        self.items.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).len()
+        self.items
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 
     pub fn is_empty(&self) -> bool {

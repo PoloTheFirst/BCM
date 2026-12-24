@@ -1,7 +1,51 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "4e142547727f168640c0fb485b20b7dd41912f32de3cf5d3c4b90ac0f6eea846",
+  "fingerprint": "09e7dcde80aa6db9c7fa94353f180d923b9732a142bab5d4e843bf02bf78c655",
   "files": [
+    {
+      "path": ".agent/rules/atelier-standards.md",
+      "bytes": 2224,
+      "sha256": "bfdfe6cbe0f188dda5dfd867d89aeb6095d4f683681b8c1660aeafc5df9e58e5",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Managed Atelier Cockpit guidance for this checkout.",
+      "originalPath": ".agent/rules/atelier-standards.md"
+    },
+    {
+      "path": ".agent/workflows/atelier-audit.md",
+      "bytes": 300,
+      "sha256": "f5b33fbdfc8e311e058a13406078ed0346df4941c75a2efa065742d4478efae7",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Managed Atelier Cockpit guidance for this checkout.",
+      "originalPath": ".agent/workflows/atelier-audit.md"
+    },
+    {
+      "path": ".agent/workflows/atelier-plan.md",
+      "bytes": 416,
+      "sha256": "76842134135c86457927eae2b80d792625d0e37a664f766a65adb52f13336dd2",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Managed Atelier Cockpit guidance for this checkout.",
+      "originalPath": ".agent/workflows/atelier-plan.md"
+    },
+    {
+      "path": ".agent/workflows/atelier-release.md",
+      "bytes": 8459,
+      "sha256": "ebede9664b70b39234eca159f0d667d96a92f960d91265907ea38ca422eddcfc",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Managed Atelier Cockpit guidance for this checkout.",
+      "originalPath": ".agent/workflows/atelier-release.md"
+    },
     {
       "path": ".cursor/rules/documentation.mdc",
       "bytes": 717,
@@ -13,9 +57,31 @@
       "note": "Maintained documentation/tooling"
     },
     {
+      "path": ".dsh/atelier-preamble.md",
+      "bytes": 2211,
+      "sha256": "6653cd2459fe7524978056707b50e940fdca6ed26d13706dccb212e7fa8b7d61",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Managed Atelier Cockpit guidance for this checkout.",
+      "originalPath": ".dsh/atelier-preamble.md"
+    },
+    {
+      "path": ".github/PULL_REQUEST_TEMPLATE.md",
+      "bytes": 445,
+      "sha256": "206c6cae4e0796d4b990255a2520ed1b5b9fe88c4ec860925bbd44ed1fa53b61",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained guidance for development, verification and review.",
+      "originalPath": ".github/PULL_REQUEST_TEMPLATE.md"
+    },
+    {
       "path": "AGENTS.md",
-      "bytes": 4728,
-      "sha256": "803b3da0ee5e5f3246384de17ee6c3b11bf22e59f045f7cccecf6017e0d00a3d",
+      "bytes": 7954,
+      "sha256": "a3eb1dcd87f99b2e578c0a1a9f54e5eafbb8bbbaf5fad145d74740a52f12a9ee",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -91,7 +157,7 @@
     {
       "path": "BookCoverMatcher-QA/reports/deepseek-qa-recovery/emulator-baseline.md",
       "bytes": 3696,
-      "sha256": "cd79caca57392b4f6e9b3bcf0f55ac7b47d659d47e1954e42c217962eddc5c9c",
+      "sha256": "ee6c7856c55fb59a08ac10432579a930cbc4238eb8cf8de919acf9382f898d49",
       "version": "2.4.0-qa-code213",
       "category": "qa",
       "kind": "report",
@@ -102,7 +168,7 @@
     {
       "path": "BookCoverMatcher-QA/reports/deepseek-qa-recovery/environment-baseline.md",
       "bytes": 4093,
-      "sha256": "8b9f97b96c86eefc106eabef142215572017d2e749edfa1b197d94a7e279fcfd",
+      "sha256": "089cfce5198828de3097fb907301443c9d6bc424b2d6b4266ed0836965003da9",
       "version": "2.4.0-qa-code213",
       "category": "qa",
       "kind": "report",
@@ -190,7 +256,7 @@
     {
       "path": "BookCoverMatcher-QA/reports/deepseek-qa-recovery/previous-qa-audit.md",
       "bytes": 8989,
-      "sha256": "67991f50dc349302a54387c2e05f09c9097ebd07c1f440e3bd288c2d2eb04cac",
+      "sha256": "4dab1d370dcc5e26aefbdbb5f54332c7006660c8cab52caeb24e8e1ae13d563c",
       "version": "2.4.0-qa-code213",
       "category": "qa",
       "kind": "report",
@@ -333,7 +399,7 @@
     {
       "path": "BookCoverMatcher-QA/reports/v2.4.0-rc.7/environment-inventory.md",
       "bytes": 3427,
-      "sha256": "bc52fdd81c0f550d97820169702f4e44595f23e53bbe336885c8c9cba5638791",
+      "sha256": "42011a17912c184e5911f85e3514b07a7b23087986ba237c6f4b420450eaea7a",
       "version": "2.4.0-rc.7",
       "category": "qa",
       "kind": "report",
@@ -377,7 +443,7 @@
     {
       "path": "BookCoverMatcher-QA/reports/v2.4.0-rc.7/qa-evidence-audit.md",
       "bytes": 3818,
-      "sha256": "b8d432b693e55fefa8d8ff8e359304a179aa21313113aa5041f66b3303a00df8",
+      "sha256": "4bbf1f0a6f8866e25f5325e7ee11a9fe91759e4c5d7ed07b8ab837d43fd28d3a",
       "version": "2.4.0-rc.7",
       "category": "qa",
       "kind": "report",
@@ -410,7 +476,7 @@
     {
       "path": "BookCoverMatcher-QA/reports/v2.4.0-rc.7/root-cause-analysis.md",
       "bytes": 4552,
-      "sha256": "6fca71ab8413c048bcb911fddf7a3502c0dea5f1d349f748240da651dbb9ed81",
+      "sha256": "728ed3f49abe4b3b5bbb132db956a07954c27d961beefe98e5dae9a2a256c1fb",
       "version": "2.4.0-rc.7",
       "category": "qa",
       "kind": "report",
@@ -432,7 +498,7 @@
     {
       "path": "BookCoverMatcher-QA/test-data/fixture-generation-report.md",
       "bytes": 9840,
-      "sha256": "f3f25e7232a4543089ff4a472eadf8dd98f60b9355d59b629850317bbec5a72c",
+      "sha256": "fcedb9acb8120489c88963be2afaee4f188eecafc9d85f60b1c6f1589112c71a",
       "version": "2.4.0-fixtures",
       "category": "qa",
       "kind": "report",
@@ -443,7 +509,7 @@
     {
       "path": "BookCoverMatcher-QA/test-data/workbook-structure-analysis.md",
       "bytes": 24360,
-      "sha256": "bb3a9f5420d5e56201206ebebca1bd4b6ca764f03b355a4adf5d2bd47f737034",
+      "sha256": "4cc5d9d973cb5bba95fe585c6cf883be04c6afe786d9513d94d8c40d621a4eda",
       "version": "2.4.0-fixtures",
       "category": "qa",
       "kind": "guide",
@@ -475,8 +541,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 2062,
-      "sha256": "f893a199a07d5a38110996b987dd9561a731af3387d4197ebc0dbb75d2a99958",
+      "bytes": 1807,
+      "sha256": "fdba8c7f83b02250e2e609b15261c4b76aada57806554ee0ced1a24073946755",
       "version": "current-source",
       "category": "policy-and-release",
       "kind": "guide",
@@ -486,8 +552,8 @@
     },
     {
       "path": "docs/_meta/inventory.json",
-      "bytes": 102568,
-      "sha256": "43d499aeaacad43651711b7aa1cd1831f4790fd765facb3d909da5d45c8fd400",
+      "bytes": 123000,
+      "sha256": "214a4a563c185d1110d10ee15db312f6c4dd156d1bb802b75f01c8091c1d7022",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -506,8 +572,8 @@
     },
     {
       "path": "docs/_meta/reader.json",
-      "bytes": 1532,
-      "sha256": "e6c6649ea76cf41058a1f5d042c5e68d91cc89b899001a75c3988a0643f68967",
+      "bytes": 1480,
+      "sha256": "3fa8b1334ed347ef9e907f6052ae513bd6bb32a01140f30e7fa2f0023ba05f2c",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -516,8 +582,8 @@
     },
     {
       "path": "docs/_meta/status.json",
-      "bytes": 23001,
-      "sha256": "cdd71f152755d411b13ca2f885b0179c8ecb202388738cf78e3567cc483805a2",
+      "bytes": 26214,
+      "sha256": "af909e0c5c0eb6e586ae2e2b7abfeca056a63bd4b4ee77eea5c1ff025e2c8b8d",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -526,13 +592,35 @@
     },
     {
       "path": "docs/_meta/versions.json",
-      "bytes": 26624,
-      "sha256": "720d30749919617803d0c7cfc52dbcbf87701098dc596089fab91371f409c9b9",
+      "bytes": 27321,
+      "sha256": "b25711c9221249fadc442bd65f8b50a369f801b5dea7e1fd40e2f7c201ba9aa7",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
       "frozen": false,
       "note": "Maintained documentation/tooling"
+    },
+    {
+      "path": "docs/adr/0001-record-architecture-decisions.md",
+      "bytes": 812,
+      "sha256": "b45609be5f6f39dbd07ac2e5498ac668a7bccbe1ebc1374a28522eb272f09661",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained guidance for development, verification and review.",
+      "originalPath": "docs/adr/0001-record-architecture-decisions.md"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "bytes": 1163,
+      "sha256": "ec4456df8c700d72ea725f46f82fd463878cba6d393989232522e7b207dfa183",
+      "version": "current-source",
+      "category": "reference",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained guidance for development, verification and review.",
+      "originalPath": "docs/ARCHITECTURE.md"
     },
     {
       "path": "docs/diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md",
@@ -557,8 +645,8 @@
     },
     {
       "path": "docs/guides/DISTRIBUTION_VARIANTS.md",
-      "bytes": 12051,
-      "sha256": "42aaef349999dcdd0aa84abc479a08857413bc2313ec28a97f3396cf3e8fa79d",
+      "bytes": 12005,
+      "sha256": "51fdbbea63e948e8aad629ad649c77e2566e4fcc171da86ed82f61ddf6b51305",
       "version": "current-source",
       "category": "usage",
       "kind": "guide",
@@ -777,7 +865,7 @@
     {
       "path": "docs/history/android/v2.4.0-rc.7/release/prompts/v2.4.0-rc.7.md",
       "bytes": 42941,
-      "sha256": "24bd72b6273e014c50781dd684b24254c570cc0e943d2f585534c03c338f937a",
+      "sha256": "c912ea3822081f4b22ed973333146792cd2afc5dd73806185c424dc3626ac6b8",
       "version": "2.4.0-rc.7",
       "category": "release",
       "kind": "prompt",
@@ -865,7 +953,7 @@
     {
       "path": "docs/history/android/v2.5.0-dev.2/bugfix/reports/v2.5.0-dev.2-crash-fix-ag.md",
       "bytes": 18753,
-      "sha256": "fe20bab4b25f43305cc0c6dd6e20f372315bc89c40e8799e23c5bc0a50b0feee",
+      "sha256": "9d45f3fe6f8158e34522a7eaa43a2e5c240b965adf07da56d63c746268a431c2",
       "version": "2.5.0-dev.2",
       "category": "bugfix",
       "kind": "report",
@@ -909,7 +997,7 @@
     {
       "path": "docs/history/android/v2.5.0-dev.3/release/reports/v2.5.0-dev.3-ag.md",
       "bytes": 22000,
-      "sha256": "cb1064b7f5355ee2c155ed2b1cd46eb7fb0dbdce964a7085743168ddf27a0169",
+      "sha256": "a7d906e87bfcaa1da22f307eb4da69577f66f742775cece9f1c86822579599e0",
       "version": "2.5.0-dev.3",
       "category": "release",
       "kind": "report",
@@ -1173,7 +1261,7 @@
     {
       "path": "docs/history/android/v2.5.0/release/reports/v2.5.0-ag.md",
       "bytes": 22663,
-      "sha256": "e0cba2d595ffb99121b957b10b7b12286344d77d1ad60262d94e31cbff896f71",
+      "sha256": "99b326fc9e284a65762ab6e256ff6c1eb9ba344f103ef5bb69471fb5587dcd92",
       "version": "2.5.0",
       "category": "release",
       "kind": "report",
@@ -1195,7 +1283,7 @@
     {
       "path": "docs/history/android/v2.6.0-dev.1/bugfix/prompts/v2.6.0-dev.1-crash-fix-2.md",
       "bytes": 30239,
-      "sha256": "2cbde06ff82b9b7ce5d9607e26e7b5dd0cfc20ea2547e840e32b5e261abbcc18",
+      "sha256": "1d8570b9ee56b8b6c5cfc865d25d0a799d40283a42663903db736220c4b7cbad",
       "version": "2.6.0-dev.1",
       "category": "bugfix",
       "kind": "prompt",
@@ -1327,7 +1415,7 @@
     {
       "path": "docs/history/android/v2.6.0-dev.1/release/reports/v2.6.0-dev.1-ag.md",
       "bytes": 258581,
-      "sha256": "c868599ec198b1da247eeb92beeb573fb8d42f508bf57210e02c05d8c3d4b13e",
+      "sha256": "4d6490f641ec8d3eb89d4d3bdacaefda2e5e2538d167ff577d507e510c9fe78c",
       "version": "2.6.0-dev.1",
       "category": "release",
       "kind": "report",
@@ -1349,7 +1437,7 @@
     {
       "path": "docs/history/android/v2.6.0/bugfix/prompts/v2.6.0-crash-fix-1.md",
       "bytes": 16979,
-      "sha256": "9ffea82b72912a40becdd53d960d96b04c30caa10d4c8ec0a7d41ae17aa47d04",
+      "sha256": "58fff8a4f0fdc9afb3551daa0d3e6cf435330a2eb4465b4e0aa0c6af0a97440a",
       "version": "2.6.0",
       "category": "bugfix",
       "kind": "prompt",
@@ -1360,7 +1448,7 @@
     {
       "path": "docs/history/android/v2.6.0/bugfix/prompts/v2.6.0-crash-fix-2.md",
       "bytes": 19449,
-      "sha256": "e56df92ed11dfe28f8087cb962531655d8d066d7c74f9bbcf4bd652cb4d058b3",
+      "sha256": "03a5ad2f2886f9834dc79223a2136587ca1e81258ab72dbb76c530a6b12adbec",
       "version": "2.6.0",
       "category": "bugfix",
       "kind": "prompt",
@@ -1524,8 +1612,8 @@
     },
     {
       "path": "docs/history/android/v2.7.0-dev.2/bugfix/reports/2026-11-17__android-2.7.0-dev.2-code225__bugfix__reader-controls__report__r01.md",
-      "bytes": 3250,
-      "sha256": "432b9375081f5fc25187c033117a5b67fa502acd9e0950f21d3373b91d53e84b",
+      "bytes": 3243,
+      "sha256": "dbc681b8c4eb431b0402269b695b8b9f7dc58c97affe5519ab884a44c13cf0f3",
       "version": "2.7.0-dev.2",
       "category": "bugfix",
       "kind": "record",
@@ -1631,8 +1719,8 @@
     },
     {
       "path": "docs/history/android/v2.7.0-dev.2/release/reports/2026-11-17__android-2.7.0-dev.2-code225__release__dev2-closeout__report__r01.md",
-      "bytes": 5209,
-      "sha256": "3673942d1e5a5928e98803fe358832f61db2883bdb0df28a4e26619002130064",
+      "bytes": 5195,
+      "sha256": "d80502a112ad9fcc17c0732b932d84c450fe0bb9794994aafd3ea91a5b575891",
       "version": "2.7.0-dev.2",
       "category": "release",
       "kind": "record",
@@ -1664,7 +1752,7 @@
     {
       "path": "docs/history/android/v2.7.0-dev.2/release/reports/v2.7.0-dev.2-ag.md",
       "bytes": 36768,
-      "sha256": "85c0b524c14744040c2a4f41ebafee8c08482540c20265b1b1d9a511c3a84da2",
+      "sha256": "1c3c9ec2c4befd98d82f65578bb4b4abbe588bcd9d3edaa0a1553cb3ff4cbe89",
       "version": "2.7.0-dev.2",
       "category": "release",
       "kind": "report",
@@ -1898,8 +1986,8 @@
     },
     {
       "path": "docs/history/android/v2.7.0/development/prompts/2026-11-18__android-2.7.0-code226__development__plugin-framework__prompt__r01.md",
-      "bytes": 13158,
-      "sha256": "973910e83e2d23003e7cef7c97130b4c032812ebc67451ac95c459dd0ab5f0ee",
+      "bytes": 13151,
+      "sha256": "e81ab3967a7b436ee5b7c00402573ecc333beddcea61a51a709bdc9a0cb8a87c",
       "version": "2.7.0",
       "category": "development",
       "kind": "record",
@@ -2090,8 +2178,8 @@
     },
     {
       "path": "docs/history/android/v2.7.0/policies/handoffs/2026-11-17__android-2.7.0-code226__policies__website-sync__handoff__r01.md",
-      "bytes": 5036,
-      "sha256": "37defee97d131bcb635f6415002c975dc230b3dd37eb25491837721916a29eb4",
+      "bytes": 5022,
+      "sha256": "d9f960802aad2185dee58c3cee86c05f9fd23ea9b34472cc1c2b36cbd65eb7c6",
       "version": "2.7.0",
       "category": "policies",
       "kind": "record",
@@ -2122,8 +2210,8 @@
     },
     {
       "path": "docs/history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__policy-apk-refresh__report__r01.md",
-      "bytes": 4461,
-      "sha256": "54d8db8f57a82c0cc36672c141850547081707f002474ee86341f6193ce00a91",
+      "bytes": 4454,
+      "sha256": "e8630c9a176e54853eb045f46a565fb765fabede86d89968d695d22d763e5dfa",
       "version": "2.7.0",
       "category": "policies",
       "kind": "record",
@@ -2154,8 +2242,8 @@
     },
     {
       "path": "docs/history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__website-approval__report__r01.md",
-      "bytes": 6346,
-      "sha256": "d88aaac5dde05c67e4cbd3a01462d1614d470e214a94bbe6cef0a9deb6dc0df7",
+      "bytes": 6332,
+      "sha256": "0a16b0aa174a7de35dadb2d5f1c99174b63686bad4971f0d559c7ccad8e0c0ae",
       "version": "2.7.0",
       "category": "policies",
       "kind": "record",
@@ -2186,8 +2274,8 @@
     },
     {
       "path": "docs/history/android/v2.7.0/policies/reports/2026-11-17__android-2.7.0-code226__policies__website-sync__report__r01.md",
-      "bytes": 8339,
-      "sha256": "053f2f2dfe4b0e4e50f35e500263c9096592991a374800574811d546310936df",
+      "bytes": 8318,
+      "sha256": "1b6717c747bde37a9f503bd2371ab8efe9fa5d5d1f858c85dbf6c17e081a9a66",
       "version": "2.7.0",
       "category": "policies",
       "kind": "record",
@@ -2250,8 +2338,8 @@
     },
     {
       "path": "docs/history/android/v2.7.0/qa/reports/2026-11-17__android-2.7.0-code226__qa__signed-apk-verification__report__r01.md",
-      "bytes": 4743,
-      "sha256": "43a44a554bdcc9cb3f522ade66a4cfc4a8172bdd26dd9cff558479eba89c29b5",
+      "bytes": 4736,
+      "sha256": "c30e79d0dd03f4a4840041efaaf4faf1daceb18b04c7b0a676da46a4888d31e7",
       "version": "2.7.0",
       "category": "qa",
       "kind": "record",
@@ -2282,8 +2370,8 @@
     },
     {
       "path": "docs/history/android/v2.7.0/release/prompts/2026-11-17__android-2.7.0-code226__release__stable-finalization__prompt__r01.md",
-      "bytes": 10237,
-      "sha256": "f01a5b6a8ca91899e75672c1ae85764140319c5888063edff1f3d4bc8b8506fe",
+      "bytes": 10223,
+      "sha256": "8bca83746d96f79314adeb8a92bf0ae73cbf754b439f37068d4a67052cb79ed6",
       "version": "2.7.0",
       "category": "release",
       "kind": "record",
@@ -2644,6 +2732,17 @@
       }
     },
     {
+      "path": "docs/history/android/v3.0.0-dev.9/release/reports/published-changelog.md",
+      "bytes": 2062,
+      "sha256": "f893a199a07d5a38110996b987dd9561a731af3387d4197ebc0dbb75d2a99958",
+      "version": "3.0.0-dev.9",
+      "category": "release",
+      "kind": "record",
+      "frozen": true,
+      "note": "Verbatim changelog from lightweight tag v3.0.0-dev.9-plus at 928cf239b5479e7482ff7fb4c2bd65951b1937d1.",
+      "originalPath": "CHANGELOG.md"
+    },
+    {
       "path": "docs/history/android/v3.0.0/development/prompts/2026-11-24__android-3.0.0__development__material3-expressive__prompt__r01.md",
       "bytes": 11961,
       "sha256": "3c58f06adcec00a45e27824cbb6bf489d32011be31ec22511b2fba0bab47de9a",
@@ -2680,7 +2779,7 @@
     {
       "path": "docs/history/cross-version/legacy/prompts/CODING_AGENT_PROMPT.md",
       "bytes": 64400,
-      "sha256": "5e6e65a8a9193656d8242195c644c534587ee2fb196b5d94d4e5c5a780c1c1d5",
+      "sha256": "ba916df25c5232e74d6c15f3e43b86c4e598413444daf7f210dce7dbff250cf4",
       "version": "cross-version",
       "category": "legacy",
       "kind": "prompt",
@@ -2724,7 +2823,7 @@
     {
       "path": "docs/history/cross-version/licensing/reports/gpl-v3-retroactive-ag.md",
       "bytes": 14362,
-      "sha256": "feaf4ab32cbbdc04bdab4621f58ae6a7991df3c6ae745bb114cd47cafa31af5a",
+      "sha256": "1dc2517f91972ffaad16898e9ea61e60f52a5eb3a6b96b45dac11c83bb5da058",
       "version": "cross-version",
       "category": "licensing",
       "kind": "report",
@@ -2735,7 +2834,7 @@
     {
       "path": "docs/history/cross-version/licensing/reports/gpl-v3-retroactive-final-ag.md",
       "bytes": 26325,
-      "sha256": "259683e7312bfb3d6f5a655ca83666f45463e82c7d1b782ce25e0f6bbc9f7cc3",
+      "sha256": "0b77fdd0451732ecc028c9389ae22e781b5ae8d2d40cd02290621c6953b97621",
       "version": "cross-version",
       "category": "licensing",
       "kind": "report",
@@ -2746,7 +2845,7 @@
     {
       "path": "docs/history/cross-version/publication/reports/changelog-current-release-ag.md",
       "bytes": 11198,
-      "sha256": "5e7baaba8dec0cb445a73a4271e48eb17bd28d2a688559ce2212e59df485be77",
+      "sha256": "c61daae735a904c8dce003416ceed8ca08e3181ebb842e16314e13f9a1fcab4b",
       "version": "cross-version",
       "category": "publication",
       "kind": "report",
@@ -2790,7 +2889,7 @@
     {
       "path": "docs/integrations/GOOGLE_DRIVE_SETUP.md",
       "bytes": 23816,
-      "sha256": "1e17318b3ccf40dc91098a627a2d8b5604910e5dcc1b7598ce60fb2d2f1f9b1f",
+      "sha256": "897a3bb2c746d417d6adb656a9175a66b64680426f6f7d79e1345958c9aa89c7",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -2821,8 +2920,8 @@
     },
     {
       "path": "docs/maintainers/CHANGELOG_GUIDELINES.md",
-      "bytes": 23187,
-      "sha256": "343ed45f996381c20bba288bdd3593cfcbebd0d279d39e87e626c65a2f49ea1a",
+      "bytes": 23220,
+      "sha256": "a6102d406ff92d80a158c2cbe6f958a907695fc6c8a8a4f6c164c0a6ce1fa21d",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -2905,14 +3004,58 @@
     },
     {
       "path": "docs/maintainers/WORKFLOW.md",
-      "bytes": 3925,
-      "sha256": "4da1ddc8917cb6914361cc44668e874fdc59c46cc0e010096e23b8839b74f24b",
+      "bytes": 4855,
+      "sha256": "715118cef8635812f99abd5f71ef6282fca9960cf59cee4722bda7d2b69b4a87",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
       "frozen": false,
       "note": "Maintained documentation; inspect source when making runtime claims.",
       "originalPath": "guidelines/WORKFLOW.md"
+    },
+    {
+      "path": "docs/OPERATIONS.md",
+      "bytes": 1327,
+      "sha256": "1b96cf21c87bad096c8768726ab2ddb7f33a59029e5bb5f14523bdd88043cbd3",
+      "version": "current-source",
+      "category": "reference",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained guidance for development, verification and review.",
+      "originalPath": "docs/OPERATIONS.md"
+    },
+    {
+      "path": "docs/prompts/INDEX.md",
+      "bytes": 354,
+      "sha256": "df8d15f63709088fe2ad669091501472a972479c1388dc161aa69f3d3d581f86",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Index of verified governance instructions.",
+      "originalPath": "docs/prompts/INDEX.md"
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.10/01-repository-governance.md",
+      "bytes": 973,
+      "sha256": "e68baedc7078670d3673d5bef0496b6fb0f31427710a744d0a1227502c256852",
+      "version": "3.0.0-dev.10",
+      "category": "governance",
+      "kind": "prompt",
+      "frozen": true,
+      "note": "Verbatim Lane 3 instructions for the governance update.",
+      "originalPath": "docs/prompts/v3.0.0-dev.10/01-repository-governance.md"
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.10/INDEX.md",
+      "bytes": 340,
+      "sha256": "92ceb388f6a4b335300324de95d8cc21550a9ce934d16d15372ecaaae01798c1",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Index of verified governance instructions.",
+      "originalPath": "docs/prompts/v3.0.0-dev.10/INDEX.md"
     },
     {
       "path": "docs/reference/ARCHITECTURE.md",
@@ -2968,6 +3111,17 @@
       "note": "Maintained documentation/tooling"
     },
     {
+      "path": "docs/SECURITY.md",
+      "bytes": 868,
+      "sha256": "609bb0e209b9e126cf4a5c5a49c19d919e4cecfdd5fbd55bdbf063f6557e691a",
+      "version": "current-source",
+      "category": "reference",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained guidance for development, verification and review.",
+      "originalPath": "docs/SECURITY.md"
+    },
+    {
       "path": "native/ocr/README.md",
       "bytes": 17245,
       "sha256": "a3f9846342b2c3ff365e7fcf1680d6e170a72e71bae24531e6245cc168196d33",
@@ -2977,6 +3131,17 @@
       "frozen": false,
       "note": "Pinned beside the implementation, vendor provenance or asset it documents.",
       "originalPath": "native/ocr/README.md"
+    },
+    {
+      "path": "PRIVACY.md",
+      "bytes": 962,
+      "sha256": "39d497d48da788ad43f3b8022ccdb270906e5d50f36cc9cf50b89629104092f3",
+      "version": "current-source",
+      "category": "reference",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained guidance for development, verification and review.",
+      "originalPath": "PRIVACY.md"
     },
     {
       "path": "PRIVACY_POLICY.md",
@@ -2991,8 +3156,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 6285,
-      "sha256": "f0c9327994b287dfa9eb3e8670844f29b6e6fb1fedfea54d29d66b881c5410f7",
+      "bytes": 6846,
+      "sha256": "56239437862ccd22abb5e1f985815ba13040d8edcb0882ec5337a09a64df4ba9",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -3023,9 +3188,19 @@
       "originalPath": "THIRD_PARTY_NOTICES.md"
     },
     {
+      "path": "tools/docs/check_layout.py",
+      "bytes": 2583,
+      "sha256": "a7797fba8670f818fd8a381a7799477d1bd12d50e2bd5322c6bc225bdf95066d",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Maintained documentation/tooling"
+    },
+    {
       "path": "tools/docs/documentation.py",
-      "bytes": 8639,
-      "sha256": "b26ef1ec0c05423877900365ea6f78fa38fc1137d6c1c8c695a11e5fc7df5fa8",
+      "bytes": 9382,
+      "sha256": "41618045d52bc204943a510229084ddf8610318169767db125fafae9c217fa19",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -3034,8 +3209,8 @@
     },
     {
       "path": "tools/docs/manage.py",
-      "bytes": 10738,
-      "sha256": "625968a9bd095315cb219f86a0c2487fca12418e22722adcb494fd3a027834b6",
+      "bytes": 13413,
+      "sha256": "d649e6fdb3158bda94cf1d62645fc4b723e1f923d40b89c862fc3c1471681940",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -3044,8 +3219,8 @@
     },
     {
       "path": "tools/docs/new-document.py",
-      "bytes": 3445,
-      "sha256": "57bab081f046aa36f9a4f27ce375f68f88a69581690682e74cd95a8cbda60fcf",
+      "bytes": 3936,
+      "sha256": "5c9522cfb5e54d8f9a9747f14c17712ea8f59969f285cc1744db83b49ecdc4bb",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -3054,8 +3229,8 @@
     },
     {
       "path": "tools/docs/reader.py",
-      "bytes": 6311,
-      "sha256": "efa45a4996dbee4bb30b2c9349a6941cf52e7f24cfdc0a3bb8bcdbe8a3f720c5",
+      "bytes": 6239,
+      "sha256": "e683b5c32c0964313053116c947a3a8a620d61d7fe1219498a5283dce84040b1",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -3064,8 +3239,8 @@
     },
     {
       "path": "tools/docs/release_title.py",
-      "bytes": 2012,
-      "sha256": "ce382b79d44f9b6d4b024644e631fe5b5ae40233e3f0df8508fc2d1cf7f59ba6",
+      "bytes": 1968,
+      "sha256": "d3af22bb0fa13aac6f86b89fa358c7adb50f6fcb26370889536004e141e2663d",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",

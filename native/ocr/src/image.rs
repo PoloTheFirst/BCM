@@ -2,6 +2,8 @@
 
 //! Decoded RGBA images and the resampling the detector and recogniser need.
 
+use crate::model_scalar;
+
 use crate::geom::{sample_bilinear, Point, Quad};
 
 /// An 8-bit RGBA image, the format Kotlin hands across JNI (it decodes with `BitmapFactory`, so
@@ -16,6 +18,9 @@ pub struct RgbaImage {
 
 impl RgbaImage {
     /// Wraps raw pixels, rejecting buffers whose length does not match the stated size.
+    ///
+    /// # Errors
+    /// Rejects zero or overflowing dimensions and buffers of the wrong length.
     pub fn new(width: usize, height: usize, data: Vec<u8>) -> Result<Self, String> {
         if width == 0 || height == 0 {
             return Err("image has a zero dimension".into());
@@ -33,34 +38,44 @@ impl RgbaImage {
                 height
             ));
         }
-        Ok(Self { width, height, data })
+        Ok(Self {
+            width,
+            height,
+            data,
+        })
     }
 
     /// Bilinear resize to an exact size (used to build the detector's input canvas).
+    #[must_use]
     pub fn resized(&self, width: usize, height: usize) -> RgbaImage {
         if width == self.width && height == self.height {
             return self.clone();
         }
         let mut out = vec![0u8; width * height * 4];
-        let sx = self.width as f32 / width as f32;
-        let sy = self.height as f32 / height as f32;
+        let sx = model_scalar(self.width) / model_scalar(width);
+        let sy = model_scalar(self.height) / model_scalar(height);
         for y in 0..height {
             for x in 0..width {
                 let px = sample_bilinear(
                     &self.data,
                     self.width,
                     self.height,
-                    (x as f32 + 0.5) * sx - 0.5,
-                    (y as f32 + 0.5) * sy - 0.5,
+                    (model_scalar(x) + 0.5) * sx - 0.5,
+                    (model_scalar(y) + 0.5) * sy - 0.5,
                 );
                 let at = (y * width + x) * 4;
                 out[at..at + 4].copy_from_slice(&px);
             }
         }
-        RgbaImage { width, height, data: out }
+        RgbaImage {
+            width,
+            height,
+            data: out,
+        }
     }
 
     /// Axis-aligned crop clamped to the image bounds, or `None` when nothing is left.
+    #[must_use]
     pub fn crop(&self, x: usize, y: usize, w: usize, h: usize) -> Option<RgbaImage> {
         let x0 = x.min(self.width);
         let y0 = y.min(self.height);
@@ -75,19 +90,28 @@ impl RgbaImage {
             let start = ((y0 + row) * self.width + x0) * 4;
             out.extend_from_slice(&self.data[start..start + cw * 4]);
         }
-        Some(RgbaImage { width: cw, height: ch, data: out })
+        Some(RgbaImage {
+            width: cw,
+            height: ch,
+            data: out,
+        })
     }
 
     /// Perspective crop of a detector quad into `out_w × out_h` (upright).
+    #[must_use]
     pub fn crop_quad(&self, quad: &Quad, out_w: usize, out_h: usize) -> RgbaImage {
         let data = crate::geom::crop_quad(&self.data, self.width, self.height, quad, out_w, out_h);
-        RgbaImage { width: out_w, height: out_h, data }
+        RgbaImage {
+            width: out_w,
+            height: out_h,
+            data,
+        }
     }
 
     /// Rotates the image 90° counter-clockwise: `(x, y)` becomes `(y, width - 1 - x)`.
     ///
     /// PP-OCR's recogniser takes horizontal lines. A vertical Japanese/Chinese column is therefore
-    /// turned a quarter turn before recognition — the same handling PaddleOCR's predictor applies to
+    /// turned a quarter turn before recognition — the same handling `PaddleOCR`'s predictor applies to
     /// boxes that are at least 1.5× taller than they are wide — so the characters arrive as a row
     /// instead of being squeezed into a narrow canvas.
     ///
@@ -95,6 +119,7 @@ impl RgbaImage {
     /// first, so the text comes back reversed and garbled (`tools/ocr-reference/probe_vertical.py`
     /// reads 0.313 'ccw-style' text the wrong way round, 0.877 correct text counter-clockwise, and an
     /// exact reading when the column is split into character cells).
+    #[must_use]
     pub fn rotated_counter_clockwise(&self) -> RgbaImage {
         let (new_w, new_h) = (self.height, self.width);
         let mut out = vec![0u8; self.data.len()];
@@ -106,11 +131,16 @@ impl RgbaImage {
                 out[dst..dst + 4].copy_from_slice(&self.data[src..src + 4]);
             }
         }
-        RgbaImage { width: new_w, height: new_h, data: out }
+        RgbaImage {
+            width: new_w,
+            height: new_h,
+            data: out,
+        }
     }
 }
 
 /// The four corners of a text region in source-image coordinates, in `geom::Quad` order.
+#[must_use]
 pub fn axis_aligned_quad(x0: f32, y0: f32, x1: f32, y1: f32) -> Quad {
     Quad::ordered([
         Point::new(x0, y0),

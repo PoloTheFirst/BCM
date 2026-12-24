@@ -48,18 +48,24 @@ from chrome_lens_py.exceptions import (
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
 
 # Stable contract with Kotlin - see online/OcrResultParser.kt. Rename here and there, together.
-ERROR_BAD_INPUT = "bad_input"        # the caller handed over nothing usable
-ERROR_IMAGE = "image"                # Lens/Pillow could not decode a real picture
-ERROR_NETWORK = "network"            # DNS / TCP / TLS / proxy
-ERROR_RATE_LIMIT = "rate_limit"      # 429 / 503 after the library's own retries
-ERROR_AUTH = "auth"                  # the built-in API key was rejected
-ERROR_TIMEOUT = "timeout"            # no answer in time
-ERROR_API = "api"                    # any other Lens API failure
-ERROR_INTERNAL = "internal"          # a bug in this bridge
+ERROR_BAD_INPUT = "bad_input"  # the caller handed over nothing usable
+ERROR_IMAGE = "image"  # Lens/Pillow could not decode a real picture
+ERROR_NETWORK = "network"  # DNS / TCP / TLS / proxy
+ERROR_RATE_LIMIT = "rate_limit"  # 429 / 503 after the library's own retries
+ERROR_AUTH = "auth"  # the built-in API key was rejected
+ERROR_TIMEOUT = "timeout"  # no answer in time
+ERROR_API = "api"  # any other Lens API failure
+ERROR_INTERNAL = "internal"  # a bug in this bridge
 
 ERROR_CODES = (
-    ERROR_BAD_INPUT, ERROR_IMAGE, ERROR_NETWORK, ERROR_RATE_LIMIT,
-    ERROR_AUTH, ERROR_TIMEOUT, ERROR_API, ERROR_INTERNAL,
+    ERROR_BAD_INPUT,
+    ERROR_IMAGE,
+    ERROR_NETWORK,
+    ERROR_RATE_LIMIT,
+    ERROR_AUTH,
+    ERROR_TIMEOUT,
+    ERROR_API,
+    ERROR_INTERNAL,
 )
 
 # What the wrapped library can and cannot do. Surfaced in the UI so the limitation is visible
@@ -82,7 +88,7 @@ class BridgeError(Exception):
     """A failure that already knows which category Kotlin should report it as."""
 
     def __init__(self, code, message):
-        super(BridgeError, self).__init__(message)
+        super().__init__(message)
         self.code = code
         self.message = message
 
@@ -141,15 +147,15 @@ def as_image_bytes(value):
         raise BridgeError(ERROR_BAD_INPUT, "No image data was supplied.")
     try:
         view = memoryview(value)
-    except TypeError:
+    except TypeError as exc:
         raise BridgeError(
             ERROR_BAD_INPUT,
-            "Image data must be a byte array, not %s." % type(value).__name__,
-        )
+            f"Image data must be a byte array, not {type(value).__name__}.",
+        ) from exc
     try:
         return view.tobytes()
     except Exception as exc:  # a buffer we cannot read is bad input, not an OCR failure
-        raise BridgeError(ERROR_BAD_INPUT, "Image data could not be read: %s" % exc)
+        raise BridgeError(ERROR_BAD_INPUT, f"Image data could not be read: {exc}") from exc
 
 
 def classify(exc):
@@ -212,19 +218,19 @@ def ocr_image(image_bytes, ocr_language=None, target_language=None, timeout=60):
         if len(payload) > MAX_IMAGE_BYTES:
             raise BridgeError(
                 ERROR_BAD_INPUT,
-                "The image is too large for the Lens endpoint (%d bytes)." % len(payload),
+                f"The image is too large for the Lens endpoint ({len(payload):d} bytes).",
             )
 
         source = _clean(ocr_language)
         destination = _clean(target_language)
         try:
             timeout_s = float(timeout)
-        except (TypeError, ValueError):
-            raise BridgeError(ERROR_BAD_INPUT, "The timeout is not a number.")
+        except (TypeError, ValueError) as exc:
+            raise BridgeError(ERROR_BAD_INPUT, "The timeout is not a number.") from exc
 
         result = asyncio.run(_call(payload, source, destination, timeout_s))
         return _ok(**_flatten(result))
-    except Exception as exc:  # noqa: BLE001 - every failure leaves as a coded envelope
+    except Exception as exc:  # Return a coded error to Android for every bridge failure.
         code, message = classify(exc)
         return _failure(code, message)
 
@@ -251,7 +257,7 @@ def _flatten(result):
     """
     texts = []
     heights = []
-    for block in (result.get("text_blocks") or []):
+    for block in result.get("text_blocks") or []:
         # One line per block, so ``text.splitlines()`` and ``block_heights`` stay aligned even
         # when Lens puts a line break inside a paragraph.
         text = " ".join(str(block.get("text") or "").split())
@@ -269,7 +275,7 @@ def _flatten(result):
 
     return {
         "text": "\n".join(texts),
-        "block_heights": ",".join("%.5f" % h for h in heights),
+        "block_heights": ",".join(f"{h:.5f}" for h in heights),
         "block_count": len(texts),
         "detected_language": result.get("detected_language"),
         "translated_text": result.get("translated_text"),

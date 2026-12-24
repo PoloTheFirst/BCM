@@ -1,21 +1,26 @@
-## v3.0.0-dev.9 (2026-11-26)
+## v3.0.0-dev.10 (2026-12-13)
 
-# Match the book icon to your accent
+# Check both Android editions and preserve their release records
 
-Choose **More → Display → Custom palette** to give the open-book icon your accent color. Both BCM and BCM Plus use the hue you save with the slider or the hex color field.
+BCM Plus and BCM now share Android version code 2999910. This development update adds source checks for both editions and preserves the release notes for the APKs already available to users.
+
+Release details
+---------------
 
 ### Added
 
-- Each selectable hue has light and dark launcher artwork. The phone’s light or dark setting selects the launcher artwork, and BCM’s Appearance setting selects the artwork on Home.
+- Added separate project manifests for BCM Plus on `main` and BCM on `google_play`.
+- Added Python and native OCR checks to the repository workflow, with tests for image URLs that point to local or shared networks.
 
 ### Changed
 
-- Switching back to **Sophie palette** restores the original cream and rose icon. On Android 12 and newer, **Use phone colors** also restores the Sophie full-color artwork and remembers the last manual hue.
-- The bundled Privacy Policy and Terms and Conditions cover both dev.9 editions at revision `2026-11-26.3`. The icon reads the accent already saved on the device.
+- Updated native OCR routines to check input sizes and numeric conversions.
+- Archived the exact dev.9 changelog and recorded the source of the development instructions.
 
 ### Fixed
 
-- The launcher and Home previously kept the Sophie colors when a custom accent was active. An existing custom accent now takes effect on the first launch after updating.
+- Restored the Git helper used by the archive tests.
+- Made the Android build instructions portable across checkout locations.
 
 ### Removed
 
@@ -23,16 +28,18 @@ Choose **More → Display → Custom palette** to give the open-book icon your a
 
 ### Tests
 
-- BCM passed 1,271 JVM tests with 12 skipped. BCM Plus passed 1,444 with 16 skipped. Android lint completed with zero errors for both editions.
-- Five instrumented launcher and Display tests passed per edition. They covered slider and hex input, palette switching, hue wraparound, light and dark resources, and a single active launcher entry.
+- The debug JVM suites passed 1,446 tests for BCM Plus and 1,271 for BCM. They skipped 16 and 12 tests respectively.
+- Each edition passed 71 native tests and 11 Python tests. Three native tests that require model fixtures were ignored in each edition.
 
 ### Verified
 
-- Pixel Launcher showed the selected accent in light and dark mode on Android 16 (BCM, 181°) and Android 8 (BCM Plus, 52°). The book on Home matched the dark accent in both editions.
-- Both signed APKs passed signature and ZIP alignment checks. In-place updates from dev.8 codes `234` and `2999908` retained the first-install timestamp.
+- The version registry and build scripts agree on 3.0.0-dev.10 and code 2999910. Both Gradle checks verified the native Python wheels.
+- Both dev.9 changelog archives match their edition tags byte for byte.
 
 ### Known limitations
 
-- A launcher with themed icons enabled applies its own colors to the book silhouette. Home-screen shortcut placement and refresh timing depend on the launcher. Physical-device appearance, including on the Vivo X100 Pro, was outside this emulator check.
+- The earlier Android lint run reported 51 warnings for BCM Plus and 49 for BCM. This pass covered debug tests and source checks.
+- The privacy ledger records the original and redacted checksums. Git history still retains the earlier copies.
+- Verification covers local debug builds. Release signing, device upgrades and store submission remain untested.
 
-**Version code/name: 2999909 / 3.0.0-dev.9.**
+**Version code/name: 2999910 / 3.0.0-dev.10.**

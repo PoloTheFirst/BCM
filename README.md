@@ -1,18 +1,18 @@
-<p align="center"><img src="docs/ui/bookcovermatcher-plus.svg" width="92" height="92" alt="BCM Plus open book"></p>
+<p align="center"><img src="branding/bookcovermatcher-plus.svg" width="92" height="92" alt="BCM Plus open book"></p>
 
 <h1 align="center">BCM Plus</h1>
 
 <p align="center"><strong>Compare cover photos with your workbook and save promising matches.</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/source-3.0.0--dev.9-80435c" alt="Source 3.0.0-dev.9">
+  <img src="https://img.shields.io/badge/source-3.0.0--dev.10-80435c" alt="Source 3.0.0-dev.10">
   <img src="https://img.shields.io/badge/edition-Plus-795244" alt="Edition Plus">
   <img src="https://img.shields.io/badge/platform-Android-826331" alt="Platform Android">
 </p>
 
 <p align="center"><a href="https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
-<p align="center"><sub>Preview source · 3.0.0-dev.9</sub></p>
+<p align="center"><sub>Unreleased source · 3.0.0-dev.10</sub></p>
 
 ## Features
 
@@ -93,6 +93,23 @@ If Android rejects an update, keep the installed app and its data. Check the sig
 Open **More → Display** to follow the phone’s light/dark setting or choose Light or Dark. The app and scanner controls share your selected palette in either mode.
 
 The current public standard APK is **v2.7.0 (226)** from `google_play`. [Published release](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Distribution guide](docs/guides/DISTRIBUTION_VARIANTS.md)
+
+</details>
+
+<details>
+<summary>Quick Commands</summary>
+
+### Quick Commands
+
+From this Android checkout, print the configured version, check the documentation and run the locked host OCR tests:
+
+```sh
+python3 tools/android_version.py
+python3 tools/docs/manage.py check
+cargo test --locked --manifest-path native/ocr/Cargo.toml
+```
+
+For the BCM Plus JVM suite, run `bash gradlew :app:testGithubDebugUnitTest` with the Android development environment described in the [installation guide](docs/guides/INSTALL.md). [Build and recovery](docs/OPERATIONS.md)
 
 </details>
 

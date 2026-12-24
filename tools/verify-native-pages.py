@@ -5,6 +5,7 @@
 Usage: python tools/verify-native-pages.py app/build/outputs/apk/debug/app-debug.apk
 Also accepts AABs and individual .so files. ZIP alignment and runtime tests are separate checks.
 """
+
 import argparse
 import io
 import json
@@ -23,17 +24,34 @@ def inspect(name, data):
     relros = []
     for index in range(count):
         kind, flags, file_offset, address, _, _, memory_size, alignment = struct.unpack_from(
-            order + "IIQQQQQQ", data, offset + index * size)
+            order + "IIQQQQQQ", data, offset + index * size
+        )
         if kind == 1:
-            loads.append({"alignment": alignment, "congruent": (address - file_offset) % 16384 == 0,
-                          "address": address, "end": address + memory_size, "writable": bool(flags & 2)})
+            loads.append(
+                {
+                    "alignment": alignment,
+                    "congruent": (address - file_offset) % 16384 == 0,
+                    "address": address,
+                    "end": address + memory_size,
+                    "writable": bool(flags & 2),
+                }
+            )
         elif kind == 0x6474E552:
             relros.append((address, address + memory_size))
-    relro_ok = all(end % 16384 == 0 or not any(
-        load["writable"] and load["address"] <= start < load["end"] and end < load["end"]
-        for load in loads) for start, end in relros)
-    return {"path": name, "loads": loads, "relro_pass": relro_ok,
-            "pass": bool(loads) and relro_ok and all(x["alignment"] >= 16384 and x["congruent"] for x in loads)}
+    relro_ok = all(
+        end % 16384 == 0
+        or not any(
+            load["writable"] and load["address"] <= start < load["end"] and end < load["end"]
+            for load in loads
+        )
+        for start, end in relros
+    )
+    return {
+        "path": name,
+        "loads": loads,
+        "relro_pass": relro_ok,
+        "pass": bool(loads) and relro_ok and all(x["alignment"] >= 16384 and x["congruent"] for x in loads),
+    }
 
 
 def scan(name, data):

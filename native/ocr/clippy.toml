@@ -1,0 +1,9 @@
+# Test assertions may unwrap fixtures. Production code must document invariants or propagate errors.
+allow-unwrap-in-tests = true
+disallowed-methods = [
+  { path = "std::process::abort", reason = "Return an error so pending writes and cleanup can finish." },
+  { path = "std::env::set_current_dir", reason = "Use Command::current_dir to avoid changing paths in other threads." },
+]
+disallowed-types = [
+  { path = "std::sync::Once", reason = "Use OnceLock or LazyLock to own the initialized value." },
+]

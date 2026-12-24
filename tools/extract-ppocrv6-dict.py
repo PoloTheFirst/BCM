@@ -75,15 +75,15 @@ def from_yml(path):
     marker = "character_dict:"
     start = text.find(marker)
     if start < 0:
-        raise SystemExit("character_dict not found in %s" % path)
-    entries = []
-    for line in text[start + len(marker):].split("\n"):
+        raise SystemExit(f"character_dict not found in {path}")
+    entries: list[str] = []
+    for line in text[start + len(marker) :].split("\n"):
         body = line.rstrip("\r")
         if not body.strip():
             if entries:
                 break  # blank line after the list ends the block
             continue
-        if not body.lstrip().startswith("- ") and not body.lstrip() == "-":
+        if not body.lstrip().startswith("- ") and body.lstrip() != "-":
             break  # the next top-level key ends the block
         entries.append(unquote(body.lstrip()[1:]))
     return entries
@@ -103,10 +103,10 @@ def describe(name, entries):
     digest = hashlib.sha256("\n".join(entries).encode("utf-8")).hexdigest().upper()
     empty = sum(1 for e in entries if e == "")
     wide = sum(1 for e in entries if len(e) > 1)
-    print("%-22s entries=%-6d empty=%-3d multi-char=%-3d first=%r last=%r"
-          % (name, len(entries), empty, wide, entries[0] if entries else None,
-             entries[-1] if entries else None))
-    print("%-22s content sha256=%s" % ("", digest))
+    print(
+        f"{name!s:<22} entries={len(entries):<6d} empty={empty:<3d} multi-char={wide:<3d} first={entries[0] if entries else None!r} last={entries[-1] if entries else None!r}"
+    )
+    print("{!s:<22} content sha256={!s}".format("", digest))
     return entries
 
 
@@ -114,32 +114,35 @@ def compare(left, right):
     limit = min(len(left), len(right))
     for index in range(limit):
         if left[index] != right[index]:
-            print("first divergence at index %d: left=%r right=%r"
-                  % (index, left[index], right[index]))
-            print("  context left : %r" % (left[max(0, index - 2):index + 3],))
-            print("  context right: %r" % (right[max(0, index - 2):index + 3],))
+            print(f"first divergence at index {index:d}: left={left[index]!r} right={right[index]!r}")
+            print(f"  context left : {left[max(0, index - 2) : index + 3]!r}")
+            print(f"  context right: {right[max(0, index - 2) : index + 3]!r}")
             return 1
     if len(left) != len(right):
-        print("counts differ: left=%d right=%d (identical up to %d)" % (len(left), len(right), limit))
+        print(f"counts differ: left={len(left):d} right={len(right):d} (identical up to {limit:d})")
         return 1
-    print("identical: %d entries, same order" % len(left))
+    print(f"identical: {len(left):d} entries, same order")
     return 0
 
 
 def main(argv):
     # The vocabulary contains emoji and CJK; a cp1252 console would abort on them.
     try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        if hasattr(sys.stderr, "reconfigure"):
+            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     except (AttributeError, ValueError):
         pass
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--yml", help="inference.yml that embeds character_dict")
     parser.add_argument("-o", "--out", help="write the extracted dictionary here")
-    parser.add_argument("--compare", nargs=2, metavar=("A", "B"),
-                        help="compare two dictionary files entry by entry")
-    parser.add_argument("--expect", type=int,
-                        help="fail unless the produced dictionary has this many entries")
+    parser.add_argument(
+        "--compare", nargs=2, metavar=("A", "B"), help="compare two dictionary files entry by entry"
+    )
+    parser.add_argument(
+        "--expect", type=int, help="fail unless the produced dictionary has this many entries"
+    )
     args = parser.parse_args(argv)
 
     if args.compare:
@@ -151,13 +154,13 @@ def main(argv):
         parser.error("either --yml or --compare is required")
     entries = describe(args.yml, from_yml(args.yml))
     if args.expect is not None and len(entries) != args.expect:
-        print("expected %d entries, got %d" % (args.expect, len(entries)), file=sys.stderr)
+        print(f"expected {args.expect:d} entries, got {len(entries):d}", file=sys.stderr)
         return 2
     if args.out:
         with open(args.out, "wb") as handle:
             handle.write("\n".join(entries).encode("utf-8"))
             handle.write(b"\n")
-        print("wrote %s" % args.out)
+        print(f"wrote {args.out}")
     return 0
 
 

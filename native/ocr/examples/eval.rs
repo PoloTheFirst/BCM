@@ -11,16 +11,19 @@
 //! Python reference recogniser.
 
 use std::env;
-use std::path::PathBuf;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 
 use bc_ocr::engine::{DetectorReport, ModelInfo, ModelPaths, OcrEngine, OcrOutcome, RuntimeConfig};
 use bc_ocr::image::RgbaImage;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned())
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1).cloned())
 }
 
-fn load_image(path: &PathBuf) -> RgbaImage {
+fn load_image(path: &Path) -> RgbaImage {
     let decoded = image::open(path).unwrap_or_else(|e| panic!("image {}: {e}", path.display()));
     let rgba = decoded.to_rgba8();
     let (width, height) = (rgba.width() as usize, rgba.height() as usize);
@@ -35,7 +38,9 @@ fn json_escape(text: &str) -> String {
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
             '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if (c as u32) < 0x20 => {
+                write!(out, "\\u{:04x}", u32::from(c)).expect("writing to a String cannot fail");
+            }
             c => out.push(c),
         }
     }
@@ -69,45 +74,52 @@ fn main() {
     let started = std::time::Instant::now();
     let outcome = engine.recognise(&image).expect("recognise");
     let rec_ms = started.elapsed().as_millis();
-    let info = engine.info().clone();
+    let info = engine.info();
     if let Some(dir) = &dump_dir {
         std::fs::create_dir_all(dir).expect("dump dir");
         for (index, line) in outcome.lines.iter().enumerate() {
-            let (w, h) = line.quad.rect_size();
-            let (cw, ch) = (w.round().max(8.0) as usize, h.round().max(8.0) as usize);
+            let (cw, ch) = line.quad.crop_size();
             let crop = image.crop_quad(&line.quad, cw, ch);
             image::save_buffer(
                 dir.join(format!("crop_{index:02}.png")),
                 &crop.data,
-                crop.width as u32,
-                crop.height as u32,
+                u32::try_from(crop.width).expect("crop width fits PNG"),
+                u32::try_from(crop.height).expect("crop height fits PNG"),
                 image::ColorType::Rgba8,
             )
             .expect("crop png");
         }
     }
     write_json(
-        image_path, image, detector, outcome, info, det_ms, rec_ms, json_path,
+        &image_path,
+        &image,
+        &detector,
+        &outcome,
+        info,
+        (det_ms, rec_ms),
+        json_path.as_deref(),
     );
+}
 
-
-#[allow(clippy::too_many_arguments)]
 fn write_json(
-    image_path: PathBuf,
-    image: RgbaImage,
-    detector: DetectorReport,
-    outcome: OcrOutcome,
-    info: ModelInfo,
-    det_ms: u128,
-    rec_ms: u128,
-    json_path: Option<String>,
+    image_path: &Path,
+    image: &RgbaImage,
+    detector: &DetectorReport,
+    outcome: &OcrOutcome,
+    info: &ModelInfo,
+    (det_ms, rec_ms): (u128, u128),
+    json_path: Option<&str>,
 ) {
     let regions: Vec<String> = detector
         .regions
         .iter()
         .map(|d| {
-            let q: Vec<String> =
-                d.quad.0.iter().map(|p| format!("[{:.1},{:.1}]", p.x, p.y)).collect();
+            let q: Vec<String> = d
+                .quad
+                .0
+                .iter()
+                .map(|p| format!("[{:.1},{:.1}]", p.x, p.y))
+                .collect();
             format!("{{\"score\":{:.4},\"box\":[{}]}}", d.score, q.join(","))
         })
         .collect();
@@ -115,8 +127,12 @@ fn write_json(
         .lines
         .iter()
         .map(|l| {
-            let q: Vec<String> =
-                l.quad.0.iter().map(|p| format!("[{:.1},{:.1}]", p.x, p.y)).collect();
+            let q: Vec<String> = l
+                .quad
+                .0
+                .iter()
+                .map(|p| format!("[{:.1},{:.1}]", p.x, p.y))
+                .collect();
             format!(
                 "{{\"text\":\"{}\",\"score\":{:.4},\"box\":[{}],\"vertical\":{},\"rank\":{}}}",
                 json_escape(&l.text),
@@ -129,28 +145,28 @@ fn write_json(
         .collect();
 
     let json = format!(
-        "{{\n  \"engine\": \"rust-bc_ocr\",\n  \"image\": \"{}\",\n  \"image_size\": [{}, {}],\n  \
-         \"det\": {{\"limit_side\": {}, \"map\": [{}, {}], \"regions\": {}, \"hot_values\": {}, \
-         \"ms\": {}}},\n  \"rec_ms\": {},\n  \"model\": {{\"det_shape\": {:?}, \"rec_shape\": {:?}}},\n  \
-         \"det_regions\": [{}],\n  \"lines\": [{}]\n}}",
-        json_escape(&image_path.display().to_string()),
-        image.width,
-        image.height,
-        bc_ocr::det::DEFAULT_LIMIT_SIDE,
-        detector.map_width,
-        detector.map_height,
-        detector.regions.len(),
-        detector.hot_values,
-        det_ms,
-        rec_ms,
-        info.det_input_shape,
-        info.rec_input_shape,
-        regions.join(","),
-        lines.join(",")
-    );
+    "{{\n  \"engine\": \"rust-bc_ocr\",\n  \"image\": \"{}\",\n  \"image_size\": [{}, {}],\n  \
+     \"det\": {{\"limit_side\": {}, \"map\": [{}, {}], \"regions\": {}, \"hot_values\": {}, \
+     \"ms\": {}}},\n  \"rec_ms\": {},\n  \"model\": {{\"det_shape\": {:?}, \"rec_shape\": {:?}}},\n  \
+     \"det_regions\": [{}],\n  \"lines\": [{}]\n}}",
+    json_escape(&image_path.display().to_string()),
+    image.width,
+    image.height,
+    bc_ocr::det::DEFAULT_LIMIT_SIDE,
+    detector.map_width,
+    detector.map_height,
+    detector.regions.len(),
+    detector.hot_values,
+    det_ms,
+    rec_ms,
+    info.det_input_shape,
+    info.rec_input_shape,
+    regions.join(","),
+    lines.join(",")
+);
     match json_path {
         Some(path) => {
-            std::fs::write(&path, &json).expect("write json");
+            std::fs::write(path, &json).expect("write json");
             println!(
                 "{}: {} region(s), {} line(s) in {} ms -> {}",
                 image_path.display(),
@@ -162,6 +178,4 @@ fn write_json(
         }
         None => println!("{json}"),
     }
-}
-
 }

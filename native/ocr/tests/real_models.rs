@@ -34,7 +34,9 @@ use bc_ocr::order::{reading_order, Region};
 static RUNTIME: Mutex<()> = Mutex::new(());
 
 fn runtime_guard() -> MutexGuard<'static, ()> {
-    RUNTIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    RUNTIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn env_path(key: &str) -> Option<PathBuf> {
@@ -51,7 +53,8 @@ fn models() -> Option<ModelPaths> {
 }
 
 fn load_image(path: &PathBuf) -> RgbaImage {
-    let decoded = image::open(path).unwrap_or_else(|e| panic!("image {} could not decode: {e}", path.display()));
+    let decoded = image::open(path)
+        .unwrap_or_else(|e| panic!("image {} could not decode: {e}", path.display()));
     let rgba = decoded.to_rgba8();
     let (width, height) = (rgba.width() as usize, rgba.height() as usize);
     RgbaImage::new(width, height, rgba.into_raw()).expect("rgba buffer")
@@ -72,9 +75,15 @@ fn ppocrv6_medium_reads_a_real_cover() {
     let info = engine.info().clone();
     println!("--- model metadata ---");
     println!("det input   {} {:?}", info.det_input, info.det_input_shape);
-    println!("det output  {} {:?}", info.det_output, info.det_output_shape);
+    println!(
+        "det output  {} {:?}",
+        info.det_output, info.det_output_shape
+    );
     println!("rec input   {} {:?}", info.rec_input, info.rec_input_shape);
-    println!("rec output  {} {:?}", info.rec_output, info.rec_output_shape);
+    println!(
+        "rec output  {} {:?}",
+        info.rec_output, info.rec_output_shape
+    );
     println!(
         "rec classes {} · dict {} characters · space class {}",
         info.rec_classes, info.dict_len, info.use_space_char
@@ -86,14 +95,26 @@ fn ppocrv6_medium_reads_a_real_cover() {
     let infer_ms = started.elapsed().as_millis();
 
     println!("--- result ---");
-    println!("image {}x{} · regions {} · lines {} · inference {} ms",
-        image.width, image.height, outcome.regions_detected, outcome.lines.len(), infer_ms);
+    println!(
+        "image {}x{} · regions {} · lines {} · inference {} ms",
+        image.width,
+        image.height,
+        outcome.regions_detected,
+        outcome.lines.len(),
+        infer_ms
+    );
     for line in &outcome.lines {
-        println!("{:>2}. {:>5.1}%  x={:.0} y={:.0} w={:.0} h={:.0} vertical={}  {}",
-            line.rank, line.score * 100.0,
-            line.quad.min_x(), line.quad.min_y(),
-            line.quad.max_x() - line.quad.min_x(), line.quad.max_y() - line.quad.min_y(),
-            line.vertical, line.text);
+        println!(
+            "{:>2}. {:>5.1}%  x={:.0} y={:.0} w={:.0} h={:.0} vertical={}  {}",
+            line.rank,
+            line.score * 100.0,
+            line.quad.min_x(),
+            line.quad.min_y(),
+            line.quad.max_x() - line.quad.min_x(),
+            line.quad.max_y() - line.quad.min_y(),
+            line.vertical,
+            line.text
+        );
     }
     if !outcome.region_errors.is_empty() {
         println!("region errors: {:?}", outcome.region_errors);
@@ -102,13 +123,31 @@ fn ppocrv6_medium_reads_a_real_cover() {
     // The class-count/dictionary contract is asserted at load time; reaching here proves it held.
     // These numbers come from the reconciled evidence (graph head, inference.yml, training config),
     // so a silent regression in the dictionary asset fails the test instead of degrading the text.
-    assert_eq!(info.rec_classes, 18_710, "the exported CTC head emits 18,710 classes");
-    assert_eq!(info.dict_len, 18_708, "the official ppocrv6_dict.txt has 18,708 entries");
-    assert!(info.use_space_char, "PP-OCRv6_medium_rec.yml sets use_space_char: true");
-    assert_eq!(info.rec_classes, info.dict_len + if info.use_space_char { 2 } else { 1 },
-        "recogniser class count must equal dictionary + blank (+ space)");
-    assert!(outcome.regions_detected > 0, "the detector must find text on a real cover");
-    assert!(!outcome.lines.is_empty(), "recognition must produce at least one line");
+    assert_eq!(
+        info.rec_classes, 18_710,
+        "the exported CTC head emits 18,710 classes"
+    );
+    assert_eq!(
+        info.dict_len, 18_708,
+        "the official ppocrv6_dict.txt has 18,708 entries"
+    );
+    assert!(
+        info.use_space_char,
+        "PP-OCRv6_medium_rec.yml sets use_space_char: true"
+    );
+    assert_eq!(
+        info.rec_classes,
+        info.dict_len + if info.use_space_char { 2 } else { 1 },
+        "recogniser class count must equal dictionary + blank (+ space)"
+    );
+    assert!(
+        outcome.regions_detected > 0,
+        "the detector must find text on a real cover"
+    );
+    assert!(
+        !outcome.lines.is_empty(),
+        "recognition must produce at least one line"
+    );
 
     // Ground truth that is not self-referential: the bundled cover is now a generated synthetic
     // image (tools/make-synthetic-fixtures.py) that prints large Latin lines, and the existing
@@ -132,7 +171,7 @@ fn ppocrv6_medium_reads_a_real_cover() {
         outcome.lines.iter().any(|line| line.score > 0.5),
         "at least one line must be recognised confidently"
     );
-    println!("joined text: {:?}", text);
+    println!("joined text: {text:?}");
 }
 
 /// Multilingual smoke test over crops rendered by `tools/make-ocr-crops.py`.
@@ -156,10 +195,12 @@ fn ppocrv6_medium_reads_multilingual_crops() {
                 && path
                     .extension()
                     .and_then(|extension| extension.to_str())
-                    .map(|extension| {
-                        matches!(extension.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "bmp" | "webp")
+                    .is_some_and(|extension| {
+                        matches!(
+                            extension.to_ascii_lowercase().as_str(),
+                            "png" | "jpg" | "jpeg" | "bmp" | "webp"
+                        )
                     })
-                    .unwrap_or(false)
         })
         .collect();
     files.sort();
@@ -190,7 +231,10 @@ fn ppocrv6_medium_reads_multilingual_crops() {
             silent.push(name);
         }
     }
-    assert!(silent.is_empty(), "these crops decoded to no text at all: {silent:?}");
+    assert!(
+        silent.is_empty(),
+        "these crops decoded to no text at all: {silent:?}"
+    );
 }
 
 /// Detector-stage diagnostics: proves ONNX Runtime resolves, both graphs load, and the detector
@@ -213,8 +257,14 @@ fn ppocrv6_medium_detector_reads_a_real_cover_and_the_class_layout_is_reported()
 
     let mut engine = OcrEngine::open(&paths, RuntimeConfig::Default).expect("engine must open");
     let info = engine.info().clone();
-    println!("detector   output {} {:?}", info.det_output, info.det_output_shape);
-    println!("recognizer output {} {:?}", info.rec_output, info.rec_output_shape);
+    println!(
+        "detector   output {} {:?}",
+        info.det_output, info.det_output_shape
+    );
+    println!(
+        "recognizer output {} {:?}",
+        info.rec_output, info.rec_output_shape
+    );
     assert_eq!(
         info.rec_output_shape.last().copied(),
         Some(18_710),
@@ -222,7 +272,9 @@ fn ppocrv6_medium_detector_reads_a_real_cover_and_the_class_layout_is_reported()
     );
 
     let started = std::time::Instant::now();
-    let report = engine.detect(&image).expect("detector inference must succeed");
+    let report = engine
+        .detect(&image)
+        .expect("detector inference must succeed");
     let det_ms = started.elapsed().as_millis();
     println!(
         "detector: {det_ms} ms, map {}x{}, {} of {} values above the threshold, {} regions",
@@ -247,13 +299,24 @@ fn ppocrv6_medium_detector_reads_a_real_cover_and_the_class_layout_is_reported()
     let regions: Vec<Region> = report
         .regions
         .iter()
-        .map(|detection| Region { quad: detection.quad, vertical: detection.quad.is_vertical() })
+        .map(|detection| Region {
+            quad: detection.quad,
+            vertical: detection.quad.is_vertical(),
+        })
         .collect();
     println!(
         "reading order indices: {:?}",
-        reading_order(&regions).iter().map(|ordered| ordered.index).collect::<Vec<_>>()
+        reading_order(&regions)
+            .iter()
+            .map(|ordered| ordered.index)
+            .collect::<Vec<_>>()
     );
-    assert!(!report.regions.is_empty(), "the detector must find text regions on a real cover");
-    assert!(report.regions.iter().all(|d| d.quad.is_valid()), "every quad must be usable");
+    assert!(
+        !report.regions.is_empty(),
+        "the detector must find text regions on a real cover"
+    );
+    assert!(
+        report.regions.iter().all(|d| d.quad.is_valid()),
+        "every quad must be usable"
+    );
 }
-

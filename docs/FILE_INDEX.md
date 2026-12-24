@@ -2,13 +2,19 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="STATUS.md">Release guide</a> · <a href="VERSIONS.md">Versions</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Source 3.0.0-dev.9](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Source 3.0.0-dev.10](../README.md)
 
 Find a document by path. The [catalog](_meta/catalog.json) records its exact size and SHA-256.
 
 | File | Version/group | Category | Kind |
 |---|---|---|---|
+| [.agent/rules/atelier-standards.md](../.agent/rules/atelier-standards.md) | current-source | governance | guide |
+| [.agent/workflows/atelier-audit.md](../.agent/workflows/atelier-audit.md) | current-source | governance | guide |
+| [.agent/workflows/atelier-plan.md](../.agent/workflows/atelier-plan.md) | current-source | governance | guide |
+| [.agent/workflows/atelier-release.md](../.agent/workflows/atelier-release.md) | current-source | governance | guide |
 | [.cursor/rules/documentation.mdc](../.cursor/rules/documentation.mdc) | current-source | governance | guide |
+| [.dsh/atelier-preamble.md](../.dsh/atelier-preamble.md) | current-source | governance | guide |
+| [.github/PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md) | current-source | governance | guide |
 | [AGENTS.md](../AGENTS.md) | current-source | governance | guide |
 | [app/src/main/assets/author/README.md](../app/src/main/assets/author/README.md) | current-source | module-context | guide |
 | [BookCoverMatcher-QA/phase9-evidence/cf3-report-template.md](../BookCoverMatcher-QA/phase9-evidence/cf3-report-template.md) | unresolved-qa | qa | report |
@@ -57,6 +63,8 @@ Find a document by path. The [catalog](_meta/catalog.json) records its exact siz
 | [docs/_meta/reader.json](_meta/reader.json) | current-source | governance | guide |
 | [docs/_meta/status.json](_meta/status.json) | current-source | governance | guide |
 | [docs/_meta/versions.json](_meta/versions.json) | current-source | governance | guide |
+| [docs/adr/0001-record-architecture-decisions.md](adr/0001-record-architecture-decisions.md) | current-source | governance | guide |
+| [docs/ARCHITECTURE.md](ARCHITECTURE.md) | current-source | reference | guide |
 | [docs/diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md](diagnostics/ONLINE_COVER_RECOGNITION_DIAGNOSTIC.md) | current-source | reference | guide |
 | [docs/guides/BUNDLED_PLUGINS.md](guides/BUNDLED_PLUGINS.md) | current-source | usage | guide |
 | [docs/guides/DISTRIBUTION_VARIANTS.md](guides/DISTRIBUTION_VARIANTS.md) | current-source | usage | guide |
@@ -183,6 +191,7 @@ Find a document by path. The [catalog](_meta/catalog.json) records its exact siz
 | [docs/history/android/v3.0.0-dev.8/development/reports/2026-11-26__android-3.0.0-dev.8-code234__development__workbook-workflow__report__r01.md](history/android/v3.0.0-dev.8/development/reports/2026-11-26__android-3.0.0-dev.8-code234__development__workbook-workflow__report__r01.md) | 3.0.0-dev.8 | development | record |
 | [docs/history/android/v3.0.0-dev.9/development/reports/2026-11-26__android-3.0.0-dev.9-code2999909__development__custom-accent-icon__report__r01.md](history/android/v3.0.0-dev.9/development/reports/2026-11-26__android-3.0.0-dev.9-code2999909__development__custom-accent-icon__report__r01.md) | 3.0.0-dev.9 | development | record |
 | [docs/history/android/v3.0.0-dev.9/publication/reports/2026-11-26__android-3.0.0-dev.9-code2999909__publication__github-editions__report__r01.md](history/android/v3.0.0-dev.9/publication/reports/2026-11-26__android-3.0.0-dev.9-code2999909__publication__github-editions__report__r01.md) | 3.0.0-dev.9 | publication | record |
+| [docs/history/android/v3.0.0-dev.9/release/reports/published-changelog.md](history/android/v3.0.0-dev.9/release/reports/published-changelog.md) | 3.0.0-dev.9 | release | record |
 | [docs/history/android/v3.0.0/development/prompts/2026-11-24__android-3.0.0__development__material3-expressive__prompt__r01.md](history/android/v3.0.0/development/prompts/2026-11-24__android-3.0.0__development__material3-expressive__prompt__r01.md) | 3.0.0 | development | record |
 | [docs/history/cross-version/legacy/prompts/CODING_AGENT_PROMPT.md](history/cross-version/legacy/prompts/CODING_AGENT_PROMPT.md) | cross-version | legacy | prompt |
 | [docs/history/cross-version/legacy/references/README-before-doc-reorganization.md](history/cross-version/legacy/references/README-before-doc-reorganization.md) | cross-version | legacy | reference |
@@ -206,16 +215,23 @@ Find a document by path. The [catalog](_meta/catalog.json) records its exact siz
 | [docs/maintainers/templates/report.md](maintainers/templates/report.md) | current-source | governance | guide |
 | [docs/maintainers/VERSIONING.md](maintainers/VERSIONING.md) | current-source | governance | guide |
 | [docs/maintainers/WORKFLOW.md](maintainers/WORKFLOW.md) | current-source | governance | guide |
+| [docs/OPERATIONS.md](OPERATIONS.md) | current-source | reference | guide |
+| [docs/prompts/INDEX.md](prompts/INDEX.md) | current-source | governance | guide |
+| [docs/prompts/v3.0.0-dev.10/01-repository-governance.md](prompts/v3.0.0-dev.10/01-repository-governance.md) | 3.0.0-dev.10 | governance | prompt |
+| [docs/prompts/v3.0.0-dev.10/INDEX.md](prompts/v3.0.0-dev.10/INDEX.md) | current-source | governance | guide |
 | [docs/reference/ARCHITECTURE.md](reference/ARCHITECTURE.md) | current-source | reference | guide |
 | [docs/reference/ARCHIVE_REBUILDS.md](reference/ARCHIVE_REBUILDS.md) | current-source | reference | guide |
 | [docs/reference/NATIVE_OCR_ANDROID.md](reference/NATIVE_OCR_ANDROID.md) | current-source | reference | guide |
 | [docs/reference/ONLINE_SEARCH.md](reference/ONLINE_SEARCH.md) | current-source | reference | guide |
 | [docs/reference/RELEASE_INDEX.md](reference/RELEASE_INDEX.md) | current-source | reference | guide |
+| [docs/SECURITY.md](SECURITY.md) | current-source | reference | guide |
 | [native/ocr/README.md](../native/ocr/README.md) | current-source | module-context | guide |
+| [PRIVACY.md](../PRIVACY.md) | current-source | reference | guide |
 | [PRIVACY_POLICY.md](../PRIVACY_POLICY.md) | current-source | policy-and-release | guide |
 | [README.md](../README.md) | current-source | reference | guide |
 | [TERMS_AND_CONDITIONS.md](../TERMS_AND_CONDITIONS.md) | current-source | policy-and-release | guide |
 | [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | current-source | policy-and-release | guide |
+| [tools/docs/check_layout.py](../tools/docs/check_layout.py) | current-source | governance | guide |
 | [tools/docs/documentation.py](../tools/docs/documentation.py) | current-source | governance | guide |
 | [tools/docs/manage.py](../tools/docs/manage.py) | current-source | governance | guide |
 | [tools/docs/new-document.py](../tools/docs/new-document.py) | current-source | governance | guide |

@@ -6,11 +6,13 @@
 //! (`DBPostProcess thresh 0.2, box_thresh 0.45, unclip_ratio 1.4, max_candidates 3000`) and are
 //! configurable, so a model with different values is not silently mis-tuned.
 //!
-//! The post-processing deliberately does **not** depend on OpenCV: components are labelled with a
+//! The post-processing deliberately does **not** depend on `OpenCV`: components are labelled with a
 //! flood fill, each component's region is grown by the unclip distance and expressed as an
-//! axis-aligned quad in *source* coordinates. PaddleOCR uses `cv2.minAreaRect` there, which yields
+//! axis-aligned quad in *source* coordinates. `PaddleOCR` uses `cv2.minAreaRect` there, which yields
 //! a rotated box; for the upright and vertical text a book cover carries the two agree, and the
 //! difference is documented rather than hidden.
+
+use crate::{model_scalar, pixel_index};
 
 use crate::geom::Quad;
 use crate::image::{axis_aligned_quad, RgbaImage};
@@ -19,7 +21,7 @@ use crate::image::{axis_aligned_quad, RgbaImage};
 /// so this only trades accuracy for latency.
 pub const DEFAULT_LIMIT_SIDE: usize = 736;
 
-/// Detector input dimensions must be multiples of this (PaddleOCR's rounding rule).
+/// Detector input dimensions must be multiples of this (`PaddleOCR`'s rounding rule).
 const STRIDE: usize = 32;
 
 #[derive(Debug, Clone, Copy)]
@@ -47,7 +49,7 @@ impl Default for DetSettings {
 
 /// A detector input tensor plus what is needed to map results back to the source image.
 pub struct DetInput {
-    /// `[1, 3, h, w]`, **BGR** normalised with the PaddleOCR ImageNet mean/std, CHW layout.
+    /// `[1, 3, h, w]`, **BGR** normalised with the `PaddleOCR` `ImageNet` mean/std, CHW layout.
     pub tensor: Vec<f32>,
     pub width: usize,
     pub height: usize,
@@ -59,14 +61,15 @@ pub struct DetInput {
 }
 
 /// Builds the detector tensor: aspect-preserving resize, pad to a multiple of 32, normalise.
+#[must_use]
 pub fn preprocess(image: &RgbaImage, limit_side: usize) -> DetInput {
-    let long = image.width.max(image.height) as f32;
-    let limit = limit_side.max(STRIDE) as f32;
+    let long = model_scalar(image.width.max(image.height));
+    let limit = model_scalar(limit_side.max(STRIDE));
     let scale = if long > limit { long / limit } else { 1.0 };
-    let resized_w = ((image.width as f32 / scale).round() as usize).max(1);
-    let resized_h = ((image.height as f32 / scale).round() as usize).max(1);
-    let width = ((resized_w + STRIDE - 1) / STRIDE) * STRIDE;
-    let height = ((resized_h + STRIDE - 1) / STRIDE) * STRIDE;
+    let resized_w = pixel_index((model_scalar(image.width) / scale).round()).max(1);
+    let resized_h = pixel_index((model_scalar(image.height) / scale).round()).max(1);
+    let width = resized_w.div_ceil(STRIDE) * STRIDE;
+    let height = resized_h.div_ceil(STRIDE) * STRIDE;
 
     let resized = image.resized(resized_w, resized_h);
     let mut tensor = vec![0f32; 3 * width * height];
@@ -82,7 +85,7 @@ pub fn preprocess(image: &RgbaImage, limit_side: usize) -> DetInput {
                 // — one or two characters apart — so it is kept because it matches the official
                 // preprocessing, and the measured difference is recorded in
                 // `tools/ocr-reference/README.md` rather than claimed as an improvement.
-                let value = resized.data[at + (2 - c)] as f32 / 255.0;
+                let value = f32::from(resized.data[at + (2 - c)]) / 255.0;
                 tensor[c * width * height + y * width + x] = (value - mean[c]) / std[c];
             }
         }
@@ -106,14 +109,13 @@ fn to_source(
     input: &DetInput,
     image: &RgbaImage,
 ) -> Option<Quad> {
-    let sx = |v: f32| (v * input.scale).clamp(0.0, image.width as f32);
-    let sy = |v: f32| (v * input.scale).clamp(0.0, image.height as f32);
+    let sx = |v: f32| (v * input.scale).clamp(0.0, model_scalar(image.width));
+    let sy = |v: f32| (v * input.scale).clamp(0.0, model_scalar(image.height));
     let (x0, x1) = (sx(x0), sx(x1));
     let (y0, y1) = (sy(y0), sy(y1));
     let quad = axis_aligned_quad(x0, y0, x1, y1);
     quad.is_valid().then_some(quad)
 }
-
 
 /// One detected text region, in source-image coordinates, with its detector score.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -124,7 +126,7 @@ pub struct Detection {
 
 /// Turns a DB probability map into text regions.
 ///
-/// `prob` is the model output `[h, w]` (one channel, values 0..1). The steps mirror PaddleOCR's
+/// `prob` is the model output `[h, w]` (one channel, values 0..1). The steps mirror `PaddleOCR`'s
 /// `DBPostProcess`: threshold, label connected components, score each component by the mean
 /// probability inside it, drop anything below `box_thresh` or smaller than `min_size`, then grow the
 /// surviving region by the unclip distance (`area * unclip_ratio / perimeter`) so the crop keeps
@@ -132,6 +134,7 @@ pub struct Detection {
 ///
 /// The component region is axis-aligned (see the module note); the *quad* the caller receives is
 /// still four-corner geometry, so a later min-area-rect upgrade does not change this contract.
+#[must_use]
 pub fn postprocess(
     prob: &[f32],
     prob_w: usize,
@@ -143,8 +146,8 @@ pub fn postprocess(
     if prob_w == 0 || prob_h == 0 || prob.len() < prob_w * prob_h {
         return Vec::new();
     }
-    let model_to_prob_x = input.width as f32 / prob_w as f32;
-    let model_to_prob_y = input.height as f32 / prob_h as f32;
+    let model_to_prob_x = model_scalar(input.width) / model_scalar(prob_w);
+    let model_to_prob_y = model_scalar(input.height) / model_scalar(prob_h);
 
     let mut visited = vec![false; prob_w * prob_h];
     let mut found: Vec<Detection> = Vec::new();
@@ -187,14 +190,14 @@ pub fn postprocess(
         if count == 0 {
             continue;
         }
-        let score = sum / count as f32;
+        let score = sum / model_scalar(count);
         if score < settings.box_thresh {
             continue;
         }
-        let bx0 = min_x as f32 * model_to_prob_x;
-        let by0 = min_y as f32 * model_to_prob_y;
-        let bx1 = (max_x as f32 + 1.0) * model_to_prob_x;
-        let by1 = (max_y as f32 + 1.0) * model_to_prob_y;
+        let bx0 = model_scalar(min_x) * model_to_prob_x;
+        let by0 = model_scalar(min_y) * model_to_prob_y;
+        let bx1 = (model_scalar(max_x) + 1.0) * model_to_prob_x;
+        let by1 = (model_scalar(max_y) + 1.0) * model_to_prob_y;
         let width = bx1 - bx0;
         let height = by1 - by0;
         if width < settings.min_size || height < settings.min_size {
@@ -235,7 +238,14 @@ mod tests {
     /// A detector input whose tensor is unused (no model is involved), so `postprocess` can be
     /// exercised on a hand-written probability map.
     fn input_for(width: usize, height: usize, scale: f32) -> DetInput {
-        DetInput { tensor: Vec::new(), width, height, scale, pad_x: 0, pad_y: 0 }
+        DetInput {
+            tensor: Vec::new(),
+            width,
+            height,
+            scale,
+            pad_x: 0,
+            pad_y: 0,
+        }
     }
 
     #[test]
@@ -270,8 +280,15 @@ mod tests {
             }
         }
         let image = blank_image();
-        let found = postprocess(&prob, pw, ph, &input_for(pw, ph, 1.0), &image, &DetSettings::default());
-        assert!(found.is_empty());
+        let found = postprocess(
+            &prob,
+            pw,
+            ph,
+            &input_for(pw, ph, 1.0),
+            &image,
+            &DetSettings::default(),
+        );
+        assert_eq!(found, [] as [Detection; 0]);
     }
 
     #[test]
@@ -290,16 +307,33 @@ mod tests {
         }
         prob[3 * pw + 35] = 0.99; // one lone pixel, smaller than min_size
         let image = blank_image();
-        let found = postprocess(&prob, pw, ph, &input_for(pw, ph, 1.0), &image, &DetSettings::default());
-        assert_eq!(found.len(), 2, "one region per text line, stray pixel dropped");
+        let found = postprocess(
+            &prob,
+            pw,
+            ph,
+            &input_for(pw, ph, 1.0),
+            &image,
+            &DetSettings::default(),
+        );
+        assert_eq!(
+            found.len(),
+            2,
+            "one region per text line, stray pixel dropped"
+        );
     }
 
     #[test]
     fn an_undersized_probability_map_yields_nothing() {
         let image = blank_image();
-        let found =
-            postprocess(&[0.9; 4], 10, 10, &input_for(10, 10, 1.0), &image, &DetSettings::default());
-        assert!(found.is_empty());
+        let found = postprocess(
+            &[0.9; 4],
+            10,
+            10,
+            &input_for(10, 10, 1.0),
+            &image,
+            &DetSettings::default(),
+        );
+        assert_eq!(found, [] as [Detection; 0]);
     }
 
     #[test]
@@ -329,10 +363,13 @@ mod tests {
         let input = preprocess(&image, 736);
         // (1.0 - 0.485) / 0.229 for channel 0 of a pure white pixel.
         let channel0 = input.tensor[0];
-        assert!((channel0 - (1.0 - 0.485) / 0.229).abs() < 1e-4, "got {channel0}");
+        assert!(
+            (channel0 - (1.0 - 0.485) / 0.229).abs() < 1e-4,
+            "got {channel0}"
+        );
     }
 
-    /// PaddleOCR's detector decodes BGR and applies its ImageNet statistics to those channels, so
+    /// `PaddleOCR`'s detector decodes BGR and applies its `ImageNet` statistics to those channels, so
     /// channel 0 must carry the *blue* value. Feeding RGB instead was a measurable accuracy loss.
     #[test]
     fn the_detector_tensor_is_bgr_with_the_imagenet_statistics_on_those_channels() {
@@ -349,7 +386,10 @@ mod tests {
         let stride = input.width * input.height;
         let blue = input.tensor[0];
         let red = input.tensor[2 * stride];
-        assert!(blue < -1.0, "blue channel should hold the 0.485 mean: {blue}");
+        assert!(
+            blue < -1.0,
+            "blue channel should hold the 0.485 mean: {blue}"
+        );
         assert!(red > 1.0, "red channel should be saturated, got {red}");
     }
 }

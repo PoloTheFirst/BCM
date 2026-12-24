@@ -1,0 +1,25 @@
+name: Verify BookCoverMatcher
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check documentation and release identity
+        run: |
+          python3 tools/android_version.py
+          python3 -m unittest discover -s tools/tests -p test_android_version.py
+          python3 tools/docs/manage.py check
+      - name: Test the locked native OCR core on Linux
+        run: cargo test --locked --manifest-path native/ocr/Cargo.toml
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify the vendored Android wheel hashes with the Gradle wrapper
+        run: bash gradlew --no-daemon :app:verifyPythonNativeWheels

@@ -72,7 +72,7 @@ fn argument(message: impl Into<String>) -> Failure {
 const MAX_PIXELS: usize = 16 * 1024 * 1024;
 const MAX_EDGE: usize = 8192;
 
-fn panic_text(payload: Box<dyn std::any::Any + Send>) -> String {
+fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
     if let Some(message) = payload.downcast_ref::<&str>() {
         (*message).to_string()
     } else if let Some(message) = payload.downcast_ref::<String>() {
@@ -97,7 +97,10 @@ fn guarded<T>(
         Err(payload) => {
             // A panic here is a bug in the crate, not in the caller. The engine table recovers
             // because a poisoned lock is taken by force, so the app can try again after reporting.
-            let _ = env.throw_new(ILLEGAL_STATE, format!("native OCR panicked: {}", panic_text(payload)));
+            let _ = env.throw_new(
+                ILLEGAL_STATE,
+                format!("native OCR panicked: {}", panic_text(payload.as_ref())),
+            );
             fallback
         }
     }
@@ -124,9 +127,11 @@ fn string_arg(env: &mut JNIEnv, value: &JString, what: &str) -> Result<String, F
 }
 
 fn handle_of(handle: jlong) -> Result<Arc<EngineHandle>, Failure> {
-    ENGINES
-        .get(handle)
-        .ok_or_else(|| state(format!("unknown native OCR handle {handle} (already destroyed?)")))
+    ENGINES.get(handle).ok_or_else(|| {
+        state(format!(
+            "unknown native OCR handle {handle} (already destroyed?)"
+        ))
+    })
 }
 
 /// ARGB ints (Android `Bitmap.getPixels`) to the RGBA bytes the engine uses.
@@ -136,7 +141,7 @@ fn handle_of(handle: jlong) -> Result<Arc<EngineHandle>, Failure> {
 fn rgba_from_argb(pixels: &[jint], width: usize, height: usize) -> Result<RgbaImage, Failure> {
     let mut data = Vec::with_capacity(width * height * 4);
     for &pixel in pixels {
-        let value = pixel as u32;
+        let value = u32::from_ne_bytes(pixel.to_ne_bytes());
         data.push(((value >> 16) & 0xff) as u8);
         data.push(((value >> 8) & 0xff) as u8);
         data.push((value & 0xff) as u8);
@@ -147,9 +152,12 @@ fn rgba_from_argb(pixels: &[jint], width: usize, height: usize) -> Result<RgbaIm
 
 fn checked_dimensions(width: jint, height: jint) -> Result<(usize, usize), Failure> {
     if width <= 0 || height <= 0 {
-        return Err(argument(format!("image size {width}x{height} is not positive")));
+        return Err(argument(format!(
+            "image size {width}x{height} is not positive"
+        )));
     }
-    let (width, height) = (width as usize, height as usize);
+    let width = usize::try_from(width).map_err(|_| argument("invalid image width"))?;
+    let height = usize::try_from(height).map_err(|_| argument("invalid image height"))?;
     if width > MAX_EDGE || height > MAX_EDGE {
         return Err(argument(format!(
             "image size {width}x{height} exceeds the {MAX_EDGE}-pixel side limit"
@@ -164,6 +172,10 @@ fn checked_dimensions(width: jint, height: jint) -> Result<(usize, usize), Failu
 }
 
 /// `NativeOcr.version()` — the crate version, so a device log names the build it ran.
+#[expect(
+    unsafe_code,
+    reason = "JNI resolves this exported NativeOcrLib symbol by its exact name. Review at v3.0.0."
+)]
 #[no_mangle]
 pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_version<'local>(
     mut env: JNIEnv<'local>,
@@ -176,6 +188,10 @@ pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_version<'local
 ///
 /// An empty `runtimeLibrary` means "let ONNX Runtime be found by name"; the app passes the absolute
 /// path of the `libonnxruntime.so` it already loaded, which is the only reliable way on Android.
+#[expect(
+    unsafe_code,
+    reason = "JNI resolves this exported NativeOcrLib symbol by its exact name. Review at v3.0.0."
+)]
 #[no_mangle]
 pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_create<'local>(
     mut env: JNIEnv<'local>,
@@ -197,14 +213,21 @@ pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_create<'local>
         };
         // `OcrEngine::open` validates that all three files exist, that the graph's class count
         // matches the dictionary, and that ONNX Runtime can build both sessions.
-        let engine =
-            OcrEngine::open(&ModelPaths::new(detector, recognizer, dictionary), runtime).map_err(state)?;
+        let engine = OcrEngine::open(&ModelPaths::new(detector, recognizer, dictionary), runtime)
+            .map_err(state)?;
         let info = engine.info().clone();
-        Ok(ENGINES.insert(EngineHandle { engine: Mutex::new(engine), info }))
+        Ok(ENGINES.insert(EngineHandle {
+            engine: Mutex::new(engine),
+            info,
+        }))
     })
 }
 
 /// `NativeOcr.describe(handle)` — model metadata in [`wire::info`] form.
+#[expect(
+    unsafe_code,
+    reason = "JNI resolves this exported NativeOcrLib symbol by its exact name. Review at v3.0.0."
+)]
 #[no_mangle]
 pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_describe<'local>(
     mut env: JNIEnv<'local>,
@@ -218,6 +241,10 @@ pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_describe<'loca
 }
 
 /// `NativeOcr.recognise(handle, argb, width, height)` — the whole pipeline on one image.
+#[expect(
+    unsafe_code,
+    reason = "JNI resolves this exported NativeOcrLib symbol by its exact name. Review at v3.0.0."
+)]
 #[no_mangle]
 pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_recognise<'local>(
     mut env: JNIEnv<'local>,
@@ -233,8 +260,8 @@ pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_recognise<'loc
         let expected = width * height;
         let length = env
             .get_array_length(&argb)
-            .map_err(|e| argument(format!("image buffer: {e}")))?
-            as usize;
+            .map_err(|e| argument(format!("image buffer: {e}")))?;
+        let length = usize::try_from(length).map_err(|_| argument("invalid array length"))?;
         if length != expected {
             return Err(argument(format!(
                 "image buffer holds {length} pixels but {width}x{height} needs {expected}"
@@ -247,13 +274,20 @@ pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_recognise<'loc
 
         // A poisoned lock means a previous call panicked; the sessions themselves are still usable,
         // so the engine is recovered instead of being made permanently unavailable.
-        let mut engine = engine.engine.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut engine = engine
+            .engine
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let outcome = engine.recognise(&image).map_err(state)?;
         Ok(wire::result(&outcome))
     })
 }
 
 /// `NativeOcr.destroy(handle)` — drops the sessions. Idempotent by design.
+#[expect(
+    unsafe_code,
+    reason = "JNI resolves this exported NativeOcrLib symbol by its exact name. Review at v3.0.0."
+)]
 #[no_mangle]
 pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_destroy<'local>(
     mut env: JNIEnv<'local>,
@@ -263,7 +297,7 @@ pub extern "system" fn Java_com_bookcovermatcher_ocr_NativeOcrLib_destroy<'local
     guarded(&mut env, (), |_| {
         ENGINES.remove(handle);
         Ok(())
-    })
+    });
 }
 
 #[cfg(test)]
@@ -273,7 +307,7 @@ mod tests {
     #[test]
     fn argb_converts_to_rgba_in_channel_order() {
         // 0xAARRGGBB: opaque red.
-        let image = rgba_from_argb(&[0xFF_FF_00_00u32 as jint], 1, 1).expect("pixel");
+        let image = rgba_from_argb(&[jint::from_be_bytes([255, 255, 0, 0])], 1, 1).expect("pixel");
         assert_eq!(image.data, vec![255, 0, 0, 255]);
     }
 
@@ -299,7 +333,9 @@ mod tests {
     #[test]
     fn an_unknown_handle_is_reported_rather_than_dereferenced() {
         // `.err()` rather than `.unwrap_err()`: the engine type is deliberately not `Debug`.
-        let err = handle_of(424_242).err().expect("an unknown id must be refused");
+        let err = handle_of(424_242)
+            .err()
+            .expect("an unknown id must be refused");
         assert!(err.1.contains("unknown native OCR handle"), "{}", err.1);
     }
 }

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Prepare one BCM historical rebuild from its verified original release APK and tagged source."""
+
 import argparse
 import hashlib
 import json
@@ -15,7 +16,8 @@ from pathlib import Path, PurePosixPath
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from android_version import resolve_version
+import git_runner  # noqa: E402  # Import only after adding the repository tools directory.
+from android_version import resolve_version  # noqa: E402  # Import only after adding the repository tools directory.
 
 
 def sha256(path):
@@ -25,23 +27,38 @@ def sha256(path):
 
 def export_source(record, target):
     reference = "refs/tags/" + record["sourceTag"] + "^{commit}"
-    git = ["git", "-C", ROOT]
-    tag_commit = subprocess.check_output([*git, "rev-parse", reference], text=True).strip()
+    git = ["-C", str(ROOT)]
+    tag_commit = git_runner.output([*git, "rev-parse", reference], text=True).strip()
     commit = record["sourceCommit"]
+    if not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("Expected a full source commit ID")
     if tag_commit != commit:
-        parents = subprocess.check_output([*git, "show", "-s", "--format=%P", tag_commit], text=True).split()
-        changes = subprocess.check_output([
-            *git, "diff-tree", "--no-commit-id", "--no-renames", "-r", "--name-status", "-z", commit, tag_commit,
-        ])
+        parents = git_runner.output([*git, "show", "-s", "--format=%P", tag_commit], text=True).split()
+        changes = git_runner.output(
+            [
+                *git,
+                "diff-tree",
+                "--no-commit-id",
+                "--no-renames",
+                "-r",
+                "--name-status",
+                "-z",
+                commit,
+                tag_commit,
+            ]
+        )
         if parents != [commit] or changes != b"M\0CHANGELOG.md\0":
             raise ValueError("Expected the pinned source commit or its direct CHANGELOG.md-only correction.")
     if record.get("keepTaggedCommit"):
         # The modern build embedded the checked-out revision in AGP's VCS metadata.
-        subprocess.run(["git", "-C", target, "init", "--quiet"], check=True)
-        subprocess.run(["git", "-C", target, "fetch", "--quiet", "--depth=1", "--no-tags", ROOT, commit], check=True)
-        subprocess.run(["git", "-C", target, "checkout", "--quiet", "--detach", "FETCH_HEAD"], check=True)
+        git_runner.run(["-C", target, "init", "--quiet"], check=True)
+        git_runner.run(
+            ["-C", target, "fetch", "--quiet", "--depth=1", "--no-tags", ROOT, commit],
+            check=True,
+        )
+        git_runner.run(["-C", target, "checkout", "--quiet", "--detach", "FETCH_HEAD"], check=True)
         return
-    with subprocess.Popen(["git", "-C", ROOT, "archive", commit], stdout=subprocess.PIPE) as process:
+    with git_runner.open_pipe(["-C", ROOT, "archive", commit], stdout=subprocess.PIPE) as process:
         with tarfile.open(fileobj=process.stdout, mode="r|") as archive:
             archive.extractall(target, filter="data")
         if process.wait():
@@ -62,9 +79,10 @@ def set_version_code(record, target):
         raise ValueError("Expected one matching Android versionCode declaration.")
     gradle.write_bytes(text.encode("utf-8"))
     for patch in record.get("sourceCorrections", []):
-        subprocess.run(
-            ["git", "apply", "--unidiff-zero", "--whitespace=nowarn", HERE / patch],
-            cwd=target, check=True,
+        git_runner.run(
+            ["apply", "--unidiff-zero", "--whitespace=nowarn", HERE / patch],
+            cwd=target,
+            check=True,
         )
     if sha256(gradle) != record["gradleSha256"]:
         raise ValueError("The reconstructed app/build.gradle.kts differs from the build input.")
@@ -82,7 +100,12 @@ def copy_apk_inputs(apk, target):
             dest = target / "app/src/main/jniLibs" / path.parent.name / path.name
         else:
             continue
-        if path.as_posix() != name or ".." in path.parts or "\\" in name or not dest.resolve().is_relative_to(target.resolve()):
+        if (
+            path.as_posix() != name
+            or ".." in path.parts
+            or "\\" in name
+            or not dest.resolve().is_relative_to(target.resolve())
+        ):
             raise ValueError("Unexpected APK asset path.")
         dest.parent.mkdir(parents=True, exist_ok=True)
         with apk.open(entry) as src, dest.open("wb") as out:
@@ -126,14 +149,18 @@ def public_client_settings(apk, target):
         android_clients = set()
         for name in apk.namelist():
             if re.fullmatch(r"classes[0-9]*\.dex", name):
-                android_clients.update(re.findall(rb"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com", apk.read(name)))
+                android_clients.update(
+                    re.findall(rb"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com", apk.read(name))
+                )
         if len(android_clients) > 1:
             raise ValueError("Found multiple public Google client IDs. Check the tagged registration.")
         if android_clients:
             values["GOOGLE_OAUTH_CLIENT_ID"] = android_clients.pop().decode("ascii")
     if any("\n" in value or "\r" in value for value in values.values()):
         raise ValueError("Invalid native client registration.")
-    (target / ".env").write_text("".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8")
+    (target / ".env").write_text(
+        "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
+    )
 
 
 def main():
@@ -168,7 +195,7 @@ def main():
     command = ["bash", "gradlew"]
     if record.get("pythonLock"):
         command += ["-I", ".archive-rebuild/python.init.gradle"]
-    print("From that directory run", " ".join(command + [":app:" + record["gradleTask"]]))
+    print("From that directory run", " ".join([*command, ":app:" + record["gradleTask"]]))
 
 
 if __name__ == "__main__":

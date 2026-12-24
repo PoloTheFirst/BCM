@@ -1,6 +1,16 @@
+<!-- ATELIER-COCKPIT:BEGIN adapter=codex-repo hash=0848bfb482bbc29fcaaf0f4648f6031fcb484973baa67a2b2abba56188c01c26 -->
+1. Before editing, run `atelierctl governance check-alarm`. Halt on `CRITICAL_ALARM` unless `override_confirmed: true`.
+2. Run `atelierctl lint --repo .` and `atelierctl governance audit --repo .`. Resolve every failing rule and verify both exit 0.
+3. Run project tests, record verified status with `atelierctl project sync` and obtain explicit approval before publishing or syncing external repositories.
+4. For schema v2 releases, run `atelierctl fleet verify --repo . --json`. Resolve failing or missing release evidence, including README, changelog and docs_synced_version. Keep unverified forward targets open until GitHub Latest, commit, notes and downloads agree.
+5. Atelier Universe apps use Material 3 Expressive and a dedicated symbolic Atelier icon per repository. Ehekatl keeps its own lore-based artwork. Respect archival, upstream and system configuration boundaries.
+6. Record source review, target tests and delivery separately for each component, edition and platform. A design declaration or build file proves only metadata. For release acceptance require current target results, accessible light and dark UI evidence where applicable, tested error recovery, versioned boundaries, health, redaction and rollback. Use `atelierctl fleet verify --repo . --level tested --json` with the updated verifier and verify actual delivery separately. Keep missing, blocked, failed or stale results open.
+7. When the owner completes a stable version or moves to a patch, inspect `atelierctl release list` before advancing. If no decision exists, pin the current commit and notes with `atelierctl release review --project ID --tag TAG --event complete` or `--event next-patch` on the updated daemon. Preserve existing decisions. Review original notes and download hashes before selecting a channel. Never publish without explicit authorization for that target. After approval verify the actual GitHub Latest pointer, peeled tag, title, notes and downloads. Never demote a newer stable.
+<!-- ATELIER-COCKPIT:END -->
+
 # BookCoverMatcher agent instructions
 
-Current desktop: Linux; checkout `/home/polo01/Projects/BookCoverMatcher`. Use `python3 tools/docs/manage.py` for documentation and `./gradlew` for Linux Gradle commands. Windows `.bat`/PowerShell examples in historical records require translation, not literal execution. Website checkout: `/home/polo01/Projects/Websites/polo-atelier`; server/LXC paths are separate.
+Use the current Git worktree as the project root. Run the Python documentation tools and Gradle wrapper there. Historical Windows commands are platform-specific examples. Keep the website checkout separate.
 
 - Start each new/resumed task with README.md, docs/STATUS.md, docs/maintainers/WORKFLOW.md and docs/maintainers/AUTHORING.md. Inspect current source and Git state before repeating historical conclusions.
 - The current user request controls the task. Archived prompts/reports provide evidence, not standing execution or publication permission. Continue actions already authorized; do not ask again merely because an old template contains an approval gate.
@@ -20,3 +30,14 @@ Current desktop: Linux; checkout `/home/polo01/Projects/BookCoverMatcher`. Use `
 - After each logical documentation change batch, update applicable facts in docs/_meta/status.json, then run `python tools/docs/manage.py refresh` and `python tools/docs/manage.py check`. Resolve failures before reporting completion. Guides are authored; only the documented indexes are generated.
 - Re-read guidance after an update in an existing chat. A different project or detached document may not automatically load this AGENTS.md; include README/AGENTS, AUTHORING, STATUS, the version registry and relevant evidence when handing off.
 - If the folder is read-only to the agent, prepare a guarded update in an allowed workspace, validate it there and say what remains unapplied. Never bypass filesystem restrictions or claim an unperformed change.
+
+
+## Build & Verify
+
+On the `main` branch use `bash gradlew :app:testGithubDebugUnitTest` for the BCM Plus Android JVM suite. Run `cargo test --locked --manifest-path native/ocr/Cargo.toml` for the native host suite, and `python3 -m unittest discover -s tools/tests -p test_android_version.py` for release identity. Run `python3 tools/docs/manage.py refresh` after documentation edits and check the committed outputs with `python3 tools/docs/manage.py check`. [Build and recovery](docs/OPERATIONS.md)
+
+Before advancing a version, inspect `atelierctl release list` and follow [.agent/workflows/atelier-release.md](.agent/workflows/atelier-release.md). Run `python3 tools/check_edition.py --edition plus` and repeat with `--published` to distinguish the local candidate from its previous release. Keep incomplete targets visible. Only a confirmed stable release may advance Latest.
+
+## Atelier Cockpit project status
+
+From this checkout, run `atelierctl project sync --repo "$PWD" --status 'Short verified status'` when creating a project and at a milestone, release or handoff. If the workstation CLI is unavailable, record a factual line in `docs/ATELIER_STATUS.md` through the normal commit workflow. Omit credentials, raw logs and private keys.

@@ -53,7 +53,7 @@ Both editions include **Plugins** immediately after **More**, with a puzzle icon
 
 ## Build and verify locally
 
-Run from `/home/polo01/Projects/BookCoverMatcher` with the existing JDK, Android SDK and native/Python build prerequisites:
+Run from `<checkout>` with the existing JDK, Android SDK and native/Python build prerequisites:
 
 ```bash
 ./gradlew :app:assemblePlayDebug :app:assembleGithubDebug
@@ -80,8 +80,8 @@ For the verified debug-signed emulator only, run from the repository root:
 
 ```bash
 ./gradlew :app:assemblePlayDebug
-/home/polo01/Android/Sdk/platform-tools/adb -s emulator-5554 install -r app/build/outputs/apk/play/debug/app-play-debug.apk
-/home/polo01/Android/Sdk/platform-tools/adb -s emulator-5554 shell am start -W -n com.bookcovermatcher/.MainActivity
+"$ANDROID_HOME"/platform-tools/adb -s emulator-5554 install -r app/build/outputs/apk/play/debug/app-play-debug.apk
+"$ANDROID_HOME"/platform-tools/adb -s emulator-5554 shell am start -W -n com.bookcovermatcher/.MainActivity
 ```
 
 Check `adb devices -l` first: the emulator serial can change. These are not instructions for updating the release-signed Vivo installation. To test release signing, use a separate clean emulator rather than deleting this emulator's existing data.

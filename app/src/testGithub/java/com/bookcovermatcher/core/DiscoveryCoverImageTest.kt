@@ -119,21 +119,46 @@ class DiscoveryCoverImageTest {
         assertNull(CoverImageExtractor.fromHtml(script, dlsite))
     }
 
+    private fun privateAndSharedAddresses() = sequence {
+        // Exercise all second octets in the RFC 1918 and RFC 6598 ranges, including both ends.
+        val ranges = listOf(10 to 0..255, 172 to 16..31, 192 to 168..168, 100 to 64..127)
+        for ((first, seconds) in ranges) {
+            for (second in seconds) {
+                for (suffix in listOf("0.1", "0.10", "2.3", "4.4", "255.255")) {
+                    yield("$first.$second.$suffix")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `private and shared IPv4 ranges are rejected including IPv6 mappings`() {
+        for (address in privateAndSharedAddresses()) {
+            for (host in listOf(address, "[::ffff:$address]")) {
+                assertFalse("$host must be rejected", SafeImageUrl.isFetchable("https://$host/a.jpg"))
+            }
+        }
+    }
+
+    @Test
+    fun `local names are refused regardless of case or trailing dot`() {
+        for (suffix in listOf("local", "internal", "lan", "home", "home.arpa")) {
+            for (domain in listOf(suffix, suffix.uppercase() + ".")) {
+                assertFalse(SafeImageUrl.isFetchable("https://nas.$domain/a.jpg"))
+            }
+        }
+    }
+
     @Test
     fun `private loopback and metadata hosts are refused`() {
         val blocked = listOf(
             "http://127.0.0.1/a.jpg",
             "https://127.0.0.1/a.jpg",
-            "https://10.1.2.3/a.jpg",
-            "https://172.16.4.4/a.jpg",
-            "https://192.168.0.10/a.jpg",
             "https://169.254.169.254/latest/meta-data/",
             "https://localhost/a.jpg",
-            "https://nas.local/a.jpg",
             "https://router/a.jpg",
             "https://[::1]/a.jpg",
             "https://[fe80::1]/a.jpg",
-            "https://[::ffff:10.0.0.1]/a.jpg",
         )
         blocked.forEach { url ->
             assertFalse("$url must not be fetchable", SafeImageUrl.isFetchable(url))
@@ -179,8 +204,14 @@ class DiscoveryCoverImageTest {
 
     @Test
     fun `a redirect to a private address is refused by the guard`() {
-        val hop = DiscoveryWebFetcher.resolveRedirect("http://192.168.0.1/router.jpg", dlsite)
-        assertFalse(SafeImageUrl.isFetchable(hop))
+        for (address in privateAndSharedAddresses()) {
+            for (scheme in listOf("http", "https")) {
+                val url = "$scheme://$address/router.jpg"
+                val hop = DiscoveryWebFetcher.resolveRedirect(url, dlsite)
+                assertEquals(url, hop)
+                assertFalse("$hop must be rejected", SafeImageUrl.isFetchable(hop))
+            }
+        }
     }
 
     @Test

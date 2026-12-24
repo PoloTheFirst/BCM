@@ -12,9 +12,10 @@ import asyncio
 import io
 import json
 import sys
+from pathlib import Path
 
-from chrome_lens_py import LensAPI
 import chrome_lens_py
+from chrome_lens_py import LensAPI
 
 
 def sample_png() -> bytes:
@@ -32,7 +33,7 @@ def sample_png() -> bytes:
 
 async def main() -> int:
     print("chrome-lens-py version:", chrome_lens_py.__version__)
-    payload = open(sys.argv[1], "rb").read() if len(sys.argv) > 1 else sample_png()
+    payload = Path(sys.argv[1]).read_bytes() if len(sys.argv) > 1 else sample_png()
     print("input bytes:", len(payload))
 
     api = LensAPI(timeout=45)

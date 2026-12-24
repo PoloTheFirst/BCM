@@ -17,7 +17,6 @@ import sys
 from pathlib import Path
 
 import cv2
-import numpy as np
 import onnxruntime as ort
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -38,7 +37,8 @@ def main() -> None:
     parser.add_argument("--models", default=str(ref.DEFAULT_MODELS))
     parser.add_argument("--dict", default=str(ref.DEFAULT_DICT))
     args = parser.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
 
     charset = ref.load_charset(Path(args.dict))
     rec = ort.InferenceSession(str(Path(args.models) / "rec.onnx"), providers=["CPUExecutionProvider"])

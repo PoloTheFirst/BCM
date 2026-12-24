@@ -24,6 +24,8 @@
 //! session and exposes `&mut self` for inference: inference is serialized by the borrow checker
 //! instead of by an unverifiable lock. Callers that need parallelism create more engines.
 
+use crate::model_scalar;
+
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
@@ -47,8 +49,16 @@ pub struct ModelPaths {
 }
 
 impl ModelPaths {
-    pub fn new(detector: impl Into<PathBuf>, recognizer: impl Into<PathBuf>, dictionary: impl Into<PathBuf>) -> Self {
-        Self { detector: detector.into(), recognizer: recognizer.into(), dictionary: dictionary.into() }
+    pub fn new(
+        detector: impl Into<PathBuf>,
+        recognizer: impl Into<PathBuf>,
+        dictionary: impl Into<PathBuf>,
+    ) -> Self {
+        Self {
+            detector: detector.into(),
+            recognizer: recognizer.into(),
+            dictionary: dictionary.into(),
+        }
     }
 }
 
@@ -100,8 +110,13 @@ pub struct OcrOutcome {
 
 impl OcrOutcome {
     /// Lines joined in reading order — the shape the existing query generator wants.
+    #[must_use]
     pub fn text(&self) -> String {
-        self.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join("\n")
+        self.lines
+            .iter()
+            .map(|l| l.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 
@@ -121,6 +136,26 @@ pub struct ModelInfo {
     pub use_space_char: bool,
 }
 
+fn tensor_dimension(dim: i64) -> Result<usize, String> {
+    usize::try_from(dim).map_err(|_| format!("invalid tensor dimension {dim}"))
+}
+
+fn detector_size(shape: &[i64], count: usize) -> Result<(usize, usize), String> {
+    match shape {
+        [_, _, h, w] | [_, h, w] if *h > 0 && *w > 0 => {
+            Ok((tensor_dimension(*h)?, tensor_dimension(*w)?))
+        }
+        _ => {
+            // A dynamic spatial shape is ambiguous unless the plane is square.
+            let side = count.isqrt();
+            if side == 0 || side * side != count {
+                return Err(format!("cannot infer detector shape from {count} values"));
+            }
+            Ok((side, side))
+        }
+    }
+}
+
 pub struct OcrEngine {
     // Held so the runtime outlives the sessions.
     _environment: ort::environment::Environment,
@@ -133,22 +168,32 @@ pub struct OcrEngine {
 
 impl OcrEngine {
     /// Opens the runtime and both models, validating everything the two must agree on.
+    ///
+    /// # Errors
+    /// Returns an error if the runtime, models or dictionary fail to load or their metadata disagree.
     pub fn open(paths: &ModelPaths, runtime: RuntimeConfig) -> Result<Self, String> {
         for path in [&paths.detector, &paths.recognizer, &paths.dictionary] {
             if !path.is_file() {
                 return Err(format!("model file is missing: {}", path.display()));
             }
         }
-        let environment = environment(&runtime)?;
+        let environment = environment(runtime)?;
 
         let detector = load_session(&environment, &paths.detector, "detector")?;
         let recognizer = load_session(&environment, &paths.recognizer, "recognizer")?;
 
-        let dict_text = std::fs::read_to_string(&paths.dictionary)
-            .map_err(|e| format!("dictionary {} could not be read: {e}", paths.dictionary.display()))?;
+        let dict_text = std::fs::read_to_string(&paths.dictionary).map_err(|e| {
+            format!(
+                "dictionary {} could not be read: {e}",
+                paths.dictionary.display()
+            )
+        })?;
         // The dictionary decides how many classes are possible; the graph decides which of the two
         // valid counts it is. Both are checked rather than assumed.
-        let raw_dict_len = dict_text.lines().filter(|l| !l.trim_end_matches('\r').is_empty()).count();
+        let raw_dict_len = dict_text
+            .lines()
+            .filter(|l| !l.trim_end_matches('\r').is_empty())
+            .count();
 
         let det_input = descriptor(detector.inputs().first(), "detector input")?;
         let det_output = descriptor(detector.outputs().first(), "detector output")?;
@@ -168,9 +213,9 @@ impl OcrEngine {
         let (rec_output, rec_classes) = rec_outputs
             .iter()
             .find_map(|(name, shape)| {
-                let classes = *shape.last().unwrap_or(&-1);
-                ((classes == raw_dict_len as i64 + 1) || (classes == raw_dict_len as i64 + 2))
-                    .then(|| (name.clone(), shape.clone(), classes as usize))
+                let classes = usize::try_from(*shape.last()?).ok()?;
+                matches!(classes.checked_sub(raw_dict_len), Some(1 | 2))
+                    .then(|| (name.clone(), shape.clone(), classes))
             })
             .map(|(name, shape, classes)| ((name, shape), classes))
             .ok_or_else(|| {
@@ -219,6 +264,7 @@ impl OcrEngine {
         })
     }
 
+    #[must_use]
     pub fn info(&self) -> &ModelInfo {
         &self.info
     }
@@ -227,9 +273,12 @@ impl OcrEngine {
     ///
     /// Split out of [`recognise`] so a caller (or a test) can inspect detection on its own without
     /// building a second ONNX Runtime environment — which the runtime forbids.
+    ///
+    /// # Errors
+    /// Returns an error if input tensor creation, detector inference or output extraction fails.
     pub fn detect(&mut self, image: &RgbaImage) -> Result<DetectorReport, String> {
         let det_input = det::preprocess(image, self.settings.limit_side);
-        let shape = [1i64, 3, det_input.height as i64, det_input.width as i64];
+        let shape = [1_usize, 3, det_input.height, det_input.width];
         let tensor = Tensor::from_array((shape, det_input.tensor.clone().into_boxed_slice()))
             .map_err(|e| format!("detector input tensor: {e}"))?;
         let name = self.info.det_input.clone();
@@ -240,27 +289,39 @@ impl OcrEngine {
         let (det_shape, prob) = outputs[0]
             .try_extract_tensor::<f32>()
             .map_err(|e| format!("detector output could not be read: {e}"))?;
-        let dims: Vec<i64> = det_shape.to_vec();
-        let (map_height, map_width) = match dims.len() {
-            4 if dims[2] > 0 && dims[3] > 0 => (dims[2] as usize, dims[3] as usize),
-            3 if dims[1] > 0 && dims[2] > 0 => (dims[1] as usize, dims[2] as usize),
-            _ => {
-                // Fully dynamic spatial output: derive a square map from the element count.
-                let side = ((prob.len() as f32).sqrt()).round().max(1.0) as usize;
-                (side, side)
-            }
-        };
-        let hot_values = prob.iter().filter(|value| **value > self.settings.thresh).count();
-        let regions = det::postprocess(prob, map_width, map_height, &det_input, image, &self.settings);
-        Ok(DetectorReport { map_width, map_height, hot_values, regions })
+        let (map_height, map_width) = detector_size(det_shape, prob.len())?;
+        let hot_values = prob
+            .iter()
+            .filter(|value| **value > self.settings.thresh)
+            .count();
+        let regions = det::postprocess(
+            prob,
+            map_width,
+            map_height,
+            &det_input,
+            image,
+            &self.settings,
+        );
+        Ok(DetectorReport {
+            map_width,
+            map_height,
+            hot_values,
+            regions,
+        })
     }
 
     /// Runs the whole pipeline on one image.
+    ///
+    /// # Errors
+    /// Returns a detection error if the image cannot be processed by the detector.
     pub fn recognise(&mut self, image: &RgbaImage) -> Result<OcrOutcome, String> {
         // The detector borrow ends with this call, so the recogniser can be borrowed mutably below.
         let report = self.detect(image)?;
         let detections = report.regions;
-        let mut outcome = OcrOutcome { regions_detected: detections.len(), ..Default::default() };
+        let mut outcome = OcrOutcome {
+            regions_detected: detections.len(),
+            ..Default::default()
+        };
         if detections.is_empty() {
             return Ok(outcome);
         }
@@ -284,36 +345,47 @@ impl OcrEngine {
         }
         let regions: Vec<Region> = found
             .iter()
-            .map(|(_, _, quad, vertical)| Region { quad: *quad, vertical: *vertical })
+            .map(|(_, _, quad, vertical)| Region {
+                quad: *quad,
+                vertical: *vertical,
+            })
             .collect();
         let mut lines: Vec<OcrLine> = Vec::with_capacity(found.len());
         for ordered in order::reading_order(&regions) {
             let (text, score, quad, vertical) = found[ordered.index].clone();
-            lines.push(OcrLine { text, score, quad, vertical, rank: ordered.rank });
+            lines.push(OcrLine {
+                text,
+                score,
+                quad,
+                vertical,
+                rank: ordered.rank,
+            });
         }
         outcome.lines = lines;
         Ok(outcome)
     }
 
     /// Crops one region and recognises it.
-    fn recognise_region(&mut self, image: &RgbaImage, quad: &Quad) -> Result<(String, f32), String> {
+    fn recognise_region(
+        &mut self,
+        image: &RgbaImage,
+        quad: &Quad,
+    ) -> Result<(String, f32), String> {
         if !quad.is_valid() {
             return Err("detector produced a degenerate region".into());
         }
-        let (width, height) = quad.rect_size();
-        let crop_w = width.round().max(8.0) as usize;
-        let crop_h = height.round().max(8.0) as usize;
+        let (crop_w, crop_h) = quad.crop_size();
         let mut crop = image.crop_quad(quad, crop_w, crop_h);
         // PP-OCR recognises horizontal lines. A column at least 1.5× taller than it is wide is
         // therefore turned a quarter turn first — PaddleOCR's predictor applies the same rule to
         // vertical boxes, and counter-clockwise keeps the reading order (top character leftmost).
         // Without it a 73×347 Japanese column is squeezed into a 12-pixel-wide recogniser canvas and
         // reads as a single stray character.
-        if crop_h as f32 >= 1.5 * crop_w as f32 {
+        if model_scalar(crop_h) >= 1.5 * model_scalar(crop_w) {
             crop = crop.rotated_counter_clockwise();
         }
         let input = rec::preprocess(&crop)?;
-        let shape = [1i64, 3, rec::REC_HEIGHT as i64, rec::REC_MAX_WIDTH as i64];
+        let shape = [1_usize, 3, rec::REC_HEIGHT, rec::REC_MAX_WIDTH];
         let tensor = Tensor::from_array((shape, input.tensor.into_boxed_slice()))
             .map_err(|e| format!("recognizer input tensor: {e}"))?;
         let name = self.info.rec_input.clone();
@@ -324,7 +396,10 @@ impl OcrEngine {
         let (rec_shape, logits) = outputs[0]
             .try_extract_tensor::<f32>()
             .map_err(|e| format!("recognizer output could not be read: {e}"))?;
-        let dims: Vec<usize> = rec_shape.iter().map(|d| (*d).max(0) as usize).collect();
+        let dims = rec_shape
+            .iter()
+            .map(|&d| tensor_dimension(d.max(0)))
+            .collect::<Result<Vec<_>, _>>()?;
         let (steps, classes) = match dims.len() {
             3 => (dims[1], dims[2]),
             2 => (dims[0], dims[1]),
@@ -346,11 +421,13 @@ static ENVIRONMENT_INIT: Mutex<()> = Mutex::new(());
 ///
 /// A failed build is deliberately **not** cached: if the runtime library was not found, the caller can
 /// retry with another [`RuntimeConfig`] (e.g. once `ORT_DYLIB_PATH` is set) instead of being stuck.
-fn environment(runtime: &RuntimeConfig) -> Result<Environment, String> {
+fn environment(runtime: RuntimeConfig) -> Result<Environment, String> {
     if let Some(environment) = ENVIRONMENT.get() {
         return Ok(environment.clone());
     }
-    let _guard = ENVIRONMENT_INIT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = ENVIRONMENT_INIT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(environment) = ENVIRONMENT.get() {
         return Ok(environment.clone());
     }
@@ -372,14 +449,16 @@ fn environment(runtime: &RuntimeConfig) -> Result<Environment, String> {
 }
 
 /// Input/output name and shape, keeping `-1` for a dynamic dimension.
-fn descriptor(value: Option<&ort::value::Outlet>, what: &str) -> Result<(String, Vec<i64>), String> {
+fn descriptor(
+    value: Option<&ort::value::Outlet>,
+    what: &str,
+) -> Result<(String, Vec<i64>), String> {
     let outlet = value.ok_or_else(|| format!("{what} is missing from the model"))?;
     let name = outlet.name().to_string();
     let shape = outlet
         .dtype()
         .tensor_shape()
-        .map(|dims| dims.to_vec())
-        .unwrap_or_default();
+        .map_or_default(|dims| dims.to_vec());
     Ok((name, shape))
 }
 
@@ -389,8 +468,8 @@ fn load_session(
     path: &std::path::Path,
     what: &str,
 ) -> Result<Session, String> {
-    let mut builder = Session::builder(environment)
-        .map_err(|e| format!("{what} session builder: {e}"))?;
+    let mut builder =
+        Session::builder(environment).map_err(|e| format!("{what} session builder: {e}"))?;
     builder = builder
         .with_intra_threads(threads())
         .map_err(|e| format!("{what} thread configuration: {e}"))?;
@@ -401,6 +480,20 @@ fn load_session(
 
 /// Threads per session: enough to use a phone's big cores, few enough to leave the UI responsive.
 fn threads() -> usize {
-    std::thread::available_parallelism().map(|n| n.get().clamp(1, 4)).unwrap_or(2)
+    std::thread::available_parallelism().map_or(2, |n| n.get().clamp(1, 4))
 }
 
+#[cfg(test)]
+mod shape_tests {
+    use super::{detector_size, tensor_dimension};
+
+    #[test]
+    fn detector_shape_preserves_axes_and_checks_dynamic_maps() {
+        assert_eq!(detector_size(&[1, 1, 32, 48], 1536), Ok((32, 48)));
+        assert_eq!(detector_size(&[1, 48, 32], 1536), Ok((48, 32)));
+        assert_eq!(detector_size(&[1, -1, -1], 64), Ok((8, 8)));
+        assert!(detector_size(&[], 63).is_err());
+        assert!(detector_size(&[], 0).is_err());
+        assert!(tensor_dimension(-1).is_err());
+    }
+}

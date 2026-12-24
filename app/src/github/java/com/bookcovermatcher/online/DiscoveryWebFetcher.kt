@@ -18,7 +18,7 @@ class ItemUnavailable(message: String, cause: Throwable? = null) : Exception(mes
  * The only fetcher used for reverse-image result **pages and pictures**.
  *
  * It exists because `HttpJsonClient` is not safe for this job: that client lets the platform follow redirects,
- * which means a `302` to `http://192.168.0.1/` would be honoured without the destination ever being validated. Here
+ * which means a `302` to a private address would be honoured without the destination ever being validated. Here
  * every hop is checked with [SafeImageUrl] before it is contacted:
  *
  *  * **no automatic redirects** — each `Location` is validated and re-issued, at most [MAX_REDIRECTS] times;

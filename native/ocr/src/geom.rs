@@ -2,12 +2,14 @@
 
 //! Planar geometry: the quadrilaterals the detector produces and the crops they describe.
 //!
-//! PaddleOCR's DB post-processing hands each text region to `get_mini_boxes` (a rotated
+//! `PaddleOCR`'s DB post-processing hands each text region to `get_mini_boxes` (a rotated
 //! rectangle of four points) and then to `get_rotate_crop_image`, which maps that rectangle onto a
 //! flat, upright recogniser input through a perspective transform. Both steps are reproduced here
-//! without OpenCV, because the recogniser's accuracy depends on the crop being *upright*: a
+//! without `OpenCV`, because the recogniser's accuracy depends on the crop being *upright*: a
 //! vertical Japanese column fed in sideways is unreadable to the model even when the box was found
 //! perfectly.
+
+use crate::{model_scalar, pixel_index};
 
 /// One point in image space. `x` is the column, `y` the row.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -17,6 +19,7 @@ pub struct Point {
 }
 
 impl Point {
+    #[must_use]
     pub fn new(x: f32, y: f32) -> Self {
         Self { x, y }
     }
@@ -36,12 +39,23 @@ impl Point {
 pub struct Quad(pub [Point; 4]);
 
 impl Quad {
-    /// Orders four arbitrary corners into the canonical order PaddleOCR uses.
+    /// Dimensions of the recogniser crop, with an eight-pixel minimum per edge.
+    #[must_use]
+    pub fn crop_size(&self) -> (usize, usize) {
+        let (w, h) = self.rect_size();
+        (
+            pixel_index(w.round().max(8.0)),
+            pixel_index(h.round().max(8.0)),
+        )
+    }
+
+    /// Orders four arbitrary corners into the canonical order `PaddleOCR` uses.
     ///
     /// The rule is the one `get_mini_boxes` relies on: the two points with the smallest and
     /// largest `x + y` are the top-left and bottom-right corners; of the remaining two, the smaller
     /// `y - x` is the top-right and the larger is the bottom-left. Sorting by `x` alone would swap
     /// the corners of a rotated line and mirror its crop.
+    #[must_use]
     pub fn ordered(points: [Point; 4]) -> Self {
         let mut sorted = points;
         sorted.sort_by(|a, b| (a.x + a.y).total_cmp(&(b.x + b.y)));
@@ -54,6 +68,7 @@ impl Quad {
     }
 
     /// Width and height of the rectangle that best matches this quad, in pixels.
+    #[must_use]
     pub fn rect_size(&self) -> (f32, f32) {
         let [tl, tr, br, bl] = self.0;
         let width = tl.distance(tr).max(bl.distance(br));
@@ -62,6 +77,7 @@ impl Quad {
     }
 
     /// True when the region is taller than it is wide — a vertical line/column on a cover.
+    #[must_use]
     pub fn is_vertical(&self) -> bool {
         let (w, h) = self.rect_size();
         h > w
@@ -85,11 +101,9 @@ impl Quad {
     }
 
     /// True when every corner is finite and the region has a usable area.
+    #[must_use]
     pub fn is_valid(&self) -> bool {
-        let finite = self
-            .0
-            .iter()
-            .all(|p| p.x.is_finite() && p.y.is_finite());
+        let finite = self.0.iter().all(|p| p.x.is_finite() && p.y.is_finite());
         if !finite {
             return false;
         }
@@ -98,14 +112,14 @@ impl Quad {
     }
 }
 
-
 /// Perspective crop of one quad into an upright, axis-aligned image, as
-/// `get_rotate_crop_image` does in PaddleOCR.
+/// `get_rotate_crop_image` does in `PaddleOCR`.
 ///
 /// The source quad is split along `(tl, tr, br)` / `(tl, br, bl)`, each half resolved with an
 /// affine transform and sampled bilinearly. Every sampled coordinate is clamped to the source, so
 /// a quad that reaches slightly outside the picture yields edge pixels instead of a panic or a
 /// black border — and a degenerate triangle leaves its pixels to the other half.
+#[must_use]
 pub fn crop_quad(
     src: &[u8],
     src_w: usize,
@@ -117,9 +131,9 @@ pub fn crop_quad(
     let [tl, tr, br, bl] = quad.0;
     let dst = [
         Point::new(0.0, 0.0),
-        Point::new(out_w as f32, 0.0),
-        Point::new(out_w as f32, out_h as f32),
-        Point::new(0.0, out_h as f32),
+        Point::new(model_scalar(out_w), 0.0),
+        Point::new(model_scalar(out_w), model_scalar(out_h)),
+        Point::new(0.0, model_scalar(out_h)),
     ];
     let triangles = [
         ([tl, tr, br], [dst[0], dst[1], dst[2]]),
@@ -127,9 +141,8 @@ pub fn crop_quad(
     ];
     let mut out = vec![0u8; out_w * out_h * 4];
     for (s, d) in triangles {
-        let m = match affine_from_triangle(d, s) {
-            Some(m) => m,
-            None => continue,
+        let Some(m) = affine_from_triangle(d, s) else {
+            continue;
         };
         let (mut x0, mut x1) = (f32::MAX, f32::MIN);
         let (mut y0, mut y1) = (f32::MAX, f32::MIN);
@@ -139,13 +152,13 @@ pub fn crop_quad(
             y0 = y0.min(p.y);
             y1 = y1.max(p.y);
         }
-        let x_start = x0.floor().max(0.0) as usize;
-        let x_end = (x1.ceil() as usize).min(out_w);
-        let y_start = y0.floor().max(0.0) as usize;
-        let y_end = (y1.ceil() as usize).min(out_h);
+        let x_start = pixel_index(x0.floor());
+        let x_end = pixel_index(x1.ceil()).min(out_w);
+        let y_start = pixel_index(y0.floor());
+        let y_end = pixel_index(y1.ceil()).min(out_h);
         for y in y_start..y_end {
             for x in x_start..x_end {
-                let (sx, sy) = m.apply(x as f32 + 0.5, y as f32 + 0.5);
+                let (sx, sy) = m.apply(model_scalar(x) + 0.5, model_scalar(y) + 0.5);
                 let px = sample_bilinear(src, src_w, src_h, sx, sy);
                 let at = (y * out_w + x) * 4;
                 out[at..at + 4].copy_from_slice(&px);
@@ -166,12 +179,17 @@ pub struct Affine {
 }
 
 impl Affine {
+    #[must_use]
     pub fn apply(&self, x: f32, y: f32) -> (f32, f32) {
-        (self.a * x + self.b * y + self.c, self.d * x + self.e * y + self.f)
+        (
+            self.a * x + self.b * y + self.c,
+            self.d * x + self.e * y + self.f,
+        )
     }
 }
 
 /// Solves the affine transform taking the three `from` points onto the three `to` points.
+#[must_use]
 pub fn affine_from_triangle(from: [Point; 3], to: [Point; 3]) -> Option<Affine> {
     let (x0, y0) = (from[0].x, from[0].y);
     let (x1, y1) = (from[1].x, from[1].y);
@@ -183,38 +201,46 @@ pub fn affine_from_triangle(from: [Point; 3], to: [Point; 3]) -> Option<Affine> 
     let (u0, v0) = (to[0].x, to[0].y);
     let (u1, v1) = (to[1].x, to[1].y);
     let (u2, v2) = (to[2].x, to[2].y);
-    let a = ((u1 - u0) * (y2 - y0) - (u2 - u0) * (y1 - y0)) / det;
-    let b = ((u2 - u0) * (x1 - x0) - (u1 - u0) * (x2 - x0)) / det;
-    let c = u0 - a * x0 - b * y0;
-    let d = ((v1 - v0) * (y2 - y0) - (v2 - v0) * (y1 - y0)) / det;
-    let e = ((v2 - v0) * (x1 - x0) - (v1 - v0) * (x2 - x0)) / det;
-    let f = v0 - d * x0 - e * y0;
-    Some(Affine { a, b, c, d, e, f })
+    let xx = ((u1 - u0) * (y2 - y0) - (u2 - u0) * (y1 - y0)) / det;
+    let xy = ((u2 - u0) * (x1 - x0) - (u1 - u0) * (x2 - x0)) / det;
+    let tx = u0 - xx * x0 - xy * y0;
+    let yx = ((v1 - v0) * (y2 - y0) - (v2 - v0) * (y1 - y0)) / det;
+    let yy = ((v2 - v0) * (x1 - x0) - (v1 - v0) * (x2 - x0)) / det;
+    let ty = v0 - yx * x0 - yy * y0;
+    Some(Affine {
+        a: xx,
+        b: xy,
+        c: tx,
+        d: yx,
+        e: yy,
+        f: ty,
+    })
 }
 
 /// Bilinear sample of one RGBA pixel, clamped to the image edges.
+#[must_use]
 pub fn sample_bilinear(src: &[u8], width: usize, height: usize, x: f32, y: f32) -> [u8; 4] {
     if width == 0 || height == 0 || src.len() < width * height * 4 {
         return [0, 0, 0, 255];
     }
-    let cx = x.clamp(0.0, (width - 1) as f32);
+    let cx = x.clamp(0.0, model_scalar(width - 1));
 
-    let cy = y.clamp(0.0, (height - 1) as f32);
-    let x0 = cx.floor() as usize;
-    let y0 = cy.floor() as usize;
+    let cy = y.clamp(0.0, model_scalar(height - 1));
+    let x0 = pixel_index(cx.floor());
+    let y0 = pixel_index(cy.floor());
     let x1 = (x0 + 1).min(width - 1);
     let y1 = (y0 + 1).min(height - 1);
-    let fx = cx - x0 as f32;
-    let fy = cy - y0 as f32;
+    let fx = cx - model_scalar(x0);
+    let fy = cy - model_scalar(y0);
     let mut out = [0u8; 4];
     for ch in 0..4 {
-        let p00 = src[(y0 * width + x0) * 4 + ch] as f32;
-        let p10 = src[(y0 * width + x1) * 4 + ch] as f32;
-        let p01 = src[(y1 * width + x0) * 4 + ch] as f32;
-        let p11 = src[(y1 * width + x1) * 4 + ch] as f32;
+        let p00 = f32::from(src[(y0 * width + x0) * 4 + ch]);
+        let p10 = f32::from(src[(y0 * width + x1) * 4 + ch]);
+        let p01 = f32::from(src[(y1 * width + x0) * 4 + ch]);
+        let p11 = f32::from(src[(y1 * width + x1) * 4 + ch]);
         let top = p00 + (p10 - p00) * fx;
         let bottom = p01 + (p11 - p01) * fx;
-        out[ch] = (top + (bottom - top) * fy).round().clamp(0.0, 255.0) as u8;
+        out[ch] = u8::try_from(pixel_index((top + (bottom - top) * fy).round())).unwrap_or(u8::MAX);
     }
     out
 }
@@ -288,7 +314,7 @@ mod tests {
         let (w, h) = (4usize, 2usize);
         let mut src = Vec::new();
         for i in 0..(w * h) {
-            let v = (i * 10) as u8;
+            let v = u8::try_from(i * 10).expect("fixture value fits a channel");
             src.extend_from_slice(&[v, v, v, 255]);
         }
         let quad = Quad::ordered([
@@ -338,10 +364,13 @@ mod tests {
         let (x, y) = m.apply(10.0, 10.0);
         assert!((x - 15.0).abs() < 1e-4 && (y - 15.0).abs() < 1e-4);
         assert!(affine_from_triangle(
-            [Point::new(0.0, 0.0), Point::new(1.0, 1.0), Point::new(2.0, 2.0)],
+            [
+                Point::new(0.0, 0.0),
+                Point::new(1.0, 1.0),
+                Point::new(2.0, 2.0)
+            ],
             to
         )
         .is_none());
     }
 }
-

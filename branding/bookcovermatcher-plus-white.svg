@@ -1,0 +1,22 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="14 14 80 80">
+  <title>BCM Plus</title>
+  <desc>An open book with a gilt edge, a ribbon and two four-point stars.</desc>
+  <rect id="tile" x="18" y="18" width="72" height="72" rx="17" fill="#FFFFFF"/>
+  <path id="binding" fill="#582B42"
+        d="M26 41 Q26 39.5 28 39.5 Q45 39.5 54 48 Q63 39.5 80 39.5 Q82 39.5 82 41 V66 Q82 68.6 79.5 68.7 C72 69 63.7 70.9 59.2 73.5 Q58 74.1 57.1 75 Q56.5 75.8 54 75.8 Q51.5 75.8 50.9 75 Q50 74.1 48.8 73.5 C44.3 70.9 36 69 28.5 68.7 Q26 68.6 26 66 Z"/>
+  <path fill="#582B42" d="M51 46 L54 43 L57 46 V52 H51 Z"/>
+  <path id="gilt" fill="#E9BE7A"
+        d="M29 59.6 Q43 60.8 52.8 68.9 L51.3 71.4 Q41 66.5 29 65.5 Z M79 59.6 Q65 60.8 55.2 68.9 L56.7 71.4 Q67 66.5 79 65.5 Z"/>
+  <g stroke="#582B42" stroke-width="1.5" stroke-linejoin="round">
+    <path id="left-page" fill="#FDB1CB"
+          d="M29 36.5 Q29 33.9 31.8 34.2 Q44.8 35.4 53.2 43.5 V70.1 Q44 62.1 29 60.7 Z"/>
+    <path id="right-page" fill="#FFFAF7"
+          d="M79 36.5 Q79 33.9 76.2 34.2 Q63.2 35.4 54.8 43.5 V70.1 Q64 62.1 79 60.7 Z"/>
+  </g>
+  <path id="match" fill="#582B42"
+        d="M66 44 C66.8 48.3 67.9 49.6 72 50.4 C67.9 51.2 66.8 52.5 66 56.8 C65.2 52.5 64.1 51.2 60 50.4 C64.1 49.6 65.2 48.3 66 44 Z"/>
+  <path id="spark" fill="#582B42"
+        d="M72.4 40 C72.9 42 73.5 42.7 75.4 43.2 C73.5 43.7 72.9 44.4 72.4 46.4 C71.9 44.4 71.3 43.7 69.4 43.2 C71.3 42.7 71.9 42 72.4 40 Z"/>
+  <path id="ribbon" fill="#E9BE7A" d="M63.5 66.5 Q66.8 65.1 70 64.6 V78.1 L66.75 75.6 L63.5 78.1 Z"/>
+</svg>

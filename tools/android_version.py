@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Resolve a BCM Android version to its manifest name and Google Play version code."""
+
 import argparse
 import json
 import re
@@ -53,7 +54,11 @@ def main() -> None:
         if args.source_tag is not None:
             name, code = source_identity(args.source_tag)
         else:
-            value = args.version if args.version is not None else VERSION_FILE.read_text(encoding="utf-8").rstrip("\r\n")
+            value = (
+                args.version
+                if args.version is not None
+                else VERSION_FILE.read_text(encoding="utf-8").rstrip("\r\n")
+            )
             name, code = resolve_version(value)
     except ValueError as exc:
         parser.error(str(exc))
