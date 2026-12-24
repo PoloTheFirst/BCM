@@ -1719,8 +1719,8 @@
       "category": "governance",
       "kind": "guide",
       "frozen": false,
-      "sha256": "df8d15f63709088fe2ad669091501472a972479c1388dc161aa69f3d3d581f86",
-      "bytes": 354,
+      "sha256": "e8eb6d0c538b1d88bb909936b2e90fafc11ac295a875a46057b3104b0223ac52",
+      "bytes": 510,
       "note": "Index of verified governance instructions."
     },
     {
@@ -1744,6 +1744,26 @@
       "sha256": "92ceb388f6a4b335300324de95d8cc21550a9ce934d16d15372ecaaae01798c1",
       "bytes": 340,
       "note": "Index of verified governance instructions."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.11/01-release.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.11/01-release.md",
+      "version": "3.0.0-dev.11",
+      "category": "governance",
+      "kind": "prompt",
+      "frozen": true,
+      "sha256": "9d525b5875f1ad32c46c81d50247cb420b1d17d2f5b2c973d5b489a5a858cbe6",
+      "note": "Release instruction excerpt."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.11/INDEX.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.11/INDEX.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "5f8be6cb8170a2ebdf600697662abf307af476eb444603341a9905037a708a48",
+      "note": "Version prompt index."
     }
   ],
   "moves": [

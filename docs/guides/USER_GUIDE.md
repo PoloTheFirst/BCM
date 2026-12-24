@@ -78,7 +78,7 @@ first - a scan never creates a folder by itself.
 
 ### Online search
 
-Use **PaddleOCR** for on-device text or select **Chrome Lens** to send a cover to Google. Long-press the recognized text to copy it. If you expected a provider list, check the edition name in **More**. The [Plus search guide](https://github.com/PoloTheFirst/BookCoverMatcher/blob/main/docs/guides/USER_GUIDE.md#online-search) covers the catalogue controls.
+Use **PaddleOCR** for on-device text or select **Chrome Lens** to send a cover to Google. Long-press the recognized text to copy it. If you expected a provider list, check the edition name in **More**. The [Plus search guide](https://github.com/PoloTheFirst/BCM/blob/main/docs/guides/USER_GUIDE.md#online-search) covers the catalogue controls.
 
 ### Reverse-image discovery (v2.5.0-dev.4)
 

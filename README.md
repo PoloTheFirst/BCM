@@ -5,14 +5,16 @@
 <p align="center"><strong>Match a cover photo to a row in your Excel workbook.</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/source-3.0.0--dev.10-80435c" alt="Source 3.0.0-dev.10">
+  <img src="https://img.shields.io/badge/source-3.0.0--dev.11-80435c" alt="Source 3.0.0-dev.11">
   <img src="https://img.shields.io/badge/edition-Google_Play-795244" alt="Edition Google Play">
   <img src="https://img.shields.io/badge/platform-Android-826331" alt="Platform Android">
 </p>
 
-<p align="center"><a href="https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
+<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
-<p align="center"><sub>Unreleased source · 3.0.0-dev.10</sub></p>
+<p align="center"><sub>Unreleased source · 3.0.0-dev.11</sub></p>
+
+<p align="center">Pronounce BCM <strong>/ˈbek.əm/</strong>, like Beckham in British English.</p>
 
 ## Features
 
@@ -57,7 +59,7 @@ The Google Play edition has a separate distribution policy. Check the package be
 
 ## Editions
 
-[Stable v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.9](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.9)
+[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.9](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9)
 
 The two editions use the same Android app ID. Back up your data before switching. A v3 preview may have a higher version code than the stable APK.
 
@@ -80,21 +82,21 @@ If Android rejects an update, keep the installed app and its data. Check the sig
 
 ### Development prereleases
 
-**v3.0.0-dev.8** puts workbook comments and images on Home, clarifies Chrome Lens language settings, and opens the Author README expanded. Its original APKs carry code **234** and its historical rebuilds carry **2999908**. [Release notes and downloads](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.8)
+**v3.0.0-dev.8** puts workbook comments and images on Home, clarifies Chrome Lens language settings, and opens the Author README expanded. Its original APKs carry code **234** and its historical rebuilds carry **2999908**. [Release notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.8)
 
-**v3.0.0-dev.7 (233)** fixes a stale full-color launcher icon after the phone switches between light and dark. The home-screen shortcut keeps its original launch target in both editions. [BCM](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.7/BCM-v3.0.0-dev.7.apk) · [BCM Plus](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.7/BCM-Plus-v3.0.0-dev.7.apk)
+**v3.0.0-dev.7 (233)** fixes a stale full-color launcher icon after the phone switches between light and dark. The home-screen shortcut keeps its original launch target in both editions. [BCM](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.7/BCM-v3.0.0-dev.7.apk) · [BCM Plus](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.7/BCM-Plus-v3.0.0-dev.7.apk)
 
-**v3.0.0-dev.6 (232)** adds phone colors and a custom accent hue in both editions. Open **More → Display** to try them. The default is the Sophie palette from Polo’s Atelier. [BCM](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.6/BCM-v3.0.0-dev.6.apk) · [BCM Plus](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.6/BCM-Plus-v3.0.0-dev.6.apk)
+**v3.0.0-dev.6 (232)** adds phone colors and a custom accent hue in both editions. Open **More → Display** to try them. The default is the Sophie palette from Polo’s Atelier. [BCM](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.6/BCM-v3.0.0-dev.6.apk) · [BCM Plus](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.6/BCM-Plus-v3.0.0-dev.6.apk)
 
-**v3.0.0-dev.5 (231)** updates the matching button, Online result actions and release APK names. Download either signed edition. [BCM](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.5/BCM-v3.0.0-dev.5.apk) · [BCM Plus](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.5/BCM-Plus-v3.0.0-dev.5.apk)
+**v3.0.0-dev.5 (231)** updates the matching button, Online result actions and release APK names. Download either signed edition. [BCM](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.5/BCM-v3.0.0-dev.5.apk) · [BCM Plus](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.5/BCM-Plus-v3.0.0-dev.5.apk)
 
 **3.0.0-dev.4 (230)** is a version-only update to the standard Play edition. The same GitHub release also offers an explicit APK with bundled plugins. Choose the filename starting with `BCM-Plus-` for that edition. Both carry forward the dev.3 open-book logo. The light mark pairs rose-outlined blush and ivory pages with a cream tile. The dark mark pairs blush and ivory pages with a rose tile. On the standard Play build, **Plugins** opens an empty host showing **Import plugin** and **No imported plugins**. The built-in OCR choices are on-device PaddleOCR and opt-in Chrome Lens. Workbooks, wishlist entries and bookmarks use the same storage as v2.7.0.
 
 Open **More → Display** to follow the phone’s light/dark setting or choose Light or Dark. The app and scanner controls share your selected palette in either mode.
 
-Development releases are available on GitHub. [v3.0.0-dev.4 (230)](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.4) · [v3.0.0-dev.3 (229)](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.3) · [v3.0.0-dev.2 (228)](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.2) · [v3.0.0-dev.1 (227)](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.1)
+Development releases are available on GitHub. [v3.0.0-dev.4 (230)](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.4) · [v3.0.0-dev.3 (229)](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.3) · [v3.0.0-dev.2 (228)](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.2) · [v3.0.0-dev.1 (227)](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.1)
 
-The current stable APK is **v2.7.0 (226)** from `google_play`. [Stable release](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Distribution guide](docs/guides/DISTRIBUTION_VARIANTS.md)
+The current stable APK is **v2.7.0 (226)** from `google_play`. [Stable release](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Distribution guide](docs/guides/DISTRIBUTION_VARIANTS.md)
 
 </details>
 

@@ -26,31 +26,31 @@
 
 ## Development prerelease v3.0.0-dev.9
 
-BCM and BCM Plus both use Android version code **2999909**. Their APK filenames are `BCM-v3.0.0-dev.9.apk` and `BCM-Plus-v3.0.0-dev.9.apk`. The custom accent setting applies to the open-book icon in both editions. [Display settings](USER_GUIDE.md#display) · [Release downloads](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.9)
+BCM and BCM Plus both use Android version code **2999909**. Their APK filenames are `BCM-v3.0.0-dev.9.apk` and `BCM-Plus-v3.0.0-dev.9.apk`. The custom accent setting applies to the open-book icon in both editions. [Display settings](USER_GUIDE.md#display) · [Release downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9)
 
 ## Development prerelease v3.0.0-dev.8
 
-BCM and BCM Plus include the Home workbook shortcut and updated Chrome Lens settings. Both editions use code **2999908** in the renumbered APK and **234** in the original signed APK. The codes in the historical edition entries below describe the original builds. The [release index](../reference/RELEASE_INDEX.md) lists the rebuilt codes. [Release notes](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.8) · [BCM source](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.8) · [BCM Plus source](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.8-plus)
+BCM and BCM Plus include the Home workbook shortcut and updated Chrome Lens settings. Both editions use code **2999908** in the renumbered APK and **234** in the original signed APK. The codes in the historical edition entries below describe the original builds. The [release index](../reference/RELEASE_INDEX.md) lists the rebuilt codes. [Release notes](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.8) · [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.8) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.8-plus)
 
 ## Development prerelease v3.0.0-dev.7
 
-BCM and BCM Plus include the launcher icon fix and use version code 233. [Release notes](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.7) · [BCM source](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.7) · [BCM Plus source](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.7-plus)
+BCM and BCM Plus include the launcher icon fix and use version code 233. [Release notes](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.7) · [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.7) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.7-plus)
 
 ## Development prerelease v3.0.0-dev.6
 
-[Release notes](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.6) · [BCM source](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.6) · [BCM Plus source](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.6-plus)
+[Release notes](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.6) · [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.6) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.6-plus)
 
 Both editions include the same Display controls and use version code 232. The signed build outputs are `BCM-v3.0.0-dev.6.apk` and `BCM-Plus-v3.0.0-dev.6.apk`.
 
 ## Development prerelease v3.0.0-dev.5
 
-[Release notes](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.5) · [BCM source](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.5) · [BCM Plus source](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.5-plus)
+[Release notes](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.5) · [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.5) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.5-plus)
 
 Signed release outputs are `BCM-v3.0.0-dev.5.apk` and `BCM-Plus-v3.0.0-dev.5.apk`. Gradle adds `-unsigned` when release signing is unconfigured.
 
 ## Previous development prerelease v3.0.0-dev.4
 
-The BCM APK on GitHub is the standard Play edition from `google_play`, version code 230. [Release and changelog](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.4) · [Download the signed APK](https://github.com/PoloTheFirst/BookCoverMatcher/releases/download/v3.0.0-dev.4/BCM-v3.0.0-dev.4.apk)
+The BCM APK on GitHub is the standard Play edition from `google_play`, version code 230. [Release and changelog](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.4) · [Download the signed APK](https://github.com/PoloTheFirst/BCM/releases/download/v3.0.0-dev.4/BCM-v3.0.0-dev.4.apk)
 
 On the standard Play build, **Plugins** opens an empty host showing **Import plugin** and **No imported plugins**. The built-in OCR choices are on-device PaddleOCR and opt-in Chrome Lens. Workbooks, wishlist entries and bookmarks use the same storage as v2.7.0. BCM and BCM Plus use version code 230 in dev.4 and share the existing application ID and signing configuration. Install the same signing lineage to keep Android app data.
 
@@ -62,14 +62,14 @@ Each release tag identifies the standard BCM source. The companion commits build
 
 | GitHub prerelease | BCM Plus source |
 | --- | --- |
-| [v3.0.0-dev.8](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.8) | [dev.8 Plus](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.8-plus) |
-| [v3.0.0-dev.7](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.7) | [dev.7 Plus](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.7-plus) |
-| [v3.0.0-dev.6](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.6) | [dev.6 Plus](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.6-plus) |
-| [v3.0.0-dev.5](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.5) | [dev.5 Plus](https://github.com/PoloTheFirst/BookCoverMatcher/tree/v3.0.0-dev.5-plus) |
-| [v3.0.0-dev.1](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.1) | [c939cff](https://github.com/PoloTheFirst/BookCoverMatcher/commit/c939cff5314f4dca60e3a21c9d8d9c742ecbdbce) |
-| [v3.0.0-dev.2](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.2) | [f266b70](https://github.com/PoloTheFirst/BookCoverMatcher/commit/f266b70b917bfa245d00184b7d511dfbb5c7a5cc) |
-| [v3.0.0-dev.3](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.3) | [cd39ce5](https://github.com/PoloTheFirst/BookCoverMatcher/commit/cd39ce5a4a06c1a73a2eed8271f9cbd4a2115133) |
-| [v3.0.0-dev.4](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v3.0.0-dev.4) | [ed0af7f](https://github.com/PoloTheFirst/BookCoverMatcher/commit/ed0af7f0bf241f7b8a8fd5182b7779d8b0d35f61) |
+| [v3.0.0-dev.8](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.8) | [dev.8 Plus](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.8-plus) |
+| [v3.0.0-dev.7](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.7) | [dev.7 Plus](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.7-plus) |
+| [v3.0.0-dev.6](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.6) | [dev.6 Plus](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.6-plus) |
+| [v3.0.0-dev.5](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.5) | [dev.5 Plus](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.5-plus) |
+| [v3.0.0-dev.1](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.1) | [c939cff](https://github.com/PoloTheFirst/BCM/commit/c939cff5314f4dca60e3a21c9d8d9c742ecbdbce) |
+| [v3.0.0-dev.2](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.2) | [f266b70](https://github.com/PoloTheFirst/BCM/commit/f266b70b917bfa245d00184b7d511dfbb5c7a5cc) |
+| [v3.0.0-dev.3](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.3) | [cd39ce5](https://github.com/PoloTheFirst/BCM/commit/cd39ce5a4a06c1a73a2eed8271f9cbd4a2115133) |
+| [v3.0.0-dev.4](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.4) | [ed0af7f](https://github.com/PoloTheFirst/BCM/commit/ed0af7f0bf241f7b8a8fd5182b7779d8b0d35f61) |
 
 ## v2.7.0 distribution checkpoints
 

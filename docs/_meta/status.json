@@ -1,10 +1,10 @@
 {
-  "reviewedOn": "2026-12-23",
+  "reviewedOn": "2026-12-24",
   "timeZone": "Asia/Hong_Kong",
   "facts": [
     {
       "subject": "Working version",
-      "value": "Unreleased development build 3.0.0-dev.10 (code 2999910)."
+      "value": "Unreleased development build 3.0.0-dev.11 (code 2999911). The two Android editions share PoloTheFirst/BCM."
     },
     {
       "subject": "Published version",

@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="STATUS.md">Release guide</a> · <a href="VERSIONS.md">Versions</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BookCoverMatcher/releases/tag/v2.7.0) · [Source 3.0.0-dev.10](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.11](../README.md)
 
 ## Start here
 
@@ -63,6 +63,7 @@
 - [docs/maintainers/WORKFLOW.md](maintainers/WORKFLOW.md)
 - [docs/prompts/INDEX.md](prompts/INDEX.md)
 - [docs/prompts/v3.0.0-dev.10/INDEX.md](prompts/v3.0.0-dev.10/INDEX.md)
+- [docs/prompts/v3.0.0-dev.11/INDEX.md](prompts/v3.0.0-dev.11/INDEX.md)
 
 </details>
 

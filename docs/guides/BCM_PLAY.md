@@ -38,6 +38,6 @@ An empty **Plugins** list is expected. This edition has no public catalogue sear
 
 ## Switching editions
 
-The editions share an Android application ID. Back up your library before switching and check [installation and signing](INSTALL.md). For the other edition, open the [BCM Plus first match guide](https://github.com/PoloTheFirst/BookCoverMatcher/blob/main/docs/guides/BCM_PLUS.md).
+The editions share an Android application ID. Back up your library before switching and check [installation and signing](INSTALL.md). For the other edition, open the [BCM Plus first match guide](https://github.com/PoloTheFirst/BCM/blob/main/docs/guides/BCM_PLUS.md).
 
 [Full user guide](USER_GUIDE.md) · [Edition and update history](DISTRIBUTION_VARIANTS.md)

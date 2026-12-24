@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Handoff</strong></p>
 
-<p align="center"><a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/google_play/README.md">BCM</a> · <a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/google_play/docs/README.md">Guides</a> · <a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/google_play/docs/maintainers/AUTHORING.md">Authoring</a> · <a href="https://github.com/PoloTheFirst/BookCoverMatcher/blob/google_play/docs/maintainers/TEMPLATES.md">Templates</a></p>
+<p align="center"><a href="https://github.com/PoloTheFirst/BCM/blob/google_play/README.md">BCM</a> · <a href="https://github.com/PoloTheFirst/BCM/blob/google_play/docs/README.md">Guides</a> · <a href="https://github.com/PoloTheFirst/BCM/blob/google_play/docs/maintainers/AUTHORING.md">Authoring</a> · <a href="https://github.com/PoloTheFirst/BCM/blob/google_play/docs/maintainers/TEMPLATES.md">Templates</a></p>
 
 ## Archive context
 
