@@ -9,8 +9,9 @@ const root = path.resolve(__dirname, '..');
 const branding = path.join(root, 'branding');
 
 async function main() {
-  execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(__dirname, 'export-logo-vectors.py')]);
-  const source = path.join(branding, 'source/bookcovermatcher-logo.svg');
+  const source = execFileSync(process.platform === 'win32' ? 'python' : 'python3', [
+    path.join(__dirname, 'export-logo-vectors.py'), '--print-store-svg',
+  ]);
   const files = [
     ['bookcovermatcher-logo-120.png', 120],
     ['bookcovermatcher-play-icon-512.png', 512],
@@ -28,7 +29,7 @@ async function main() {
     .composite([{input: tile, left: 88, top: 122}]).removeAlpha().png().toFile(path.join(branding, feature));
 
   const manifest = [];
-  for (const name of [feature, ...files.map(([name]) => name)]) {
+  for (const name of [feature, 'bookcovermatcher.svg', 'bookcovermatcher-white.svg', ...files.map(([name]) => name)]) {
     const bytes = await fs.readFile(path.join(branding, name));
     manifest.push({path: 'branding/' + name, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')});
   }

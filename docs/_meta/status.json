@@ -3,6 +3,10 @@
   "timeZone": "Asia/Hong_Kong",
   "facts": [
     {
+      "subject": "Standard BCM artwork",
+      "value": "BCM uses a white tile in light mode and dark plum in dark mode. Look for one rose glint on the right page. BCM Plus adds gilt edges, a gold ribbon and a second star."
+    },
+    {
       "subject": "Working version",
       "value": "Unreleased development build 3.0.0-dev.11 (code 2999911). The two Android editions share PoloTheFirst/BCM."
     },

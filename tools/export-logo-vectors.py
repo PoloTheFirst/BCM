@@ -120,9 +120,43 @@ def generate_hue_launchers(paths, res, manifest_file):
         write_xml(tiles, res / ("values" + qualifier) / "launcher_hue_tiles.xml")
 
 
+def static_mark(svg, rounded, *, light=False):
+    """Export the appropriate launcher layers, keeping store artwork full bleed."""
+    mark = ET.Element(
+        "svg",
+        {
+            "xmlns": SVG[1:-1],
+            "width": "512",
+            "height": "512",
+            "viewBox": "14 14 80 80" if rounded else svg.attrib["viewBox"],
+        },
+    )
+    for name in ("title", "desc"):
+        ET.SubElement(mark, name).text = svg.findtext(SVG + name)
+    color = "fill" if light else "data-night"
+    for shape in svg:
+        if shape.tag == SVG + "rect":
+            attrs = {k: shape.attrib[k] for k in ("id", "x", "y", "width", "height")}
+            if rounded:
+                attrs["rx"] = "17"
+            ET.SubElement(mark, "rect", attrs, fill=shape.attrib[color])
+        elif shape.tag == SVG + "path":
+            outline = {k: v for k, v in shape.attrib.items() if light and k.startswith("stroke")}
+            ET.SubElement(
+                mark, "path", id=shape.attrib["id"], fill=shape.attrib[color], d=shape.attrib["d"], **outline
+            )
+    ET.indent(mark, space="  ")
+    return (
+        "<!-- SPDX-License-Identifier: GPL-3.0-or-later -->\n" + ET.tostring(mark, encoding="unicode") + "\n"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hue-launchers", type=Path, nargs=2, metavar=("RES", "MANIFEST"))
+    parser.add_argument(
+        "--print-store-svg", action="store_true", help="Also emit the square store SVG on stdout"
+    )
     args = parser.parse_args()
     svg = parse(ROOT / "branding/source/bookcovermatcher-logo.svg").getroot()
     paths = {p.attrib["id"]: p for p in svg.findall(SVG + "path")}
@@ -131,7 +165,13 @@ def main():
         return
     tile = svg.find(SVG + "rect")
     if tile is None:
-        raise ValueError("Missing launcher tile rectangle")
+        raise ValueError("Missing launcher tile rectangle in logo source")
+    (ROOT / "branding/bookcovermatcher.svg").write_text(static_mark(svg, rounded=True), encoding="utf-8")
+    (ROOT / "branding/bookcovermatcher-white.svg").write_text(
+        static_mark(svg, rounded=True, light=True), encoding="utf-8"
+    )
+    if args.print_store_svg:
+        print(static_mark(svg, rounded=False), end="")
     for night, name in ((False, "ic_launcher_foreground"), (True, "bcm_logo_foreground_dark")):
         vector(name, logo_layers(paths, night).values())
     # The transparent page crease and cut-out glint survive the launcher's single-color tint.

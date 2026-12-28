@@ -1,4 +1,4 @@
-<p align="center"><img src="branding/bookcovermatcher.svg" width="92" height="92" alt="BCM open book"></p>
+<p align="center"><picture id="bcm-logo"><source media="(prefers-color-scheme: dark)" srcset="branding/bookcovermatcher.svg"><source media="(prefers-color-scheme: light)" srcset="branding/bookcovermatcher-white.svg"><img src="branding/bookcovermatcher.svg" width="92" height="92" alt="BCM open book with a single rose glint"></picture></p>
 
 <h1 align="center">BCM</h1>
 
@@ -56,6 +56,8 @@ The Google Play edition has a separate distribution policy. Check the package be
 <sub>Android setup previews from the v3 series. The stable download is v2.7.0.</sub>
 
 ## Editions
+
+BCM uses a white tile in light mode and dark plum in dark mode. Look for one rose glint on the right page. BCM Plus adds gilt edges, a gold ribbon and a second star.
 
 [Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.9](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9)
 

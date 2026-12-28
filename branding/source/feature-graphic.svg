@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
-  <rect width="1024" height="500" fill="#FAF5EF"/>
-  <text x="388" y="252" fill="#563545" font-family="serif" font-size="108" font-weight="bold">BCM</text>
-  <text x="392" y="308" fill="#6A535D" font-family="sans-serif" font-size="30">Match covers to your collection</text>
+  <rect width="1024" height="500" fill="#482335"/>
+  <text x="388" y="252" fill="#FFFDF9" font-family="serif" font-size="108" font-weight="bold">BCM</text>
+  <text x="392" y="308" fill="#FEDBE2" font-family="sans-serif" font-size="30">Match covers to your collection</text>
 </svg>

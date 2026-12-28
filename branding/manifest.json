@@ -1,22 +1,32 @@
 [
   {
     "path": "branding/bookcovermatcher-feature-1024x500.png",
-    "bytes": 26833,
-    "sha256": "68e2ab45f9fe1b59fab769898aacf7eefea13c8c0cdadab03180c2fa0c228f30"
+    "bytes": 26234,
+    "sha256": "82777f7fa5171354fff1e2e5c9921f8c932823e90fb70dcb7ad2dd31a6f82272"
+  },
+  {
+    "path": "branding/bookcovermatcher.svg",
+    "bytes": 921,
+    "sha256": "33d159028212675506a1585d17f539c3a46a4430e2c5de0f58ec74c1581b1941"
+  },
+  {
+    "path": "branding/bookcovermatcher-white.svg",
+    "bytes": 1043,
+    "sha256": "70fcb49f322b6cdb91e37fe2713d85fd8d20a96a6b0fb9b040286368070ed36d"
   },
   {
     "path": "branding/bookcovermatcher-logo-120.png",
-    "bytes": 2877,
-    "sha256": "e2bbab5321f95b1e6cffd5ff59ef168485020ffec64f705d883d51c934a883fb"
+    "bytes": 2598,
+    "sha256": "227fca483d07cbba198a709f383b2f190defc006c7a729e2d0a1cb91a1d70066"
   },
   {
     "path": "branding/bookcovermatcher-play-icon-512.png",
-    "bytes": 17474,
-    "sha256": "cb4b182f2f2b47ce55128d386e5c519e58adfe4c02cfa1df6cd7191909c7755b"
+    "bytes": 15914,
+    "sha256": "fac4b9018294f38e669e40ed527c9d3b46e62ce070bdbed1e8fd72dd4e47134d"
   },
   {
     "path": "branding/source/bookcovermatcher-logo-master.png",
-    "bytes": 49175,
-    "sha256": "a5def68898972da93037720753833b4677627bfa4d94b2480b72e4ede7c7b372"
+    "bytes": 45357,
+    "sha256": "d6ddf518e25ca5c1abece103bcf9e409bcb29516068733463212ea804c451d96"
   }
 ]

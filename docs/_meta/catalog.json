@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "9b4df5c1de8f37a44a522c2500ba51177f661d8fb71b70e30df9f2c0d520c5d3",
+  "fingerprint": "6a5b0bc9c8f9a36b8199c609817c736a0990910d6979968ad78ce36770f54f57",
   "files": [
     {
       "path": ".agent/rules/atelier-standards.md",
-      "bytes": 2224,
-      "sha256": "bfdfe6cbe0f188dda5dfd867d89aeb6095d4f683681b8c1660aeafc5df9e58e5",
+      "bytes": 2589,
+      "sha256": "a571602e75e4548f3b93ea2d85d30462a4fd5538119fa0346db993f13d1d2bcf",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -37,8 +37,8 @@
     },
     {
       "path": ".agent/workflows/atelier-release.md",
-      "bytes": 8459,
-      "sha256": "ebede9664b70b39234eca159f0d667d96a92f960d91265907ea38ca422eddcfc",
+      "bytes": 8750,
+      "sha256": "41039cf5721e907186463324ac9ced8ff710651d6bba0957d2a746165d4f0f5a",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -58,8 +58,8 @@
     },
     {
       "path": ".dsh/atelier-preamble.md",
-      "bytes": 2211,
-      "sha256": "6653cd2459fe7524978056707b50e940fdca6ed26d13706dccb212e7fa8b7d61",
+      "bytes": 2548,
+      "sha256": "0e2d50e0b8a8a39321aa9bec3948dc0b20c72ded552eb1ffce12a97501b4804b",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -80,8 +80,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 8469,
-      "sha256": "9a8a2f4d10b19b6752c8318508751923db579f30060cd52a8001506a40e0d06d",
+      "bytes": 8806,
+      "sha256": "b2d6be3da189d80315d16feb10134159ad75295ab2621bc1a958967ba9e1be94",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -530,8 +530,8 @@
     },
     {
       "path": "branding/README.md",
-      "bytes": 2516,
-      "sha256": "300dfdb7330a9a778e4adba129459e27cca1513f830c61b199523b2d1e57963e",
+      "bytes": 2962,
+      "sha256": "1ecfb254f46784c967659ffdd121b47a743bcdc4ca8feda5564939b093f8fe24",
       "version": "current-source",
       "category": "module-context",
       "kind": "guide",
@@ -582,8 +582,8 @@
     },
     {
       "path": "docs/_meta/status.json",
-      "bytes": 20317,
-      "sha256": "9041c9e5090edd2d40f56d726d89ee04f3c6891f37b7c98f562e7b7ae7e5ab2a",
+      "bytes": 20554,
+      "sha256": "713d6764def84844d6714a3c50394e1302b19aa69a53945e80793e93a140094e",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -666,8 +666,8 @@
     },
     {
       "path": "docs/guides/USER_GUIDE.md",
-      "bytes": 52626,
-      "sha256": "754746b1ed02561b3be080d4e6b78bed2e0e6b384ee108f408acadeeaa21725d",
+      "bytes": 52696,
+      "sha256": "e5088d942ded885e5bbdfcfc4454e921919a89e422cdd076a6accdab28b6fa71",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -3050,8 +3050,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 8055,
-      "sha256": "c76c6bd4b731578a6fa69872d92b2f4ca02e6e718892f014c8873085a65fdd4a",
+      "bytes": 8455,
+      "sha256": "293997aa00b4f171192c94d5536921bde9eebb8dfa69f0b852c8dcc8f45491dc",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",

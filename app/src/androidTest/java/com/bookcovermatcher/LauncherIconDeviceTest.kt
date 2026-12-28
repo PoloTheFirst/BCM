@@ -54,14 +54,22 @@ class LauncherIconDeviceTest {
         return pixels
     }
 
-    @Test fun sophieLauncherKeepsTheOriginalDayAndNightArtwork() {
+    @Test fun sophieLauncherUsesWhiteByDayAndAtelierPlumAtNight() {
         val previous = prefs.palette
         try {
             select(PalettePreferences())
             val info = onlyLauncher("Sophie")
-            for ((mode, tile) in listOf(day to "#FAF5EF", night to "#80435C")) {
+            val atelierPlum = Color.rgb(0x48, 0x23, 0x35)
+            val roseBinding = Color.rgb(0xA2, 0x55, 0x70)
+            val berryGlint = Color.rgb(0x80, 0x43, 0x5C)
+            val plusGilt = Color.rgb(0xE9, 0xBE, 0x7A)
+            for (mode in listOf(day, night)) {
                 val pixels = pixels(info, mode)
-                assertTrue("Missing $tile launcher background", pixels.count { it == Color.parseColor(tile) } > 1000)
+                val background = if (mode == day) Color.WHITE else atelierPlum
+                assertTrue("Unexpected launcher background", pixels.count { it == background } > 1000)
+                assertTrue("Missing rose binding", pixels.count { it == roseBinding } > 50)
+                assertTrue("Missing rose glint", pixels.count { it == berryGlint } > 20)
+                assertTrue("Unexpected Plus gilt", pixels.none { it == plusGilt })
                 val page = Color.parseColor(if (mode == day) "#FEDBE2" else "#FDB1CB")
                 assertTrue("Missing matching book foreground", pixels.count { it == page } > 150)
             }

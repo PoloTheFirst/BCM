@@ -1,10 +1,10 @@
 # BCM branding assets
 
-BCM’s mark is an open book with a four-point glint. The default Sophie icon has a cream tile by day and a deep rose tile at night. Selecting **More → Display → Custom palette** gives the full-color launcher icon the saved accent hue. Android's day/night setting determines the tile brightness. Launchers with themed icons enabled apply their own colors to the monochrome silhouette.
+BCM’s mark is an open book with a four-point glint. The default Sophie icon uses white (`#FFFFFF`) in light mode and Atelier dark plum (`#482335`) in dark mode, with a rose binding (`#A25570`). The cream page carries a single rose glint. BCM Plus keeps its own gold ribbon, gilt edges and twin sparkles. Selecting **More → Display → Custom palette** gives the full-color launcher icon the saved accent hue. Android’s day/night setting selects the launcher background. Launchers with themed icons enabled apply their own colors to the monochrome silhouette.
 
 ## Artwork and exports
 
-Edit the path geometry, day/night fills and light-mode page outlines in [the source SVG](source/bookcovermatcher-logo.svg). The SVG crops the center 72 units from Android’s 108-unit adaptive canvas. Android applies its own launcher mask. The feature graphic uses its own [editable layout](source/feature-graphic.svg).
+Edit the path geometry, day/night fills and light-mode page outlines in [the source SVG](source/bookcovermatcher-logo.svg). The SVG crops the center 72 units from Android’s 108-unit adaptive canvas. The README selects the [light](bookcovermatcher-white.svg) or [dark](bookcovermatcher.svg) icon. Store, OAuth and feature graphic exports use the dark artwork. The store tile fills the square. The README export adds rounded corners and a transparent margin. Android applies its own launcher mask. The feature graphic uses its own [editable layout](source/feature-graphic.svg).
 
 | Asset | Purpose |
 | --- | --- |
@@ -13,7 +13,7 @@ Edit the path geometry, day/night fills and light-mode page outlines in [the sou
 | [1024 × 1024 PNG](source/bookcovermatcher-logo-master.png) | Full-size logo |
 | [1024 × 500 RGB PNG](bookcovermatcher-feature-1024x500.png) | Feature graphic |
 
-From the repository root, use Node, Python 3 and sharp to regenerate the Android vectors, PNGs and [digest manifest](manifest.json).
+From the repository root, use Node, Python 3 and sharp to regenerate the Android vectors, README SVG, PNGs and [digest manifest](manifest.json).
 
 ```sh
 node tools/export-branding.cjs

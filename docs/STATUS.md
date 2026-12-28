@@ -38,6 +38,10 @@ Unreleased source changes are tracked separately from GitHub Latest. Use the tag
 
 Facts reviewed: 2026-12-24 (Asia/Hong_Kong).
 
+### Standard BCM artwork
+
+BCM uses a white tile in light mode and dark plum in dark mode. Look for one rose glint on the right page. BCM Plus adds gilt edges, a gold ribbon and a second star.
+
 ### Working version
 
 Unreleased development build 3.0.0-dev.11 (code 2999911). The two Android editions share PoloTheFirst/BCM.
