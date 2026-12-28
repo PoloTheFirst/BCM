@@ -241,7 +241,11 @@ android {
 
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 
-    lint { abortOnError = false }
+    lint {
+        abortOnError = true
+        // android:path="" is an exact native callback. Never drop the filter or add a slash.
+        if (azureRedirectParts.third.isEmpty()) lintConfig = file("lint-pathless.xml")
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
