@@ -6,7 +6,7 @@ onnx==1.23.2
 onnxscript==0.7.2  # Modern ONNX exporter
 onnxruntime==1.29.0
 numpy==2.4.6
-# CVE-2026-137940 remains open. Recheck 13.1.0 as soon as wheels are published.
+# CVE-2026-137940. Keep the signed-image guard and recheck the time-limited desktop exception.
 pillow==13.0.0
 opencv-python-headless==4.14.0.94
 faiss-cpu==1.15.1

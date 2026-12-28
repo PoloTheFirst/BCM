@@ -2,9 +2,13 @@
 """Keep desktop dependencies auditable without importing the model toolchain."""
 
 import ast
+import importlib.util
+import io
 import re
+import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 TOOLS = Path(__file__).resolve().parents[1]
 
@@ -38,6 +42,44 @@ class DesktopRequirementsTest(unittest.TestCase):
                         if isinstance(node, ast.ImportFrom) and node.module:
                             names.append(node.module)
                         for name in names:
-                            self.assertNotIn("ImageMath", name.split("."))
+                            self.assertFalse({"ImageMath", "_imagingmath"}.intersection(name.split(".")))
                     elif isinstance(node, ast.Attribute):
-                        self.assertNotEqual(node.attr, "ImageMath")
+                        self.assertNotIn(node.attr, {"ImageMath", "_imagingmath"})
+                        if (
+                            isinstance(node.value, ast.Name)
+                            and node.value.id == "Image"
+                            and node.attr == "open"
+                        ):
+                            self.assertEqual(path, TOOLS / "cover_images.py")
+
+
+@unittest.skipUnless(importlib.util.find_spec("PIL"), "Install the desktop Pillow dependency")
+class CoverReaderTest(unittest.TestCase):
+    def test_signed_cover_stops_before_pixel_decode(self) -> None:
+        from PIL import Image
+
+        with patch.object(sys, "path", [str(TOOLS), *sys.path]):
+            from cover_images import read_cover
+
+        stream = io.BytesIO()
+        Image.new("I", (2, 2), 8).save(stream, "TIFF")
+        for output in ("RGB", "RGBA"):
+            with (
+                self.subTest(output=output),
+                patch.object(Image.Image, "convert", side_effect=AssertionError("unexpected conversion")),
+                self.assertRaisesRegex(ValueError, "Signed integer"),
+            ):
+                read_cover(io.BytesIO(stream.getvalue()), output)
+
+    def test_ordinary_covers_are_detached_and_keep_alpha(self) -> None:
+        from PIL import Image
+
+        with patch.object(sys, "path", [str(TOOLS), *sys.path]):
+            from cover_images import read_cover
+
+        data = io.BytesIO()
+        Image.new("RGBA", (1, 1), (12, 34, 56, 78)).save(data, "PNG")
+        with io.BytesIO(data.getvalue()) as stream:
+            rgba = read_cover(stream, "RGBA")
+        self.assertEqual(rgba.getpixel((0, 0)), (12, 34, 56, 78))
+        self.assertEqual(read_cover(io.BytesIO(data.getvalue()), "RGB").getpixel((0, 0)), (12, 34, 56))

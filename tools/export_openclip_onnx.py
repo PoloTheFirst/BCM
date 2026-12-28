@@ -32,6 +32,7 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -104,6 +105,11 @@ def load_check_batch(folder: Path | None, size: int, n: int = 24) -> np.ndarray:
     """Pre-processed images (same pipeline as the app: whole image, bicubic, CLIP normalisation)."""
     from PIL import Image
 
+    if TYPE_CHECKING or __package__:
+        from .cover_images import read_cover
+    else:
+        from cover_images import read_cover
+
     mean = np.array(CLIP_MEAN, dtype=np.float32)[:, None, None]
     std = np.array(CLIP_STD, dtype=np.float32)[:, None, None]
     tensors = []
@@ -112,7 +118,7 @@ def load_check_batch(folder: Path | None, size: int, n: int = 24) -> np.ndarray:
             p for p in folder.rglob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
         )[:n]
         for f in files:
-            img = Image.open(f).convert("RGB").resize((size, size), Image.BICUBIC)
+            img = read_cover(f, "RGB").resize((size, size), Image.BICUBIC)
             arr = np.asarray(img, dtype=np.float32).transpose(2, 0, 1) / 255.0
             tensors.append((arr - mean) / std)
     if not tensors:

@@ -44,6 +44,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cover_images import read_cover
 from synthetic import (
     make_cover,
     simulate_capture,
@@ -105,7 +106,7 @@ def rels_map(text: str) -> dict[str, str]:
 
 def load_image(data: bytes) -> Image.Image | None:
     try:
-        return Image.open(io.BytesIO(data)).convert("RGBA")
+        return read_cover(io.BytesIO(data), "RGBA")
     except Exception:
         return None
 
