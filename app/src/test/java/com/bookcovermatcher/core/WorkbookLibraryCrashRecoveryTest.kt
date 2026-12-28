@@ -231,10 +231,7 @@ class WorkbookLibraryCrashRecoveryTest {
 
     // ---- 7. the index describes a file that is not there --------------------------------------
 
-    @Test fun anEntryWhoseFileIsMissingIsListedAndCannotBeRepairedByReImporting() {
-        // KNOWN LIMITATION, pinned deliberately (see the Phase 7 report §24.10). The entry is listed, the
-        // copy is missing, `useSavedWorkbook` says so — and re-importing the same file answers
-        // `AlreadySaved` without putting the bytes back, so the UI cannot repair it either.
+    @Test fun exactReimportRestoresMissingCopyWithoutChangingItsIdentity() {
         val entry = seed()
         assertTrue(target(entry).delete())
 
@@ -245,8 +242,9 @@ class WorkbookLibraryCrashRecoveryTest {
 
         assertTrue("… and re-import recognises the bytes it already knows", reimported is ImportResult.AlreadySaved)
         assertEquals(entry.id, (reimported as ImportResult.AlreadySaved).workbook.id)
-        assertFalse("but the file is still missing", library.fileOf(entry).isFile)
-        assertEquals("so the entry cannot be opened until that is fixed", 1, library.list().size)
+        assertArrayEquals(oldBytes(), library.fileOf(entry).readBytes())
+        assertEquals(entry, library.list().single())
+        assertFalse(File(dir, "import.tmp").exists())
     }
 
     @Test fun anEntryWhoseFileIsMissingDoesNotBlockADifferentFile() {

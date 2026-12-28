@@ -4,6 +4,8 @@ package com.bookcovermatcher.core
 
 import com.bookcovermatcher.data.ImportResult
 import com.bookcovermatcher.data.WorkbookLibrary
+import com.bookcovermatcher.data.WorkbookOrigin
+import com.bookcovermatcher.data.RemoteOrigin
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.nio.file.Files
@@ -58,6 +60,29 @@ class WorkbookLibraryTest {
         assertTrue(second is ImportResult.AlreadySaved)
         assertEquals(1, library.list().size)
         assertEquals(bytes.size.toLong(), library.bytes())
+    }
+
+    @Test fun recordCopyNeverReusesLinkedOrMissingLibraryEntries() {
+        val bytes = workbookBytes("generated")
+        val library = WorkbookLibrary(dir)
+        val existing = (import(library, bytes, "Drive.xlsx") as ImportResult.Added).workbook
+        val remote = RemoteOrigin("fixture")
+        library.setRemote(existing.id, remote)
+        val local = (library.saveRecordCopy(bytes.inputStream(), "Copy.xlsx") as ImportResult.Added).workbook
+        assertNotEquals(existing.id, local.id)
+        assertEquals(existing.sha256, local.sha256)
+        assertEquals(WorkbookOrigin.LOCAL, local.origin)
+        assertNull(local.remote)
+        assertNull(local.local)
+        assertTrue(library.fileOf(existing).delete())
+        val repeat = (library.saveRecordCopy(bytes.inputStream(), "Repeat.xlsx") as ImportResult.Added).workbook
+        val reopened = WorkbookLibrary(dir)
+        assertEquals(3, reopened.list().size)
+        assertEquals(remote, reopened.byId(existing.id)?.remote)
+        assertNotEquals(local.id, repeat.id)
+        assertNotEquals(existing.id, repeat.id)
+        assertArrayEquals(bytes, reopened.fileOf(repeat).readBytes())
+        assertArrayEquals(bytes, reopened.fileOf(local).readBytes())
     }
 
     @Test fun theSameFilenameWithDifferentContentGetsItsOwnEntry() {

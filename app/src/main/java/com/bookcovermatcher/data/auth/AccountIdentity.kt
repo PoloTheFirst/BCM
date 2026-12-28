@@ -10,9 +10,8 @@ import kotlinx.coroutines.withContext
 
 /** Narrow authenticated profile requests, with the already granted scopes. No redirects/logging. */
 internal suspend fun readAccountIdentity(provider: String, token: String): SourceAccount? = withContext(Dispatchers.IO) {
-    val endpoint = if (provider == "google")
-        "https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress,displayName)"
-    else "https://graph.microsoft.com/v1.0/me?\$select=id,mail,userPrincipalName,displayName"
+    if (provider != "microsoft") return@withContext null
+    val endpoint = "https://graph.microsoft.com/v1.0/me?\$select=id,mail,userPrincipalName,displayName"
     val connection = URL(endpoint).openConnection() as HttpURLConnection
     try {
         connection.instanceFollowRedirects = false
@@ -31,12 +30,10 @@ internal suspend fun readAccountIdentity(provider: String, token: String): Sourc
             bytes.toByteArray()
         }
         if (body.size > 65_536) return@withContext null
-        val json = MiniJson.parse(body.toString(Charsets.UTF_8)) as? Map<*, *> ?: return@withContext null
-        val user = if (provider == "google") json["user"] as? Map<*, *> else json
-        user ?: return@withContext null
-        val key = (user[if (provider == "google") "permissionId" else "id"] as? String)?.takeIf { it.isNotBlank() }
+        val user = MiniJson.parse(body.toString(Charsets.UTF_8)) as? Map<*, *> ?: return@withContext null
+        val key = (user["id"] as? String)?.takeIf { it.isNotBlank() }
             ?: return@withContext null
-        val label = listOf("emailAddress", "mail", "userPrincipalName", "displayName")
+        val label = listOf("mail", "userPrincipalName", "displayName")
             .firstNotNullOfOrNull { (user[it] as? String)?.takeIf(String::isNotBlank) } ?: "Account name unavailable"
         SourceAccount("$provider:$key", label)
     } catch (_: java.io.IOException) { null }

@@ -393,6 +393,20 @@ class OnlineSearchController(
     // Step 1 — OCR of the captured cover
     // =========================================================================================
 
+    /** A completed record must not leave a previous cover ready for a new scan. */
+    fun discardCapture() {
+        job?.cancel()
+        session.invalidate()
+        capture = null
+        discovery?.reset()
+        _ui.update {
+            it.copy(
+                ocr = OcrUi.Idle, catalogue = CatalogueUi.Idle,
+                query = "", providers = providerStatuses(query = "", selected = it.selectedProviders),
+            )
+        }
+    }
+
     /**
      * A cover was captured (camera, Auto Scan or a picked photo). Remembers it and, when the
      * feature is on, reads its text.
@@ -660,7 +674,6 @@ class OnlineSearchController(
                 query = trimmed,
                 outcomes = outcomes,
                 fingerprint = fingerprint,
-                token = token,
                 limit = limit,
                 selection = selection,
                 selectionKey = selectionKey,
@@ -684,7 +697,6 @@ class OnlineSearchController(
         query: String,
         outcomes: List<Pair<ProductSearchDataSource, Result<ProductSearchOutcome>>>,
         fingerprint: String?,
-        token: Long,
         limit: Int,
         selection: Set<String>,
         selectionKey: String,

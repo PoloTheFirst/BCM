@@ -223,6 +223,36 @@ class OneDriveSessionTest {
         assertFalse("the temporary file never survives", downloader.partFileFor(item).exists())
     }
 
+    @Test fun signedInImportsSeparateProvidersAccountsAndItemsWithIdenticalBytes() = runBlocking {
+        source.content = workbookBytes()
+        val local = (library.import(source.content.inputStream(), "Original.xlsx")
+            as com.bookcovermatcher.data.ImportResult.Added).workbook
+        val drive = (library.saveRecordCopy(source.content.inputStream(), "Drive.xlsx")
+            as com.bookcovermatcher.data.ImportResult.Added).workbook
+        val google = library.setRemote(drive.id, com.bookcovermatcher.data.RemoteOrigin(
+            item.id, accountKey = "picker:file"), WorkbookOrigin.GOOGLE_DRIVE)!!
+        var account = SourceAccount("microsoft:first", "First")
+        val linked = OneDriveSession(source, monitor, library, downloader, account = { account })
+        suspend fun save(id: String) = linked.importItem(item.copy(id = id)) as OneDriveImportOutcome.Imported
+        val first = save(item.id)
+        assertFalse(first.alreadySaved)
+        assertEquals(account.key, library.byId(first.workbookId)?.remote?.accountKey)
+        assertTrue(save(item.id).alreadySaved)
+        val second = save("another")
+        assertFalse(second.alreadySaved)
+        assertEquals("another", library.byId(second.workbookId)?.remote?.itemId)
+        account = SourceAccount("microsoft:second", "First")
+        val third = save(item.id)
+        assertFalse(third.alreadySaved)
+        assertEquals(account.key, library.byId(third.workbookId)?.remote?.accountKey)
+        assertEquals(third.workbookId, save(item.id).workbookId)
+        val restored = WorkbookLibrary(dir)
+        assertEquals(5, restored.list().size)
+        assertEquals(local, restored.byId(local.id))
+        assertEquals(google, restored.byId(google.id))
+        assertEquals("microsoft:first", restored.byId(first.workbookId)?.remote?.accountKey)
+    }
+
     @Test fun aLocallyImportedWorkbookKeepsItsOriginalProvenance() = runBlocking {
         val bytes = workbookBytes()
         val local = (library.import(bytes.inputStream(), "covers.xlsx", now = 100L)

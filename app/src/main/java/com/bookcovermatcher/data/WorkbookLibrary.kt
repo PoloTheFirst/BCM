@@ -163,6 +163,29 @@ class WorkbookLibrary(private val dir: File) {
 
     fun fileOf(entry: SavedWorkbook): File = File(dir, entry.fileName)
 
+    /** An index match alone cannot tell whether the stored copy is still intact. Call on IO. */
+    internal fun hasVerifiedCopy(entry: SavedWorkbook): Boolean {
+        val file = fileOf(entry)
+        if (!file.isFile || file.length() != entry.sizeBytes) return false
+        val digest = MessageDigest.getInstance("SHA-256")
+        return try {
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                var remaining = entry.sizeBytes
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    remaining -= count
+                    if (remaining < 0) return false
+                    digest.update(buffer, 0, count)
+                }
+                remaining == 0L && digest.digest().joinToString("") { "%02x".format(it) } == entry.sha256
+            }
+        } catch (_: java.io.IOException) {
+            false
+        }
+    }
+
     /**
      * Copies [input] into app storage and records it.
      *
@@ -176,6 +199,56 @@ class WorkbookLibrary(private val dir: File) {
         originalName: String,
         now: Long = System.currentTimeMillis(),
         origin: WorkbookOrigin = WorkbookOrigin.LOCAL,
+    ): ImportResult = store(input, originalName, now, origin, reuseExisting = true)
+
+    /** A writable source is part of the identity. Record the binding and bytes in one index write. */
+    @Synchronized
+    internal fun importLinked(
+        input: InputStream,
+        name: String,
+        now: Long,
+        origin: WorkbookOrigin,
+        remote: RemoteOrigin,
+    ): ImportResult {
+        if (origin == WorkbookOrigin.LOCAL || remote.itemId.isBlank() || remote.accountKey.isNullOrBlank())
+            return ImportResult.Rejected("Choose a file from an authorized cloud source.")
+        return store(input, name, now, origin, reuseExisting = true, linked = remote)
+    }
+
+    @Synchronized
+    internal fun importDocument(input: InputStream, name: String, document: LocalOrigin): ImportResult =
+        store(input, name, System.currentTimeMillis(), WorkbookOrigin.LOCAL, reuseExisting = true, document = document)
+
+    /** Add record promises a new, unlinked file, even if these bytes already have an index entry. */
+    @Synchronized
+    fun saveRecordCopy(input: InputStream, name: String): ImportResult =
+        store(input, name, System.currentTimeMillis(), WorkbookOrigin.LOCAL, reuseExisting = false)
+
+    /**
+     * The staged bytes already match this entry's digest, size and source. Restore only a
+     * missing managed file. Never replace a damaged copy or trust a path from a broken index.
+     */
+    private fun restoreMissingCopy(entry: SavedWorkbook, staged: File, format: String): Boolean {
+        if (entry.format != format || entry.fileName != "${entry.id}.$format" ||
+            !entry.id.matches(Regex("[0-9a-f]{12}(-[0-9]+)?"))) return false
+        val target = fileOf(entry)
+        if (target.exists()) return false
+        return try {
+            java.nio.file.Files.move(staged.toPath(), target.toPath())
+            true
+        } catch (_: java.io.IOException) {
+            false
+        }
+    }
+
+    private fun store(
+        input: InputStream,
+        originalName: String,
+        now: Long,
+        origin: WorkbookOrigin,
+        reuseExisting: Boolean,
+        linked: RemoteOrigin? = null,
+        document: LocalOrigin? = null,
     ): ImportResult {
         val cleanName = originalName.substringAfterLast('/').substringAfterLast('\\').trim()
         val format = cleanName.substringAfterLast('.', "").lowercase()
@@ -220,9 +293,20 @@ class WorkbookLibrary(private val dir: File) {
 
         val sha = digest.digest().joinToString("") { "%02x".format(it) }
         val existing = readAll()
-        existing.firstOrNull { it.sha256 == sha }?.let { same ->
-            tmp.delete()
-            return ImportResult.AlreadySaved(same)
+        if (reuseExisting) {
+            existing.firstOrNull { entry ->
+                entry.sha256 == sha && entry.sizeBytes == total &&
+                    (document == null || (entry.origin == WorkbookOrigin.LOCAL && entry.remote == null &&
+                        entry.local != null && (entry.local.uri == document.uri || !document.retained) &&
+                        entry.local.retained == document.retained && entry.format == format)) &&
+                    (linked == null || (entry.origin == origin && entry.remote != null &&
+                        entry.remote.itemId == linked.itemId && entry.remote.accountKey == linked.accountKey &&
+                        entry.format == format)) &&
+                    (hasVerifiedCopy(entry) || restoreMissingCopy(entry, tmp, format))
+            }?.let { same ->
+                tmp.delete()
+                return ImportResult.AlreadySaved(same)
+            }
         }
 
         val id = uniqueId(sha, existing)
@@ -249,6 +333,8 @@ class WorkbookLibrary(private val dir: File) {
             lastOpenedAt = null,
             pinned = false,
             origin = origin,
+            remote = linked,
+            local = document,
         )
         val next = existing + entry
         if (!writeAll(next)) {
@@ -369,6 +455,21 @@ class WorkbookLibrary(private val dir: File) {
         return if (writeAll(list.toMutableList().also { it[index] = updated })) updated else null
     }
 
+    /** Explicit re-link only. Preserve any intervening edits and reject stale checks or lost grants. */
+    @Synchronized
+    internal fun relinkDocument(expected: SavedWorkbook, source: LocalOrigin, verifiedHash: String): SavedWorkbook? {
+        if (!source.retained || !source.uri.startsWith("content://") || expected.sha256 != verifiedHash) return null
+        if (expected.origin != WorkbookOrigin.LOCAL && expected.origin != WorkbookOrigin.GOOGLE_DRIVE) return null
+        val list = readAll()
+        val index = list.indexOfFirst { it.id == expected.id }
+        if (index < 0) return null
+        val current = list[index]
+        if (current.sha256 != verifiedHash || current.origin != expected.origin ||
+            current.remote != expected.remote || current.local != expected.local || !hasVerifiedCopy(current)) return null
+        val updated = current.copy(origin = WorkbookOrigin.LOCAL, remote = null, local = source)
+        return if (writeAll(list.toMutableList().also { it[index] = updated })) updated else null
+    }
+
     // ---------------------------------------------------------------------------------------------
 
     /**
@@ -399,6 +500,20 @@ class WorkbookLibrary(private val dir: File) {
         newBytes: File,
         remote: RemoteOrigin,
         provider: WorkbookOrigin = WorkbookOrigin.ONEDRIVE,
+    ): ReplaceResult = installRevision(id, newBytes, remote, provider)
+
+    @Synchronized
+    internal fun replaceDocument(source: SavedWorkbook, output: File): ReplaceResult {
+        val current = byId(source.id) ?: return ReplaceResult.NotFound
+        if (source.origin != WorkbookOrigin.LOCAL || current.origin != source.origin ||
+            current.remote != null || source.remote != null || source.local?.retained != true ||
+            current.local != source.local || current.fileName != source.fileName || current.sha256 != source.sha256)
+            return ReplaceResult.Rejected("The original changed. Reopen the workbook.")
+        return installRevision(source.id, output, null, WorkbookOrigin.LOCAL)
+    }
+
+    private fun installRevision(
+        id: String, newBytes: File, remote: RemoteOrigin?, provider: WorkbookOrigin,
     ): ReplaceResult {
         val list = readAll()
         val index = list.indexOfFirst { it.id == id }

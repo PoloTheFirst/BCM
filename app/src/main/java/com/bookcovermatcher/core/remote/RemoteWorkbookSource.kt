@@ -4,33 +4,8 @@ package com.bookcovermatcher.core.remote
 
 import java.io.OutputStream
 
-/**
- * The app's only door to OneDrive (v2.6.0-dev.1 Phase 3).
- *
- * Everything above this interface — the library, the import flow, the rescan check — talks to
- * [RemoteWorkbookSource], never to Microsoft Graph. That is what makes the whole feature testable
- * against a fake, and what keeps Graph's request plumbing (URLs, headers, ETags, redirects) inside one
- * implementation instead of leaking into the app.
- *
- * **Read-only by construction.** There is no upload, update, move, copy or delete member, and there
- * must never be one: this release imports a copy and refreshes it, and never modifies the OneDrive
- * original. A test asserts the absence, so adding a write member fails the suite rather than passing
- * review unnoticed.
- *
- * Every member reports failure as a [RemoteFailure] instead of throwing, because "the workbook is gone
- * from OneDrive" and "the phone is offline" need different sentences and different recovery.
- */
-interface RemoteWorkbookSource {
-
-    /**
-     * Lists one folder of the signed-in account's OneDrive, one page at a time.
-     *
-     * [folderId] is `null` for the drive root. [pageToken] is the `nextPageToken` of a previous page;
-     * an implementation must validate it before use (it comes from the server, so it is input, not
-     * configuration).
-     */
-    suspend fun listFolder(folderId: String?, pageToken: String? = null): RemoteResult<RemoteListing>
-
+/** The operations shared by file grants and browsable cloud sources. */
+interface RemoteFileSource {
     /** Reads the metadata of one item, to decide whether the saved copy is still current. */
     suspend fun probe(itemId: String): RemoteResult<RemoteState>
 
@@ -46,4 +21,10 @@ interface RemoteWorkbookSource {
         sink: OutputStream,
         onProgress: (DownloadProgress) -> Unit = {},
     ): DownloadOutcome
+}
+
+/** OneDrive can additionally list folders. A Google Picker grant has no browsing API. */
+interface RemoteWorkbookSource : RemoteFileSource {
+    /** A null folder identifies the root. Validate any opaque page token before use. */
+    suspend fun listFolder(folderId: String?, pageToken: String? = null): RemoteResult<RemoteListing>
 }

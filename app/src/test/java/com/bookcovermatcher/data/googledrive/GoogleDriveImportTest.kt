@@ -39,23 +39,6 @@ class GoogleDriveImportTest {
         assertNull(GoogleDriveFiles.item(metadata("book.xlsx") + ("trashed" to true)))
     }
 
-    @Test fun emptyFilteredPageStillRetainsNextToken() {
-        val page = GoogleDriveFiles.listing(mapOf("files" to listOf(metadata("notes.txt")), "nextPageToken" to "a+/opaque="), null)
-        assertTrue(page.files.isEmpty())
-        assertEquals("a+/opaque=", page.nextPageToken)
-    }
-
-    @Test fun paginationDeduplicatesIdsAndNavigationUsesIdsNotNames() {
-        val folder = RemoteItem("folder-id", "A/B", true)
-        val first = GoogleDriveNavigation.withFirstPage(GoogleDriveBrowse.root(), listOf(folder), emptyList(), "next")
-        val next = GoogleDriveNavigation.withNextPage(first, listOf(folder), emptyList(), null)
-        assertEquals(1, next.folders.size)
-        val child = GoogleDriveNavigation.into(next, folder)
-        assertEquals("folder-id", child.folderId)
-        assertEquals("A/B", child.folderName)
-        assertTrue(GoogleDriveNavigation.up(child).atRoot)
-    }
-
     private fun workbook(): ByteArray {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
@@ -101,7 +84,9 @@ class GoogleDriveImportTest {
             val source = FakeRemoteWorkbookSource().apply { content = bytes }
             val session = GoogleDriveSession(source, FakeConnectivityMonitor(true), library, SafeWorkbookDownload(dir))
             val imported = session.importItem(RemoteItem("same-id", "google.xlsx", false)) as GoogleDriveImportOutcome.Imported
-            assertTrue(imported.alreadySaved)
+            assertFalse(imported.alreadySaved)
+            assertNotEquals(added.id, imported.workbookId)
+            assertTrue(SelectedDriveFile.isPickerLink(library.byId(imported.workbookId)!!))
             assertEquals(before, library.byId(added.id))
         } finally { dir.deleteRecursively() }
     }

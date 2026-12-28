@@ -1,0 +1,425 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package com.bookcovermatcher
+
+import android.app.Activity
+import android.content.Context
+import com.bookcovermatcher.core.remote.AccessToken
+import com.bookcovermatcher.core.remote.TokenResult
+import com.bookcovermatcher.data.DocumentRecordSync
+import com.bookcovermatcher.data.CloudRecordSync
+import com.bookcovermatcher.data.WorkbookOrigin
+import com.bookcovermatcher.data.auth.BrowserAuthSessions
+import com.bookcovermatcher.data.canUpdateCloud
+import android.net.Uri
+import com.bookcovermatcher.core.Config
+import com.bookcovermatcher.core.excel.RecordIssue
+import com.bookcovermatcher.core.excel.RecordSheet
+import com.bookcovermatcher.core.excel.WorkbookRecordWriter
+import com.bookcovermatcher.data.ImportResult
+import com.bookcovermatcher.data.SavedWorkbook
+import com.bookcovermatcher.data.StagedWorkbook
+import com.bookcovermatcher.data.WorkbookLibrary
+import com.bookcovermatcher.vision.AndroidImageCodec
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal data class ExistingRecordDraft(
+    val original: Map<Int, String>,
+    val values: Map<Int, String> = original,
+) {
+    fun revised(column: Int) = values[column].orEmpty().trim().replace("\r\n", "\n").replace('\r', '\n')
+    fun changed(column: Int) = original[column].orEmpty() != revised(column)
+}
+
+/** Draft fields and the cover snapshot live in the ViewModel, never in a Bundle or a log. */
+internal data class WorkbookRecordUi(
+    val source: StagedWorkbook,
+    val copyName: String,
+    val sheets: List<RecordSheet> = emptyList(),
+    val selected: Int = 0,
+    val drafts: Map<Int, Map<Int, String>> = emptyMap(),
+    val initialValues: Map<Int, Map<Int, String>> = emptyMap(),
+    val linked: SavedWorkbook? = null,
+    val expansionAccepted: Boolean = false,
+    val cloudReview: Boolean = false,
+    val scanNext: Boolean = false,
+    val confirmSingleSheet: Boolean = false,
+    val editRow: Int? = null,
+    val rowDrafts: Map<Pair<Int, Int>, ExistingRecordDraft> = emptyMap(),
+    val reviewing: Boolean = false,
+    val coverEdited: Boolean = false,
+    val cover: ByteArray?,
+    val progress: String? = "Reading worksheet headings…",
+    val error: String? = null,
+    val edited: Boolean = false,
+) {
+    val sheet get() = sheets.getOrNull(selected)
+    val includedCells: Map<String, String> get() {
+        val target = sheet ?: return emptyMap()
+        if (editRow != null) return emptyMap()
+        return target.includedCells + target.includedCovers.associateWith { "Existing cover note · kept in place" }
+    }
+    val expansionReady get() = includedCells.isEmpty() || expansionAccepted
+    val appendProblem get() = if (editRow == null) sheet?.appendProblem else null
+    val activeEdit get() = editRow?.let { rowDrafts[selected to it] }
+    val values get() = if (editRow == null) drafts[selected].orEmpty() else activeEdit?.values.orEmpty()
+    val provider get() = when (linked?.origin) {
+        WorkbookOrigin.GOOGLE_DRIVE -> "Google Drive"
+        WorkbookOrigin.ONEDRIVE -> "OneDrive"
+        WorkbookOrigin.LOCAL -> "original file"
+        else -> null
+    }
+    val suggestions get() = initialValues[selected].orEmpty().filter { (column, _) ->
+        editRow != null && values[column].isNullOrBlank() && activeEdit?.original?.get(column).isNullOrBlank()
+    }
+    val busy get() = progress != null
+    val otherEditedSheets: List<String> get() = buildList {
+        for (index in sheets.indices) {
+            if (index == selected && editRow == null) continue
+            if (drafts[index].orEmpty().filterValues { it.isNotEmpty() } != initialValues[index].orEmpty())
+                add(sheets[index].sheet.name)
+        }
+        if (editRow != null && coverEdited) add("new record cover")
+        for ((key, draft) in rowDrafts) {
+            val (index, row) = key
+            if (index == selected && editRow == row) continue
+            if (draft.values.keys.any(draft::changed)) add("${sheets[index].sheet.name} · Row ${row + 1}")
+        }
+    }
+
+    fun chooseRow(row: Int): WorkbookRecordUi {
+        val target = sheet ?: throw RecordIssue("This worksheet cannot be edited.")
+        val key = selected to row
+        val retained = if (key in rowDrafts) rowDrafts
+            else rowDrafts + (key to ExistingRecordDraft(target.existingValues(row)))
+        return copy(editRow = row, expansionAccepted = false, rowDrafts = retained, scanNext = false, reviewing = false, error = null)
+    }
+}
+
+/** Copy and cloud updates are separate actions. Only a reviewed cloud update can obtain a write grant. */
+internal class WorkbookRecordController(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val library: WorkbookLibrary,
+    private val onSaved: (SavedWorkbook, RecordSheet, String, Boolean) -> Unit,
+) {
+    private val state = MutableStateFlow<WorkbookRecordUi?>(null)
+    val ui = state.asStateFlow()
+
+    fun open(
+        source: StagedWorkbook,
+        format: String,
+        selectedSheet: String?,
+        photo: ByteArray?,
+        title: String?,
+        author: String?,
+        circle: String?,
+        url: String?,
+        editRow: Int? = null,
+        identifier: String? = null,
+        price: String? = null,
+        publisher: String? = null,
+    ) {
+        if (state.value != null) return
+        val initial = WorkbookRecordUi(source, "", cover = photo, editRow = editRow)
+        state.value = initial
+        scope.launch {
+            try {
+                val (sheets, name, linked) = withContext(Dispatchers.IO) {
+                    val candidate = source.entryId?.let(library::byId)?.takeIf {
+                        it.sha256 == source.sha256 && (it.canUpdateCloud() || DocumentRecordSync(context, library).supported(it))
+                    }
+                    val sheets = WorkbookRecordWriter.inspect(source.file)
+                    val ext = if (format.equals("xlsm", true)) "xlsm" else "xlsx"
+                    val stem = source.displayName.substringBeforeLast('.').trim()
+                        .replace(Regex(""" · copy \d+$"""), "").ifBlank { "Books" }
+                    val names = library.list().map { it.displayName }.toSet() + source.displayName
+                    Triple(sheets, generateSequence(1) { it + 1 }.map { "$stem · copy $it.$ext" }.first { it !in names }, candidate)
+                }
+                val drafts = sheets.indices.associateWith { sheets[it].initialValues(title, author, circle, url, identifier, price, publisher) }
+                // The viewer's “all sheets” filter is unambiguous only for a single editable sheet.
+                val index = if (selectedSheet == null && sheets.size == 1) 0
+                    else sheets.indexOfFirst { it.sheet.name == selectedSheet }
+                if (editRow != null && index < 0) throw RecordIssue("This worksheet cannot be edited. Reopen the workbook.")
+                val draft = initial.copy(
+                    copyName = name,
+                    linked = linked,
+                    scanNext = linked != null && editRow == null && photo != null && reuse(linked) != null,
+                    sheets = sheets,
+                    drafts = drafts,
+                    initialValues = drafts,
+                    selected = if (index >= 0) index else sheets.indexOfFirst {
+                        it.bounds != null && it.title != null
+                    }.takeIf { it >= 0 } ?: sheets.indexOfFirst { it.title != null }.coerceAtLeast(0),
+                    progress = null,
+                )
+                if (state.value === initial) state.value = if (editRow == null) draft else draft.chooseRow(editRow)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (state.value === initial) failed(initial, e, "Could not read the worksheet. Reopen the workbook and try again.") }
+        }
+    }
+
+    fun close() {
+        if (state.value?.busy != true || state.value?.sheet == null) state.value = null
+    }
+
+    private fun edit(change: (WorkbookRecordUi) -> WorkbookRecordUi) {
+        val current = state.value ?: return
+        if (!current.busy) state.value = change(current).copy(error = null)
+    }
+
+    fun select(index: Int) = edit { it.copy(selected = index, expansionAccepted = false, editRow = null, reviewing = false) }
+    fun selectRow(row: Int) = edit { it.chooseRow(row) }
+    fun change(column: Int, value: String) = edit {
+        val updated = it.values + (column to value)
+        val row = it.editRow
+        if (row == null) it.copy(drafts = it.drafts + (it.selected to updated), edited = true)
+        else {
+            val draft = requireNotNull(it.activeEdit).copy(values = updated)
+            it.copy(rowDrafts = it.rowDrafts + ((it.selected to row) to draft), edited = true, reviewing = false)
+        }
+    }
+    fun removePhoto() = edit { it.copy(cover = null, edited = true, coverEdited = true) }
+    fun pickerUnavailable() {
+        state.value = state.value?.copy(error = "Photo picker unavailable. You can save without a cover.")
+    }
+
+    fun pick(uri: Uri) {
+        val current = state.value?.takeUnless { it.busy || it.editRow != null } ?: return
+        state.value = current.copy(progress = "Preparing cover…", error = null)
+        scope.launch {
+            try {
+                val jpeg = withContext(Dispatchers.IO) {
+                    require(uri.scheme == "content")
+                    val bytes = ByteArrayOutputStream()
+                    requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val size = input.read(buf)
+                            if (size < 0) break
+                            if (bytes.size() + size > 16 * 1024 * 1024) throw RecordIssue("Choose a cover under 16 MB.")
+                            bytes.write(buf, 0, size)
+                        }
+                    }
+                    val codec = AndroidImageCodec()
+                    val image = requireNotNull(codec.decodePhoto(bytes.toByteArray(), Config.MAX_IMAGE_DECODE))
+                    codec.encodeJpeg(image, Config.MAX_IMAGE_DECODE)
+                }
+                state.value = current.copy(cover = jpeg, edited = true, coverEdited = true, error = null)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { failed(current, e, "Could not read this photo. Choose another one.") }
+        }
+    }
+
+    fun acceptExpansion(accepted: Boolean) = edit {
+        if ((it.cloudReview || it.confirmSingleSheet) && it.includedCells.isNotEmpty())
+            it.copy(expansionAccepted = accepted) else it
+    }
+
+    fun keepEditing() = edit { it.copy(expansionAccepted = false, confirmSingleSheet = false, reviewing = false, cloudReview = false) }
+
+    fun fillEmpty() {
+        state.value?.suggestions?.forEach { (column, value) -> change(column, value) }
+    }
+
+    fun scanNext(enabled: Boolean) = edit { it.copy(scanNext = enabled) }
+
+    fun reviewCloud() {
+        val current = state.value?.takeUnless { it.busy } ?: return
+        val sheet = current.sheet ?: return
+        if (current.linked == null) return
+        val error = current.appendProblem ?: sheet.validate(current.values) ?: current.activeEdit?.let { draft ->
+            if (draft.values.keys.none(draft::changed)) "Change at least one field before saving." else null
+        }
+        state.value = current.copy(expansionAccepted = false, cloudReview = error == null, error = error)
+    }
+
+    private var awaiting: WorkbookRecordUi? = null
+
+    // A scan session may reuse the grant for this exact binding. No refresh, disk, UI state or logs.
+    private class ScanGrant(
+        val id: String, val item: String, val account: String, val token: AccessToken,
+        val valid: () -> Boolean, val until: Long,
+    )
+    private var grant: ScanGrant? = null
+    private var expiry: kotlinx.coroutines.Job? = null
+    fun forgetAccess() {
+        grant = null
+        expiry?.cancel()
+        expiry = null
+    }
+
+    private fun reuse(source: SavedWorkbook): ScanGrant? {
+        val active = grant ?: return null
+        if (active.id == source.id && active.item == source.remote?.itemId &&
+            active.account == source.remote.accountKey && active.valid() &&
+            android.os.SystemClock.elapsedRealtime() < active.until) return active
+        forgetAccess()
+        return null
+    }
+
+    fun requestUpdate(activity: Activity?, google: (SavedWorkbook) -> Unit) {
+        val current = state.value?.takeIf { it.cloudReview && it.expansionReady && it.appendProblem == null && !it.busy } ?: return
+        val source = current.linked ?: return
+        if (source.origin == WorkbookOrigin.LOCAL) {
+            forgetAccess()
+            persist(current.copy(cloudReview = false), null, document = true) { true }
+            return
+        }
+        val link = source.remote ?: return
+        val pending = current.copy(progress = "Waiting for ${current.provider}…", cloudReview = false)
+        state.value = pending
+        awaiting = pending
+        val retained = reuse(source)
+        if (retained != null) {
+            authorized(pending, retained.token, retained.valid)
+            return
+        }
+        val generation = BrowserAuthSessions.microsoft.generation
+        if (source.origin == WorkbookOrigin.GOOGLE_DRIVE) {
+            google(source)
+        } else scope.launch {
+            val grant = try {
+                if (activity != null && link.accountKey != null)
+                    BrowserAuthSessions.authorizeOneDriveWrite(activity, link.accountKey) else null
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { null }
+            if (awaiting !== pending) return@launch
+            if (grant is TokenResult.Success && BrowserAuthSessions.microsoft.generation == generation)
+                authorized(pending, grant.token) { BrowserAuthSessions.microsoft.generation == generation }
+            else authorizationFailed("OneDrive access wasn’t confirmed. Use the original account with write permission.")
+        }
+    }
+
+    fun googleAuthorized(fileId: String, token: String) {
+        val pending = awaiting ?: return
+        if (pending.linked?.origin != WorkbookOrigin.GOOGLE_DRIVE || pending.linked.remote?.itemId != fileId) {
+            authorizationFailed()
+            return
+        }
+        authorized(pending, AccessToken.of(token)) { true }
+    }
+
+    fun authorizationFailed(reason: String? = null) {
+        val pending = awaiting ?: return
+        awaiting = null
+        if (state.value === pending) state.value = pending.copy(progress = null,
+            error = reason ?: "Authorization cancelled. Your form is still here.")
+    }
+
+    private fun authorized(pending: WorkbookRecordUi, token: AccessToken, valid: () -> Boolean) {
+        if (state.value !== pending || awaiting !== pending) return
+        awaiting = null
+        val source = requireNotNull(pending.linked)
+        val link = requireNotNull(source.remote)
+        if (pending.scanNext && grant == null) {
+            val active = ScanGrant(source.id, link.itemId, requireNotNull(link.accountKey), token, valid,
+                android.os.SystemClock.elapsedRealtime() + 600_000L)
+            grant = active
+            expiry = scope.launch {
+                kotlinx.coroutines.delay(600_000L)
+                grant = null
+            }
+        } else if (!pending.scanNext) forgetAccess()
+        persist(pending, token, valid = valid)
+    }
+
+    fun save(discardOthers: Boolean = false) {
+        val current = state.value?.takeUnless { it.busy } ?: return
+        val target = current.sheet ?: return
+        (current.appendProblem ?: target.validate(current.values))?.let {
+            state.value = current.copy(error = it)
+            return
+        }
+        val row = current.editRow
+        if (row != null && !current.reviewing) {
+            val draft = current.activeEdit ?: return
+            state.value = if (draft.values.keys.none(draft::changed))
+                current.copy(error = "Change at least one field before saving.")
+            else current.copy(reviewing = true, error = null)
+            return
+        }
+        if (!current.expansionReady || (!discardOthers && current.otherEditedSheets.isNotEmpty())) {
+            state.value = current.copy(confirmSingleSheet = true)
+            return
+        }
+        persist(current, null) { false }
+    }
+
+    private fun persist(current: WorkbookRecordUi, token: AccessToken?, document: Boolean = false, valid: () -> Boolean) {
+        val row = current.editRow
+        val target = current.sheet ?: return
+        val progress = if (token == null && !document) "Verifying and saving copy…" else "Checking and updating ${current.provider}…"
+        state.value = current.copy(progress = progress, error = null, confirmSingleSheet = false, reviewing = false)
+        scope.launch {
+            val entry = try {
+                withContext(Dispatchers.IO) {
+                    val output = File.createTempFile("record-", ".tmp", context.cacheDir)
+                    try {
+                        if (row == null) {
+                            WorkbookRecordWriter.append(current.source.file, current.source.sha256, output, target, current.values,
+                                current.cover, includeExisting = current.expansionAccepted)
+                        } else {
+                            WorkbookRecordWriter.update(current.source.file, current.source.sha256, output, target, row, current.values)
+                        }
+                        if (document) {
+                            DocumentRecordSync(context, library).update(requireNotNull(current.linked), output)
+                        } else if (token != null) {
+                            CloudRecordSync(library).update(requireNotNull(current.linked), output, token, valid)
+                        } else when (val result = output.inputStream().use { library.saveRecordCopy(it, current.copyName) }) {
+                            is ImportResult.Added -> result.workbook
+                            is ImportResult.AlreadySaved -> throw RecordIssue("Could not create an independent copy.")
+                            is ImportResult.Rejected -> throw RecordIssue(result.message)
+                        }
+                    } finally {
+                        output.delete()
+                    }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                forgetAccess()
+                failed(current, e, if (token != null || document) "Could not confirm the update. Check the original before retrying."
+                    else "Could not save the copy. Check storage and workbook permissions, then retry.")
+                return@launch
+            }
+            state.value = null
+            val query = target.title?.let { current.values[it.column] } ?: current.values.values.first { it.isNotBlank() }
+            onSaved(entry, if (row == null) target else target.copy(row = row), query.trim().take(120), (token != null || document) && current.scanNext)
+        }
+    }
+
+    private fun failed(previous: WorkbookRecordUi, error: Exception, fallback: String) {
+        state.value = previous.copy(progress = null, expansionAccepted = false, confirmSingleSheet = false, reviewing = false, error = (error as? RecordIssue)?.message ?: fallback)
+    }
+
+    private val exportState = MutableStateFlow<String?>(null)
+    val exportStatus = exportState.asStateFlow()
+
+    fun export(id: String, sha256: String, destination: Uri) {
+        exportState.value = "Exporting workbook…"
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    require(destination.scheme == "content" && destination.authority != "${context.packageName}.files")
+                    val entry = requireNotNull(library.byId(id))
+                    require(entry.sha256 == sha256 && entry.local?.uri != destination.toString())
+                    library.fileOf(entry).inputStream().use { source ->
+                        requireNotNull(context.contentResolver.openOutputStream(destination, "wt")).use { source.copyTo(it) }
+                    }
+                }
+                exportState.value = "Workbook exported."
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { exportState.value = "Export failed. Choose another location. Your saved copy is intact." }
+        }
+    }
+
+    fun clearExportStatus() { exportState.value = null }
+}

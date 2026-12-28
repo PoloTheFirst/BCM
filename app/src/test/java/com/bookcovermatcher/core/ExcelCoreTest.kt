@@ -12,6 +12,7 @@ import com.bookcovermatcher.core.excel.ZipPaths
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -48,7 +49,7 @@ class CellRangeTest {
         assertFalse(r.contains(0, 1)); assertFalse(r.contains(1, 3))
     }
 
-    @Test fun rejectsMalformedInputWithTheV1Message() {
+    @Test fun malformedRangeKeepsV1Error() {
         for (bad in listOf("", "A1", "A1:B", "A1-B20", "1:2", "A1:B2:C3", "A1:B99999999999999999999")) {
             try {
                 CellRange.parse(bad)
@@ -223,6 +224,57 @@ class WorkbookImageExtractorTest {
         val out = WorkbookImageExtractor.extractAll(zip, CellRange.parse("A1:B20"), true, ::decode)
         assertEquals(listOf("A1" to "ONE", "B2" to "TWO"), out.map { it.cell to it.payload })
         assertTrue(out.all { it.source == ImageSource.FLOATING })
+    }
+
+    @Test fun prefixedSheetsAndRelationshipsResolveAbsoluteAndRelativeCoverParts() {
+        val office = TestWorkbooks.R_NS
+        fun relationship(id: String, kind: String, target: String) = """
+            <p:Relationships xmlns:p="${TestWorkbooks.RELS_NS}">
+              <p:Relationship Target='$target' Id='$id' Type='$office/$kind'/>
+            </p:Relationships>""".toByteArray()
+        for ((sheet, rel) in listOf("x" to "r", "spreadsheet" to "office")) {
+            val parts = workbookParts(anchors(one(128, 3, "cover")), "")
+            parts["xl/workbook.xml"] = """
+                <$sheet:workbook xmlns:$sheet="${TestWorkbooks.MAIN_NS}"><$sheet:sheets>
+                  <$sheet:sheet name="LIST" sheetId="1" $rel:id="first" xmlns:$rel="$office"/>
+                </$sheet:sheets></$sheet:workbook>""".toByteArray()
+            parts["xl/_rels/workbook.xml.rels"] = relationship("first", "worksheet",
+                if (sheet == "x") "/xl/worksheets/sheet1.xml" else "worksheets/sheet1.xml")
+            parts["xl/worksheets/_rels/sheet1.xml.rels"] = relationship("rId1", "drawing", "/xl/drawings/drawing1.xml")
+            parts["xl/drawings/_rels/drawing1.xml.rels"] = relationship("cover", "image", "../media/one.png")
+            parts["xl/drawings/vmlDrawing1.vml"] = vml(vmlShape(129, 3, fillRel("note"))).toByteArray()
+            parts["xl/drawings/_rels/vmlDrawing1.vml.rels"] = relationship("note", "image", "/xl/media/two.png")
+            val zip = MapZipSource(parts)
+            assertEquals("xl/worksheets/sheet1.xml", WorkbookImageExtractor.firstWorksheetPath(zip))
+            WorkbookImageExtractor.requireWorkbook(zip)
+            val covers = WorkbookImageExtractor.extractAll(zip, CellRange.parse("D129:D130"), true, ::decode)
+            assertEquals(listOf("D129" to "ONE", "D130" to "TWO"), covers.map { it.cell to it.payload })
+            assertEquals(listOf(ImageSource.FLOATING, ImageSource.COMMENT_FILL), covers.map { it.source })
+        }
+    }
+
+    @Test fun externalMissingAndNonWorksheetPartsDoNotQualifyEvenWhenOtherSheetFilesExist() {
+        for ((kind, target, mode) in listOf(
+            Triple("worksheet", "worksheets/sheet1.xml", "External"),
+            Triple("worksheet", "/xl/worksheets/missing.xml", "Internal"),
+            Triple("chartsheet", "worksheets/sheet1.xml", "Internal"),
+        )) {
+            val parts = workbookParts("", "")
+            parts["xl/workbook.xml"] = TestWorkbooks.workbook("LIST" to 1).toByteArray()
+            parts["xl/_rels/workbook.xml.rels"] = """<Relationships xmlns="${TestWorkbooks.RELS_NS}">
+                <Relationship Id="rId1" Type="${TestWorkbooks.R_NS}/$kind" Target="$target" TargetMode="$mode"/>
+                </Relationships>""".toByteArray()
+            val zip = MapZipSource(parts)
+            assertNull(WorkbookImageExtractor.firstWorksheetPath(zip))
+            assertThrows(IllegalStateException::class.java) { WorkbookImageExtractor.requireWorkbook(zip) }
+        }
+    }
+
+    @Test fun externallyMarkedCoverIsIgnoredEvenIfTheSameFilenameIsInsideThePackage() {
+        val parts = workbookParts(anchors(one(0, 0, "rId1")), rels("rId1" to "../media/one.png")
+            .replace("Target=", "TargetMode=\"External\" Target="))
+        val covers = WorkbookImageExtractor.extractAll(MapZipSource(parts), CellRange.parse("A1:A2"), true, ::decode)
+        assertTrue(covers.isEmpty())
     }
 
     @Test fun floatingResultsComeFirstAndWinDuplicateCellsAgainstCommentFills() {

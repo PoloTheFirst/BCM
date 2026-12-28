@@ -279,7 +279,6 @@ data class UiState(
     /** The Saved workbooks library (v2.3.0): app-managed copies, pin/recency, storage sizes. */
     val openWorkbookId: String? = null,
     val sourceChecks: Map<String, com.bookcovermatcher.data.SourceObservation> = emptyMap(),
-    val googleAccount: com.bookcovermatcher.core.remote.SourceAccount? = null,
     val microsoftAccount: com.bookcovermatcher.core.remote.SourceAccount? = null,
     val savedWorkbooks: List<com.bookcovermatcher.data.SavedWorkbook> = emptyList(),
     val libraryOpen: Boolean = false,
@@ -291,7 +290,6 @@ data class UiState(
 
     /** The OneDrive import surface (v2.6.0-dev.1 Phase 4). */
     val oneDrive: OneDriveUi = OneDriveUi(),
-    val googleDrive: GoogleDriveUi = GoogleDriveUi(),
 
     /** The explicit remote check of the open workbook (v2.6.0-dev.1 Phase 5). */
     val remoteUpdate: RemoteUpdateUi = RemoteUpdateUi(),

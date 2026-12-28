@@ -23,9 +23,9 @@
 
 ### Choose a workbook
 
-Start with a local copy. Check the first imported cover before comparing the rest of the collection.
+In this unreleased Play build, open an Excel file from **Google Drive**, **OneDrive**, **Android Files** or **Saved workbooks**. You can do this before setting up the image model.
 
-[Workbook guide →](docs/guides/USER_GUIDE.md)
+[Link a workbook →](docs/guides/USER_GUIDE.md#google-drive-file-selection)
 
 </td>
 <td width="50%" align="center" valign="middle">
@@ -66,8 +66,10 @@ The two editions use the same Android app ID. Back up your data before switching
 ## Quick start
 
 1. Back up your library and check your installed build before choosing an APK.
-2. Open a workbook with cover images and check that the expected rows appear.
+2. Open a workbook with cover images and check that the expected rows appear. In dev.11, choose **Google Drive → Google Picker** for a single Drive workbook or **Android Files** for a document link.
 3. Choose a cover photo, inspect the closest matches and bookmark the correct row.
+
+Keep a backup before editing. In dev.11, you can [save a separate copy or review a linked update](docs/guides/USER_GUIDE.md#update-a-record). Confirming an update sends the whole workbook to its provider.
 
 If Android rejects an update, keep the installed app and its data. Check the signer and version code before switching editions.
 

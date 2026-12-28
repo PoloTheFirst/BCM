@@ -34,15 +34,12 @@
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
 
-        <!--
-          MSAL returns the sign-in response to this activity through a custom-scheme redirect. The
-          scheme, host and path come from the registered Redirect_URL at build time (Gradle manifest
-          placeholders), so no application identifier is hardcoded in this tracked file and the filter
-          can never disagree with the configuration handed to MSAL. Everything else the library needs
-          (its own activities, INTERNET and ACCESS_NETWORK_STATE) arrives through manifest merging.
-        -->
+        <!-- AppAuth's redirect receiver extends AppCompatActivity. Use the same translucent
+             theme as its management activity so a Microsoft callback can reach the session.
+             The registered redirect is supplied through manifest placeholders. -->
         <activity
             android:name="net.openid.appauth.RedirectUriReceiverActivity"
+            android:theme="@style/Theme.AppCompat.Translucent.NoTitleBar"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

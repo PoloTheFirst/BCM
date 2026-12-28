@@ -12,7 +12,6 @@ import androidx.compose.material3.Button
 import com.bookcovermatcher.ui.components.ScreenHeading
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.bookcovermatcher.MainViewModel
+import com.bookcovermatcher.ToastKind
 import com.bookcovermatcher.UiState
 import com.bookcovermatcher.core.format.Formatting
 import com.bookcovermatcher.data.SavedWorkbook
@@ -61,8 +61,9 @@ import java.util.Locale
 @Composable
 fun WorkbookLibraryScreen(ui: UiState, vm: MainViewModel) {
     BackHandler { vm.closeLibrary() }
-    val pickWorkbook = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.importWorkbook(uri)
+    val openDrive = rememberDrivePicker(vm)
+    val pickWorkbook = rememberLauncherForActivityResult(OpenWorkbookDocument) { uri ->
+        if (uri != null) vm.importWorkbook(uri, validateDocument = true)
     }
     var renameId by remember { mutableStateOf<String?>(null) }
     var renameText by remember { mutableStateOf("") }
@@ -89,7 +90,11 @@ fun WorkbookLibraryScreen(ui: UiState, vm: MainViewModel) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { pickWorkbook.launch(arrayOf("*/*")) },
+                        onClick = {
+                            if (!launchWorkbookDocument { pickWorkbook.launch(it) }) {
+                                vm.showToast("Android Files is unavailable. Try Google Picker or OneDrive.", ToastKind.ERR)
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(), enabled = !ui.libraryBusy,
                     ) { Text("Import") }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,15 +107,10 @@ fun WorkbookLibraryScreen(ui: UiState, vm: MainViewModel) {
                             CloudImportLabel("OneDrive", ui.oneDrive.accountLabel, ui.oneDrive.signedIn,
                                 ui.oneDrive.expired, ui.oneDrive.signingIn)
                         }
-                        GradientButton(
-                            onClick = vm::openGoogleDriveBrowser,
-                            colors = Palette.NavyGradient, contentColor = Palette.Text,
-                            modifier = Modifier.weight(1f), contentPadding = 8.dp,
-                            enabled = !ui.libraryBusy,
-                        ) {
-                            CloudImportLabel("Google Drive", ui.googleDrive.accountLabel, ui.googleDrive.signedIn,
-                                ui.googleDrive.expired, ui.googleDrive.signingIn)
-                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = openDrive, modifier = Modifier.weight(1f),
+                            enabled = !ui.libraryBusy && !ui.workbookLoading,
+                        ) { Text("Google Drive") }
                     }
                 }
             }
@@ -177,7 +177,6 @@ fun WorkbookLibraryScreen(ui: UiState, vm: MainViewModel) {
         // The OneDrive import panel (v2.6.0-dev.1 Phase 4). A dialog over this screen, so Back closes it
         // and the library underneath is unchanged.
         OneDriveBrowserDialog(ui, vm)
-        GoogleDriveBrowserDialog(ui, vm)
     }
 }
 

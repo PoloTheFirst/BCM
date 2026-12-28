@@ -36,7 +36,7 @@ Unreleased source changes are tracked separately from GitHub Latest. Use the tag
 <details>
 <summary>Earlier reviews, test scope and outstanding work</summary>
 
-Facts reviewed: 2026-12-24 (Asia/Hong_Kong).
+Facts reviewed: 2026-12-28 (Asia/Hong_Kong).
 
 ### Standard BCM artwork
 
@@ -49,6 +49,10 @@ Unreleased development build 3.0.0-dev.11 (code 2999911). The two Android editio
 ### Published version
 
 GitHub Latest remains v2.7.0. Both editions share the dev.9 preview release. Through dev.9, a separate Plus tag identified the second source commit. Future releases use one shared tag and record the other edition’s commit by SHA.
+
+### Workbook access in BCM dev.11
+
+The unreleased google_play checkout uses Google Picker for a selected Drive file and Android Files for an individual document. Personal OneDrive keeps browser sign-in and requests write consent separately. These changes apply to BCM. Live authorization, policy and licensing review remain open.
 
 ### Earlier snapshot · Configured Android baseline
 
@@ -216,7 +220,7 @@ Both local debug APKs report version 3.0.0-dev.10 and code 2999910. BCM Plus pas
 
 ### Next steps
 
-1. Monitor the OAuth review correspondence; owner-reported status is under review, not approved.
+1. Confirm Google Picker configuration and review the per-file scope before publication. The earlier owner-reported OAuth review is still unconfirmed for this build.
 2. Review the private Play preparation package; confirm account type, app/upload state, countries, pricing and signing setup.
 3. Resolve provider-content/distribution review, reviewer access, Data safety, public URL access and remaining authentication/runtime gates before uploading a final signed AAB. Preserve existing-install compatibility and do not bypass verifyAuthPublicationEligibility.
 4. Review the local distribution split; sign with the existing release key and verify cross-edition updates/data retention on an isolated test installation. Review Chrome Lens data disclosures, saved external links and edition-specific declarations/policies before any publication. See docs/guides/DISTRIBUTION_VARIANTS.md.

@@ -26,6 +26,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,6 +81,15 @@ import com.bookcovermatcher.ui.theme.Palette
  */
 @Composable
 fun AppScreen(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
+    val picker = rememberGooglePicker(vm)
+    androidx.compose.runtime.CompositionLocalProvider(LocalGooglePicker provides picker) {
+        AppContent(vm, lifecycleOwner)
+    }
+}
+
+@Composable
+private fun AppContent(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
+    WorkbookRecordEditor(vm)
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -109,8 +120,9 @@ fun AppScreen(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
     }
 
     // ---- pickers ----
-    val pickWorkbook = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.onWorkbookPicked(uri)
+    val openDrive = rememberDrivePicker(vm)
+    val pickWorkbook = rememberLauncherForActivityResult(OpenWorkbookDocument) { uri ->
+        if (uri != null) vm.importWorkbook(uri, validateDocument = true, activate = true)
     }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.onImagePicked(uri)
@@ -139,7 +151,12 @@ fun AppScreen(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
             }
         },
         onRestart = { ensureCamera(false) },
-        onPickWorkbook = { pickWorkbook.launch(arrayOf("*/*")) },
+        onPickDrive = openDrive,
+        onPickWorkbook = {
+            if (!launchWorkbookDocument { pickWorkbook.launch(it) }) {
+                vm.showToast("Android Files is unavailable. Try Google Picker or OneDrive.", ToastKind.ERR)
+            }
+        },
         onPickImage = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         // Catalogue links go to the system browser: the app never renders third-party pages.
         onOpenUrl = { url -> openExternal(context, url, vm) },
@@ -170,6 +187,8 @@ fun AppScreen(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
                             AppTab.HOME -> ScreenScroll {
                                 if (ready) HomeScreen(ui, vm, lifecycleOwner, actions)
                                 else {
+                                    WorkbookSources(ui, vm, actions)
+                                    Spacer(Modifier.height(16.dp))
                                     SetupScreen(ui.model, onImport = { pickModel.launch(arrayOf("*/*")) })
                                     if (ui.workbook != null) WorkbookCommentsCard(ui, vm::openWorkbookComments)
                                 }

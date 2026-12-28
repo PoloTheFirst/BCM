@@ -1,5 +1,5 @@
 {
-  "reviewedOn": "2026-12-24",
+  "reviewedOn": "2026-12-28",
   "timeZone": "Asia/Hong_Kong",
   "facts": [
     {
@@ -13,6 +13,10 @@
     {
       "subject": "Published version",
       "value": "GitHub Latest remains v2.7.0. Both editions share the dev.9 preview release. Through dev.9, a separate Plus tag identified the second source commit. Future releases use one shared tag and record the other edition’s commit by SHA."
+    },
+    {
+      "subject": "Workbook access in BCM dev.11",
+      "value": "The unreleased google_play checkout uses Google Picker for a selected Drive file and Android Files for an individual document. Personal OneDrive keeps browser sign-in and requests write consent separately. These changes apply to BCM. Live authorization, policy and licensing review remain open."
     },
     {
       "subject": "Earlier snapshot · Configured Android baseline",
@@ -180,7 +184,7 @@
     }
   ],
   "nextSteps": [
-    "Monitor the OAuth review correspondence; owner-reported status is under review, not approved.",
+    "Confirm Google Picker configuration and review the per-file scope before publication. The earlier owner-reported OAuth review is still unconfirmed for this build.",
     "Review the private Play preparation package; confirm account type, app/upload state, countries, pricing and signing setup.",
     "Resolve provider-content/distribution review, reviewer access, Data safety, public URL access and remaining authentication/runtime gates before uploading a final signed AAB. Preserve existing-install compatibility and do not bypass verifyAuthPublicationEligibility.",
     "Review the local distribution split; sign with the existing release key and verify cross-edition updates/data retention on an isolated test installation. Review Chrome Lens data disclosures, saved external links and edition-specific declarations/policies before any publication. See docs/guides/DISTRIBUTION_VARIANTS.md."

@@ -3,6 +3,8 @@
 package com.bookcovermatcher.core.excel.comments
 
 import com.bookcovermatcher.core.excel.ZipSource
+import com.bookcovermatcher.core.excel.CatalogueBounds
+import com.bookcovermatcher.core.excel.reservedCoverRows
 
 /**
  * One column of a catalogue table, as the workbook spells it.
@@ -79,13 +81,15 @@ data class CatalogueTruncation(
     val firstSkippedRow: Int,
 )
 
+private val titleHeaders = setOf(
+    "タイトル", "書名", "书名", "ブック名", "作品名", "作品タイトル", "title", "book title", "book name",
+)
+
 /**
  * A worksheet that looks like a catalogue table.
  *
- * **Nothing here is hardcoded to a sheet name, a column number or a Japanese header.** The header row is
- * found structurally, the field names are the workbook's own header cells, and the alias lists below are
- * only *presentation hints*: they decide which columns a compact card shows first. When no alias
- * matches, the first three headers are used instead — the table stays usable.
+ * Columns and labels come from the sheet. A full table uses structural header detection. A compact
+ * list needs an exact title heading so picture captions cannot silently become catalogue records.
  *
  * An image is associated with a record only through a verified legacy comment on the **same worksheet
  * row**. Nothing is inferred from image order, filenames or neighbouring cells.
@@ -104,9 +108,14 @@ data class CatalogueTable(
     }
 
     val titleField: CatalogueField? by lazy {
-        alias("タイトル", "書名", "ブック名", "作品名", "title", "book name")
+        fields.firstOrNull { it.name.trim().lowercase() in titleHeaders }
+            ?: alias("タイトル", "書名", "ブック名", "作品名", "title", "book name")
     }
-    val authorField: CatalogueField? by lazy { alias("作者", "著者", "author", "writer") }
+    internal fun coverColumn(calculated: Set<Int>): Int =
+        fields.firstOrNull { it.name.lowercase() in setOf("cover", "表紙", "封面", "image") }?.column
+            ?: titleField?.column?.takeUnless { it in calculated } ?: fields.first().column
+
+    val authorField: CatalogueField? by lazy { alias("作者", "著者", "author", "writer", "artist") }
     val circleField: CatalogueField? by lazy { alias("サークル", "circle", "社团", "社團") }
     val genreField: CatalogueField? by lazy { alias("ジャンル", "genre", "分類", "类型", "類型") }
     val dateField: CatalogueField? by lazy { alias("発行", "発売", "出版", "日付", "年月", "date", "year") }
@@ -150,8 +159,7 @@ object CatalogueReader {
     /**
      * Detects a catalogue table in [sheetPath] and reads its records.
      *
-     * Returns null when the sheet does not look like a table (fewer than three header cells, or no data
-     * row under them): a worksheet of pictures is not a catalogue and is never guessed into one.
+     * Requires a detected table or a compact title list, and at least one record for the viewer.
      */
     fun read(
         zip: ZipSource,
@@ -164,7 +172,26 @@ object CatalogueReader {
         val cells = SheetCells.read(zip, sheetPath, shared)
         // The workbook's own hyperlinks, kept beside the values so a cell's destination never replaces its text.
         val links = runCatching { SheetLinks.read(zip, sheetPath) }.getOrDefault(emptyMap())
-        return fromCells(cells, sheetName, maxRecords, styles, links)
+        val bounds = runCatching { CatalogueBounds.read(zip, sheetPath, cells) }.getOrNull()
+        return fromSheet(zip, sheetPath, bounds, cells, sheetName, maxRecords, styles, links)
+    }
+
+    // A verified cover-only row inside an explicit Excel table is not a book or a table boundary.
+    // Ordinary gaps, unbounded sheets and notes beyond the declared range keep the blank-row rule.
+    internal fun fromSheet(
+        zip: ZipSource, path: String, bounds: CatalogueBounds?, cells: List<CellValue>, sheetName: String,
+        maxRecords: Int = MAX_RECORDS, styles: WorkbookStyles = WorkbookStyles.EMPTY,
+        links: Map<Long, CellLink> = emptyMap(), allowEmpty: Boolean = false,
+    ): CatalogueTable? {
+        val within = bounds?.cells(cells) ?: cells
+        val first = fromCells(within, sheetName, maxRecords, styles, links, allowEmpty, bounds?.range?.r1)
+        if (bounds == null || first?.truncation == null) return first
+        val present = within.filter { it.text.isNotEmpty() }.mapTo(hashSetOf()) { it.row }
+        val last = minOf(bounds.range.r2, first.headerRow + maxRecords)
+        val gaps = (first.headerRow + 1..last).filterTo(linkedSetOf()) { it !in present }
+        val rows = reservedCoverRows(zip, path, first.coverColumn(bounds.formulas.keys), gaps)
+        if (rows.isEmpty()) return first
+        return fromCells(within, sheetName, maxRecords, styles, links, allowEmpty, bounds.range.r1, rows)
     }
 
     /** Same detection over already-read cells, so a caller that scanned a sheet once can reuse them. */
@@ -174,12 +201,15 @@ object CatalogueReader {
         maxRecords: Int = MAX_RECORDS,
         styles: WorkbookStyles = WorkbookStyles.EMPTY,
         links: Map<Long, CellLink> = emptyMap(),
+        // Only the record editor needs a schema before the first data row exists.
+        allowEmpty: Boolean = false,
+        declaredHeader: Int? = null,
+        reservedRows: Set<Int> = emptySet(),
     ): CatalogueTable? {
         if (cells.isEmpty()) return null
         val byRow = cells.groupBy { it.row }
-        val headerRow = detectHeaderRow(byRow) ?: return null
+        val headerRow = declaredHeader ?: detectHeaderRow(byRow) ?: return null
         val headerCells = byRow[headerRow].orEmpty().sortedBy { it.col }
-        if (headerCells.size < MIN_HEADER_CELLS) return null
 
         // Every column between the first and the last header belongs to the table. A blank header cell is
         // still a column: dropping it would shift every value to its right one column to the left, which
@@ -208,6 +238,7 @@ object CatalogueReader {
             val rowCells = columns.map { col -> byRowCol[row * 100_000L + col] }
             val values = rowCells.map { cell -> cell?.text.orEmpty() }
             if (values.all { it.isEmpty() }) {
+                if (declaredHeader != null && row in reservedRows) continue
                 if (records.isNotEmpty()) {
                     // The table ends here — but say so when data continues below, instead of silently
                     // reporting fewer records than the sheet holds.
@@ -229,7 +260,7 @@ object CatalogueReader {
             }
             records.add(CatalogueRecord(row, values, displays, rowLinks))
         }
-        if (records.isEmpty()) return null
+        if (!allowEmpty && records.isEmpty()) return null
         return CatalogueTable(sheetName, headerRow, fields, records, truncation)
     }
 
@@ -272,6 +303,16 @@ object CatalogueReader {
                 best = row
             }
         }
-        return if (bestCount >= MIN_HEADER_CELLS) best else null
+        if (bestCount >= MIN_HEADER_CELLS) return best
+
+        // Fallback for a reading list, e.g. "Title" or "Author | Title". Only the first populated
+        // row can qualify. Reject side data and duplicate titles rather than inventing columns.
+        val first = byRow.keys.minOrNull()?.takeIf { it in 0 until HEADER_SCAN_ROWS } ?: return null
+        val headers = byRow.getValue(first)
+        if (headers.size !in 1..2 || headers.count { it.text.trim().lowercase() in titleHeaders } != 1) return null
+        if (headers.any { it.numeric || it.text.isBlank() || it.text.length > 40 || it.text.all(Char::isDigit) }) return null
+        val columns = headers.map { it.col }.toSet()
+        if (columns.size != headers.size || byRow.values.any { cells -> cells.any { it.col !in columns } }) return null
+        return first
     }
 }

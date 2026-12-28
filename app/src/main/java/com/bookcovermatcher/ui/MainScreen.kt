@@ -40,6 +40,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalToggleButton
@@ -122,6 +124,7 @@ class ScreenActions(
     val onScan: () -> Unit,
     val onToggleAuto: () -> Unit,
     val onRestart: () -> Unit,
+    val onPickDrive: () -> Unit,
     val onPickWorkbook: () -> Unit,
     val onPickImage: () -> Unit,
     val onOpenUrl: (String) -> Unit,
@@ -169,8 +172,10 @@ fun HomeScreen(ui: UiState, vm: MainViewModel, lifecycleOwner: LifecycleOwner, a
         Spacer(Modifier.height(14.dp))
         SpreadsheetPanel(ui, vm, actions)
 
-        Spacer(Modifier.height(8.dp))
-        WorkbookCommentsCard(ui, vm::openWorkbookComments)
+        if (ui.workbook != null) {
+            Spacer(Modifier.height(12.dp))
+            WorkbookCommentsCard(ui, vm::openWorkbookComments)
+        }
 
         Spacer(Modifier.height(14.dp))
         Panel("Results") {
@@ -518,29 +523,54 @@ private fun ActionRow(ui: UiState, actions: ScreenActions, cameraReady: Boolean)
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun SpreadsheetPanel(ui: UiState, vm: MainViewModel, actions: ScreenActions) {
-    Panel("Spreadsheet & range") {
-        PickerField(
-            label = "Excel file (.xlsx, .xlsm)",
-            buttonText = "Choose file",
-            value = ui.workbook?.let { it.name + "  \u00B7  " + it.sizeText },
-            placeholder = "No file chosen",
-            loading = ui.workbookLoading,
-            onClick = actions.onPickWorkbook,
-        )
-        Spacer(Modifier.height(6.dp))
-        // Additional source, next to the unchanged external picker: an already-imported workbook.
-        PickerField(
-            label = "or reuse an imported workbook",
-            buttonText = "Saved",
-            value = null,
-            placeholder = "More \u2192 Saved workbooks",
-            loading = ui.workbookLoading,
-            onClick = vm::openSavedWorkbookPicker,
-        )
-        Spacer(Modifier.height(12.dp))
+internal fun WorkbookSources(ui: UiState, vm: MainViewModel, actions: ScreenActions) {
+    val active = ui.workbook
+    var switching by remember(active) { mutableStateOf(false) }
+    var destination by remember(active) { mutableStateOf("Checking update access…") }
+    LaunchedEffect(active) { if (active != null) destination = vm.recordDestination(active) }
+    Panel(if (active == null) "Choose a workbook" else "Workbook") {
+        val ready = !ui.workbookLoading && !ui.isBusy && !ui.libraryBusy
+        if (active == null) {
+            Text(if (ui.workbookLoading) "Opening workbook…" else "Open your Excel file once. Then scan a cover for each new row.",
+                color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Text(active.name, style = MaterialTheme.typography.titleMedium)
+            Text(destination, Modifier.padding(vertical = WorkspaceSpacing.nestedPanel), color = Palette.Muted,
+                style = MaterialTheme.typography.bodyMedium)
+            WorkspaceActionPair { width ->
+                Button(onClick = { vm.openRecordEditor() }, enabled = ready, modifier = width,
+                    contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text("Add record") }
+                OutlinedButton(onClick = { switching = !switching }, enabled = ready, modifier = width,
+                    contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text(if (switching) "Keep workbook" else "Switch workbook") }
+            }
+            Text(if (ui.target == null) "Scan a cover or tap Add record to type the details."
+                else "Tap Add record to review the details and save this cover.",
+                modifier = Modifier.padding(top = WorkspaceSpacing.content),
+                color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (active == null || switching) Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
+            modifier = Modifier.padding(top = WorkspaceSpacing.content)) {
+            WorkspaceActionPair { width ->
+                Button(onClick = actions.onPickDrive, enabled = ready,
+                    modifier = width, contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text("Google Drive") }
+                OutlinedButton(onClick = { vm.openLibrary(); vm.openOneDriveBrowser() }, enabled = ready,
+                    modifier = width, contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text("OneDrive") }
+            }
+            WorkspaceActionPair { width ->
+                FilledTonalButton(onClick = actions.onPickWorkbook, enabled = ready,
+                    modifier = width, contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text("Android Files") }
+                OutlinedButton(onClick = vm::openSavedWorkbookPicker, enabled = ready,
+                    modifier = width, contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text("Saved workbooks") }
+            }
+        }
+    }
+}
 
-        FieldLabel("Cell range to search")
+@Composable
+private fun SpreadsheetPanel(ui: UiState, vm: MainViewModel, actions: ScreenActions) {
+    WorkbookSources(ui, vm, actions)
+    Spacer(Modifier.height(16.dp))
+    Panel("Range & comparison") {
         RangeField(ui.rangeText, vm::setRange)
         Spacer(Modifier.height(12.dp))
 

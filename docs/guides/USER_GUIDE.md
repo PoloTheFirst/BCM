@@ -12,11 +12,13 @@
 - [Search](#search)
 - [Wishlist](#wishlist)
 - [More](#more)
-- [OneDrive (v2.6.0)](#onedrive-v260)
+- [Google Drive file selection](#google-drive-file-selection)
+- [Update a record](#update-a-record)
+- [Personal OneDrive](#personal-onedrive)
 - [Three bookmark workflows](#three-bookmark-workflows)
 - [Data and privacy](#data-and-privacy)
 - [Troubleshooting](#troubleshooting)
-- [Workbook source details (dev.2 local update)](#workbook-source-details-dev2-local-update)
+- [Workbook source details](#workbook-source-details)
 - [App Website (v2.7.0)](#app-website-v270)
 - [Plugins (v2.7.0)](#plugins-v270)
 
@@ -46,13 +48,15 @@ Return to your home screen to see the icon. Some launchers take a moment to refr
 
 ## Home
 
-1. **Choose file** (`.xlsx` or `.xlsm`) and enter the cell range that contains the cover pictures.
+The workbook instructions below describe the unreleased **BCM 3.0.0-dev.11** Play checkout. Stable v2.7.0 and earlier previews have different cloud controls. On Home, select **Google Drive**, **OneDrive**, **Android Files** or **Saved workbooks**. If a workbook is already active, tap **Switch workbook**. You can open workbooks while the image model is unavailable.
+
+1. Choose an `.xlsx` or `.xlsm` workbook. For cover comparison, set up the image model and enter the range containing the cover pictures.
    You can also choose an image from the device instead of using the camera.
 2. Frame the book inside the glowing corners. Tap the cover to focus. When the camera is live, tap **Scan Book Cover** to capture it. If the camera is off, tap the same button to start it and wait for **Live**. For hands-free capture, turn on **Auto-scan**. The progress bar and the **Sharp**, **Light**, and **Steady** indicators below the preview show when the cover is ready. Use **Restart camera** to reopen the preview.
 3. **Link & Find Top 5** compares the captured cover with every picture in the selected range.
 4. The comparison is shown on **Search**. Nothing is saved yet.
 
-The workbook is only read on the device. Offline matching works in airplane mode.
+Cover comparison reads your local copy and works offline once the model is ready. Opening, checking or updating an original through a provider may require a connection.
 
 The status line under **Choose image** shows the selected file name, e.g. `book_cover.jpg` or
 `scan_001.png`. A camera capture has no file name, so the line keeps the `No image chosen`
@@ -493,12 +497,11 @@ last opened and (after the first open) how many sheets, comments and images it h
   media, plus catalogue record/header differences. Values the parser could not establish are shown as
   *unknown* and never as `0`; if one side cannot be read, that side is marked as failed instead of showing
   a comparison of zeros. Identical totals are not presented as proof that the workbooks are the same, and
-  this is not a cell-by-cell diff — the app never writes to either workbook and never runs macros.
+  the comparison does not change either workbook or run macros.
 
 ### Worksheet picker, images and catalogue
 
-* On **Home** and the **Search → Workbook** tab, *Saved* uses a workbook you already imported
-  (More → Saved workbooks) as the scan source; *Choose file* keeps the original external selection.
+* On **Home**, choose **Saved workbooks** for an existing copy or **Android Files** to import a document. Check **Source details** to see which original is linked.
 * **Name** sorting in the Images view is natural: `image2.jpg` comes before `image10.jpg`, and the
   association chips (*All* / *Linked* / *Unreferenced* / *Unresolved*) are mutually exclusive.
 * **Sheets** (in the preview header) lists every worksheet with a search box, hidden sheets labelled, so
@@ -511,30 +514,49 @@ last opened and (after the first open) how many sheets, comments and images it h
 * **Catalogue** finds the workbook's own table from its header row and searches all of its columns; each
   record says whether a verified image is linked to it, and **Go to row** opens its worksheet row.
 
-## OneDrive (v2.6.0)
+## Google Drive file selection
 
-Saved workbooks can also come from your own OneDrive. The important rule first: **OneDrive is only used
-when you ask for it.** The app never syncs in the background, never refreshes a workbook when you open it
-and never writes anything back to OneDrive. An imported workbook is a normal saved workbook that lives on
-the device, and it opens with no connection at all.
+| Choose on Home | What it links |
+| --- | --- |
+| **Google Drive → Google Picker** | A single Excel file in a Google account. Google handles account selection. |
+| **Android Files** or **Google Drive → Open Android Files** | The document you choose in Android’s file picker. The provider decides whether access can be retained and whether you may write. |
+| **OneDrive** | A workbook in a personal Microsoft account. |
+| **Saved workbooks** | A private copy already on this device. You can open it offline. |
 
-Only **personal Microsoft accounts** can sign in. Work or school accounts are not supported, and the app
-asks for read-only access (`Files.Read`, `User.Read`) — there is no delete, rename or upload anywhere in it.
+### Choose a Drive workbook
 
-### 1. Import a workbook you already have on the device
+1. Choose **Google Picker** and the account with access to the workbook. The `drive.file` permission allows changes to files you authorize. Selecting a file alone leaves it unchanged.
+2. Search by filename, select one `.xlsx` or `.xlsm` file and tap **Insert**. Other file types may appear. Export a Google Sheet to Excel first.
+3. Open **Source details** to check the link. Choose **Check source with Google Picker** or **Rescan** to check that same file. Google may ask you to choose your account again. If the workbook changed, BCM keeps your previous snapshot and opens a separate copy.
 
-*More → Saved workbooks* → **Import** → pick an `.xlsx` or `.xlsm` file. Nothing about this changed in
-v2.6.0, and it needs no connection.
+If Picker closes or shows code 8, try **Retry Google Picker**. **Open Android Files** creates a separate document link. Open its side menu and select the correct Drive account. Selecting a download links that download, so check the source before editing.
+
+### Link through Android Files
+
+Use **Android Files** to select the original document. The app saves a private copy. A provider may grant temporary or read-only access. Use **Check source** or **Rescan** to compare your saved copy with a retained original, including edits that leave the file size unchanged. Choose **Import and open new version** to keep both revisions.
+
+If an older Google Drive copy says **Re-link Google Drive file**, choose the identical original in Android Files. BCM replaces the old browser link only after verifying the contents and obtaining persistent read access. A changed file can be imported separately.
+
+## Update a record
+
+1. Keep an independent backup. Close other editors, then open the workbook and choose **Add record** or **Edit existing**. Check the worksheet, row and fields.
+2. To leave the original alone, save or review a separate copy. To change the linked file, choose the review action for **Google Drive**, **OneDrive** or **original file**. The original update action needs a supported link. Android Files also requires persistent read and write access.
+3. Review the target and all proposed changes, including any rows that would join an Excel table. Confirm **Update** only for the intended file. This replaces the whole workbook, including its other sheets and embedded images.
+4. Verify the result in your provider. An interrupted Android Files write can leave a partial file. If the result is uncertain, inspect the original before retrying to avoid adding the same row twice. BCM does not run background sync. Android providers may sync separately.
+
+When offered, **Scan next cover** keeps the linked workbook active. BCM can reuse a cloud grant for this workbook for up to ten minutes. You still review each update.
+
+## Personal OneDrive
+
+### 1. Import a workbook already on the device
+
+Choose **Home → Android Files** or **Import** in Saved workbooks. If you choose OneDrive from the Android side menu, you get an Android document link. Use the dedicated **OneDrive** button for Microsoft account access.
 
 ### 2. Sign in to OneDrive
 
-*More → Saved workbooks* → **From OneDrive**. With no account the panel shows **Sign in**, which opens
-Microsoft's page in your browser. Closing that page without signing in is **not** an error: the panel just
-keeps its button. The header shows *Signed in as &lt;your account&gt;* once you are in, and **Sign out**
-clears the account at any time (it never deletes your saved workbooks).
+Choose **Home → OneDrive → Sign in**. Use a personal Microsoft account. Browsing uses `Files.Read`, `User.Read` and `offline_access`. Updating an original asks separately for `Files.ReadWrite` and `User.Read`. The write permission can cover other files in that account. BCM checks the account and updates only the linked file. Direct updates support workbooks up to 250 MB.
 
-If the build you have was compiled without the Azure configuration, the panel says *OneDrive sign-in is
-not configured in this build.* — that is a build problem, not a sign-in problem.
+If sign-in is unavailable for this build, use **Open Android Files** or see [OneDrive setup](../integrations/ONEDRIVE_SETUP.md).
 
 ### 3. Browse your folders
 
@@ -572,8 +594,7 @@ copy. Airplane mode, a signed-out account and a deleted remote file all make no 
 
 ### 6. Rescan a workbook that came from a file
 
-On the workbook screen, **Rescan** re-reads the same bytes from disk. No connection is needed and nothing
-remote is contacted.
+**Rescan** reparses the saved copy. For an Android Files link it may also reopen the original for comparison. For a Google Picker link, BCM asks Google to check the selected file again.
 
 ### 7. Rescan a workbook that came from OneDrive
 
@@ -640,8 +661,7 @@ a file that is not a workbook you are told what to change instead.
 
 ### 11. Sign out
 
-*From OneDrive →* **Sign out**. This clears the Microsoft account from the app (and its token cache). It
-does **not** touch your saved workbooks, their files or their caches — they keep opening exactly as before.
+Choose **Sign out** in OneDrive to end BCM’s in-memory Microsoft session. Saved workbooks stay on this device.
 
 ### 12. Delete a saved workbook
 
@@ -663,12 +683,7 @@ and you can import it again later.
 
 ## Data and privacy
 
-Everything is stored locally in the app's private storage. Offline matching sends nothing. With
-online search on, the cover JPEG goes to Google Lens and the recognised text goes to the three
-providers the app queries: Open Library, Google Books and DLsite. The eight browser-only cards
-(Melonbooks, Suruga-ya, Doujin no Mori, E-Hentai, Doujinshi.info, MyAnimeList, nhentai, Toranoana) are
-never contacted by the app - their search pages open in your browser. No account, analytics or ads. The
-app refuses non-HTTPS links.
+BCM stores saved workbooks and their links in app-private storage. Offline comparison uses the local copy. A provider receives requests when you use cloud features, and a confirmed original update sends the complete revised workbook. See the [privacy policy](../../PRIVACY_POLICY.md) for access, retention and provider details.
 
 ## Troubleshooting
 
@@ -688,13 +703,15 @@ app refuses non-HTTPS links.
 | Bookmarking a profile result did nothing | If the row already says **★ Bookmarked**, the work is already in `Bookmarks`; tapping again removes only the bookmark, never the profile entry. |
 | Bookmark link will not save | Only `https://` URLs with a host are accepted. |
 
-## Workbook source details (dev.2 local update)
+## Workbook source details
 
-Saved workbook cards and the open viewer show the importing account, link status and last known location at the upper right. Tap **Source details** for the full label/path and **Check source**. Opening a workbook may check its source asynchronously; its saved copy opens independently. A failed check, signed-out session, changed account or permission denial does not mean the original was deleted. A missing/inaccessible result cannot always distinguish deletion from lost access.
+Tap **Source details** in Saved workbooks or the open viewer. Check the location, provider and latest check before updating. Some providers show a label instead of a full path. Two files with identical contents can have different links.
 
-**Use it now** in either cloud-import result opens that exact saved workbook, including an already-saved result, and selects it for scanning. Back returns to Saved Workbooks. Home's Saved selector still only selects a scanning source. Each cloud-import button shows its active account separately from the account recorded on older workbook copies.
+- For Android Files, choose **Re-link original file** if access expires. Select the same document with unchanged contents.
+- For older Google Drive links, follow [Link through Android Files](#link-through-android-files).
+- For OneDrive, sign in to the importing account. If an older copy lacks an account, use **Confirm source account** only for the original account. **Choose source file to re-link** checks the contents of your selection before changing the link.
 
-For older cloud copies, sign in to the account originally used and choose **Confirm source account** in Source details. Confirm only when this is the original account; the app checks access before saving the association. Signing into another account does not change existing links. Alternatively, **Choose source file to re-link** opens the relevant cloud browser and verifies identical content before changing the link. For a local copy with no location or lost access, choose **Re-link original file** and select an unchanged copy. This checks matching bytes and retains read access where supported; it never overwrites the saved workbook or original. Some document providers do not expose a full device path or persistent read access. Remove the saved entry to remove its source metadata and release unused document grants.
+Removing a saved copy releases any unused Android document permission. The original stays with its provider.
 
 ## App Website (v2.7.0)
 

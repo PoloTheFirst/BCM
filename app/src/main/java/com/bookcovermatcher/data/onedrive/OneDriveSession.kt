@@ -154,20 +154,20 @@ class OneDriveSession(
 
     /** Copies the validated file into the library, records where it came from, then removes it. */
     private fun commit(item: RemoteItem, downloaded: DownloadResult.Ready, identity: com.bookcovermatcher.core.remote.SourceAccount?): OneDriveImportOutcome = try {
+        val stamp = now()
+        val signedIn = identity?.takeIf { it.key.isNotBlank() }
         val imported = downloaded.file.inputStream().use { stream ->
-            // `use`, not the library's own close: the library closes the stream itself, but not on the
-            // early rejections (bad name, unusable directory), and a leaked descriptor per failed
-            // import is not worth arguing about.
-            library.import(stream, downloaded.displayName, now = now())
+            if (signedIn == null) library.import(stream, downloaded.displayName, stamp)
+            else library.importLinked(stream, downloaded.displayName, stamp, WorkbookOrigin.ONEDRIVE,
+                RemoteOrigin(item.id, item.path, item.eTag, item.cTag, item.lastModified,
+                    item.sizeBytes ?: downloaded.sizeBytes, stamp, stamp, signedIn.key, signedIn.label))
         }
         when (imported) {
             is ImportResult.Added -> {
-                linkRemote(imported.workbook, item, identity)
+                if (signedIn == null) linkRemote(imported.workbook, item, identity)
                 OneDriveImportOutcome.Imported(imported.workbook.id, imported.workbook.displayName, false)
             }
             is ImportResult.AlreadySaved -> {
-                // The same bytes are already saved. Record the OneDrive source so a later refresh has
-                // somewhere to check — `linkRemote` decides whether that is safe.
                 // Duplicate content never changes source ownership.
                 OneDriveImportOutcome.Imported(imported.workbook.id, imported.workbook.displayName, true)
             }

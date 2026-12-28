@@ -64,7 +64,7 @@ open class GraphHttp(
         }
         var connection: HttpURLConnection? = null
         return try {
-            connection = open(url, token, followRedirects = true)
+            connection = open(url, token, followRedirects = false)
             val status = connection.responseCode
             if (status != HttpURLConnection.HTTP_OK) {
                 val failure = failureForStatus(status, connection)
@@ -138,7 +138,7 @@ open class GraphHttp(
      */
     open suspend fun download(
         itemId: String,
-        token: AccessToken,
+        grant: AccessToken,
         sink: OutputStream,
         onProgress: (DownloadProgress) -> Unit,
     ): DownloadOutcome {
@@ -147,7 +147,7 @@ open class GraphHttp(
 
         var connection: HttpURLConnection? = null
         try {
-            connection = open(contentUrl, token, followRedirects = false)
+            connection = open(contentUrl, grant, followRedirects = false)
             connection.setRequestProperty("Accept", "*/*")
             var status = connection.responseCode
             var storageResponse = false
@@ -175,7 +175,7 @@ open class GraphHttp(
                 RemoteDiagnostics.log("download-rejected", url = contentUrl, status = status,
                     detail = if (storageResponse) "storage" else "graph")
                 connection.disconnect()
-                when (val metadata = getJson(GraphUrls.downloadMetadata(itemId), token, "download-metadata")) {
+                when (val metadata = getJson(GraphUrls.downloadMetadata(itemId), grant, "download-metadata")) {
                     is JsonOutcome.Failed -> return DownloadOutcome.Failed(metadata.failure)
                     is JsonOutcome.Body -> {
                         val fields = runCatching { MiniJson.parse(metadata.text) as? Map<*, *> }.getOrNull()
@@ -299,11 +299,14 @@ open class GraphHttp(
     }
 
     private fun open(url: String, token: AccessToken?, followRedirects: Boolean): HttpURLConnection {
-        val connection = connectionFactory(URL(url))
+        val endpoint = URL(url)
+        if (endpoint.port != -1 && endpoint.port != 443) throw IOException("Unsupported storage port")
+        val connection = connectionFactory(endpoint)
         connection.connectTimeout = connectTimeoutMs
         connection.readTimeout = readTimeoutMs
         connection.instanceFollowRedirects = followRedirects
         connection.useCaches = false
+        connection.setRequestProperty("Cache-Control", "no-cache")
         connection.requestMethod = "GET"
         connection.setRequestProperty("Accept", "application/json")
         // The token goes on the request and nowhere else: not into the URL, not into a log.

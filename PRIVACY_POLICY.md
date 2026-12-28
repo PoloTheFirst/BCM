@@ -1,5 +1,17 @@
 # Privacy Policy
 
+## Workbook access in the unreleased BCM 3.0.0-dev.11 build
+
+These notes describe changes in the Google Play edition under development. The policy for the published dev.9 builds follows separately. Its account-wide Drive browser and read-only cloud descriptions apply to those older builds.
+
+- **Android Files** asks your document provider for access to the single workbook you select. BCM saves a private copy and records its document URI, a location label and whether Android retained access. The provider may allow reading only. The app can check whether the original is available. When you check or rescan, BCM can read it again to compare the contents. Removing the last saved link releases retained access where possible.
+- **Google Picker** uses Google Play services for account selection and the per-file permission `https://www.googleapis.com/auth/drive.file`. Google receives the authorization request, file checks, downloads and any confirmed updates. BCM reads the selected workbook and its metadata, including the file identifier, size and version information. It stores the copy and link in private app storage. Rechecking it may prompt for authorization again. Earlier saved copies stay on the device. To replace an older browser link, choose the identical original in Android Files.
+- **Personal OneDrive** uses Microsoft browser authorization. Browsing requests `Files.Read`, `User.Read` and `offline_access`. Microsoft receives requests for your profile, folder listings and selected workbook. A separate update request asks for `Files.ReadWrite` and `User.Read`. That permission can cover other files in your account. BCM checks the importing account and targets the linked file.
+- **Updating an original** requires review and confirmation. BCM sends the entire revised workbook, including other sheets and embedded images, to the selected provider. The app checks the file before and after writing. An interrupted Android Files write can leave a partial document. Your provider controls any subsequent cloud sync. Saving a separate copy leaves the original alone.
+- **Access and retention** stay separate from the workbook. Authorization tokens remain in process memory. With **Scan next cover**, BCM can reuse a write grant for the same linked workbook for up to ten minutes. Each update still requires confirmation. Ending the process clears tokens. Removing a saved copy leaves the provider's original in place. To withdraw a grant, use the account controls of the relevant provider.
+
+## Published dev.9 policy
+
 Document revision: 2026-11-26.3. Applies to BCM and BCM Plus 3.0.0-dev.9 (2999909).
 
 ## About this policy

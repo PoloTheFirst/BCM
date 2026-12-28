@@ -1,5 +1,13 @@
 # Third-party notices — BookCoverMatcher
 
+## Workbook access in the unreleased BCM 3.0.0-dev.11 build
+
+The Google Play edition uses `com.google.android.gms:play-services-auth:22.0.0` for Google Picker and per-file Drive authorization. See the [Google Play services SDK guide](https://developers.google.com/android/guides/overview). The dependency list for 2.7.0-dev.1 below describes an older build.
+
+BCM uses `net.openid:appauth:0.11.1` for personal Microsoft accounts and Android’s Storage Access Framework for Android Files. The AppAuth source and licence links follow in the v2.7.0 record. Review the resolved dependencies and distribution terms before publication.
+
+## Historical notices
+
 ## Current authentication implementation — v2.7.0
 
 This supersedes the Google/MSAL runtime dependency descriptions below for the current implementation. Historical release notices remain as evidence for those releases. The direct dependencies on MSAL and Google Play services auth have been removed. The resolved releaseRuntimeClasspath no longer contains com.microsoft.identity, com.google.android.gms or display-mask coordinates.
@@ -28,7 +36,7 @@ cannot grant licences for.
 | PaddleOCR PP-OCRv6 medium recogniser `rec.onnx` | revision `50c7eac…` | Apache-2.0 | `assets/ocr/ppocrv6/rec.onnx` | **Verified** |
 | PaddleOCR recognition dictionary `ppocrv6_dict.txt` | 18,708 entries, git blob `270082aa…` | Apache-2.0 | `native/ocr/assets/ppocrv6_dict.txt` + APK asset | **Verified** |
 | OpenCLIP code (`open_clip_torch`) | 3.3.0 | MIT | **Build time only** — `tools/export_openclip_onnx.py`; not shipped | **Verified** |
-| OpenCLIP weights `ViT-B-32` / `laion2b_s34b_b79k`, quantised here to int8 ONNX | upstream repo `laion/CLIP-ViT-B-32-laion2B-s34B-b79K` @ `1a25a446`; our file sha256 `d0ee5e32…`, 96,919,211 B | **MIT** (declared by LAION: `cardData.license = "mit"`, and the model card shows "License: mit") | `assets/models/openclip_image.onnx` inside the APK | **Verified.** MIT allows redistribution and derivative works, so the int8 conversion is distributable - but the weights are **MIT, not GPL**: keep the LAION attribution and ship this notice with the APK (both are done). The LAION-2B *dataset* has its own terms; only the weights' declared licence is relied on. Conversion: `tools/export_openclip_onnx.py` (open_clip 3.3.0, torch 2.14.1), image tower only, 224x224 input, 512-d output, no calibration data. |
+| OpenCLIP weights `ViT-B-32` / `laion2b_s34b_b79k`, quantised here to int8 ONNX | [LAION model card](https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K/tree/1a25a446) at `1a25a446`; our file sha256 `d0ee5e32…`, 96,919,211 B | **MIT** (declared by LAION: `cardData.license = "mit"`, and the model card shows "License: mit") | `assets/models/openclip_image.onnx` inside the APK | **Verified.** MIT allows redistribution and derivative works, so the int8 conversion is distributable - but the weights are **MIT, not GPL**: keep the LAION attribution and ship this notice with the APK (both are done). The LAION-2B *dataset* has its own terms; only the weights' declared licence is relied on. Conversion: `tools/export_openclip_onnx.py` (open_clip 3.3.0, torch 2.14.1), image tower only, 224x224 input, 512-d output, no calibration data. |
 | `chrome-lens-py` | 3.8.2 | MIT | Python wheel inside the APK (Chaquopy) | **Verified** (PyPI metadata: "MIT License") |
 | `protobuf` (Python) | 6.33.6 | BSD-3-Clause | Python wheel inside the APK | **Verified** (PyPI metadata) |
 | Chaquopy (Gradle plugin + runtime) | 17.1.0 | MIT | Build plugin + runtime in the APK | **Unresolved (minor).** The published POM carries no licence block, so MIT rests on Chaquopy's own documentation; confirm against the version you redistribute. |

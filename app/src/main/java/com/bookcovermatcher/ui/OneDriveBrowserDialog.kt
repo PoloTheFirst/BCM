@@ -3,6 +3,16 @@
 package com.bookcovermatcher.ui
 
 import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
@@ -74,10 +84,10 @@ fun OneDriveBrowserDialog(ui: UiState, vm: MainViewModel) {
                 .clip(RoundedCornerShape(14.dp))
                 .background(Palette.Navy800)
                 .border(1.dp, Palette.Line, RoundedCornerShape(14.dp))
-                .padding(12.dp),
+                .padding(if (state.needsSignIn) WorkspaceSpacing.card else WorkspaceSpacing.content),
         ) {
             Header(state, vm)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (state.needsSignIn) WorkspaceSpacing.content else 8.dp))
             when {
                 state.imported != null -> ImportedPanel(state, vm)
                 state.needsSignIn -> SignInPanel(state, vm, activity)
@@ -95,50 +105,57 @@ private fun Header(state: OneDriveUi, vm: MainViewModel) {
             Text(
                 state.accountLabel?.let { "Signed in as $it" } ?: "Personal Microsoft accounts only",
                 color = Palette.Muted,
-                fontSize = 9.sp,
-                maxLines = 1,
+                fontSize = 12.sp,
+                maxLines = if (state.needsSignIn) Int.MAX_VALUE else 2,
             )
         }
         if (state.signedIn && state.imported == null) {
             TextAction("Sign out", Palette.Muted) { vm.signOutOfOneDrive() }
             Spacer(Modifier.width(10.dp))
         }
-        TextAction("Close", Palette.Muted) { vm.closeOneDriveBrowser() }
+        if (state.needsSignIn) {
+            TextButton(onClick = vm::closeOneDriveBrowser, modifier = Modifier.heightIn(min = 52.dp)) { Text("Close") }
+        } else TextAction("Close", Palette.Muted) { vm.closeOneDriveBrowser() }
     }
 }
 
 @Composable
 private fun SignInPanel(state: OneDriveUi, vm: MainViewModel, activity: Activity?) {
-    Text(
-        "BCM copies the workbook from your OneDrive into its own storage. The OneDrive " +
-            "file is never modified, and the app asks only for read access.",
-        color = Palette.Muted,
-        fontSize = 10.sp,
-    )
-    Spacer(Modifier.height(10.dp))
-    if (state.error != null) {
-        Message(state.error, Palette.Warn)
-        Spacer(Modifier.height(8.dp))
+    val unavailable = remember { mutableStateOf(false) }
+    val files = rememberLauncherForActivityResult(OpenWorkbookDocument) { uri ->
+        if (uri != null) {
+            vm.closeOneDriveBrowser()
+            vm.importWorkbook(uri, validateDocument = true, activate = true)
+        }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        GradientButton(
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
+    ) {
+        Text("Sign in, then choose an Excel workbook from OneDrive.",
+            style = MaterialTheme.typography.bodyLarge)
+        state.error?.let { Message(it, Palette.Warn) }
+        Button(
             onClick = { vm.signInToOneDrive(activity) },
-            colors = Palette.PrimaryGradient,
-            contentColor = Palette.OnAccent,
-            modifier = Modifier.width(140.dp),
-            minHeight = 36.dp,
             enabled = !state.signingIn,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
-            if (state.signingIn) {
-                CircularProgressIndicator(Modifier.size(16.dp), color = Palette.OnAccent, strokeWidth = 2.dp)
-            } else {
-                ButtonLabel("Sign in", Palette.OnAccent, 11f)
-            }
+            Text(if (state.signingIn) "Waiting for Microsoft…" else "Sign in with Microsoft",
+                textAlign = TextAlign.Center)
         }
-        if (state.signingIn) {
-            Spacer(Modifier.width(10.dp))
-            Text("Waiting for the browser\u2026", color = Palette.Muted, fontSize = 9.5.sp)
-        }
+        Text("BCM asks for write access only when you confirm an update.",
+            color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        HorizontalDivider()
+        Text(if (unavailable.value) "Android Files is unavailable on this device."
+            else "Already use OneDrive in Files? Choose it from the side menu.",
+            color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        TextButton(
+            onClick = {
+                unavailable.value = !launchWorkbookDocument { files.launch(it) }
+            },
+            enabled = !state.signingIn,
+            modifier = Modifier.heightIn(min = 52.dp),
+        ) { Text("Open Android Files", textAlign = TextAlign.Center) }
     }
 }
 
@@ -288,8 +305,8 @@ private fun ImportedPanel(state: OneDriveUi, vm: MainViewModel) {
             colors = Palette.PrimaryGradient,
             contentColor = Palette.OnAccent,
             modifier = Modifier.width(120.dp),
-            minHeight = 36.dp,
-        ) { ButtonLabel("Use it now", Palette.OnAccent, 10.5f) }
+            minHeight = 50.dp,
+        ) { ButtonLabel("Use it now", Palette.OnAccent, 14f) }
         Spacer(Modifier.width(10.dp))
         TextAction("Done", Palette.Muted) { vm.dismissOneDriveImport() }
     }
@@ -348,7 +365,7 @@ private fun Message(text: String, color: Color) {
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Palette.Navy900).padding(9.dp),
     ) {
-        Text(text, color = color, fontSize = 9.5.sp)
+        Text(text, color = color, fontSize = 13.sp)
     }
 }
 
@@ -357,12 +374,12 @@ private fun TextAction(label: String, color: Color, enabled: Boolean = true, onC
     Text(
         label,
         color = color,
-        fontSize = 10.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 14.dp),
     )
 }
 

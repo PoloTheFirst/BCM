@@ -1,12 +1,13 @@
 <p align="center"><img src="../../branding/bookcovermatcher.svg" width="44" height="44" alt="BCM open book"></p>
 
-<h1 align="center">Architecture and developer notes (v2.6.0)</h1>
+<h1 align="center">BCM architecture and developer notes</h1>
 
 <p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../ARCHITECTURE.md">Architecture</a> · <a href="../FILE_INDEX.md">Files</a></p>
 
 <details>
 <summary>On this page</summary>
 
+- [Workbook access](#workbook-access)
 - [Dev.2 packaged policies](#dev2-packaged-policies)
 - [Layers](#layers)
 - [Online providers](#online-providers)
@@ -23,12 +24,34 @@
 - [Known architectural limits](#known-architectural-limits)
 - [Google Drive import (2.7.0-dev.1)](#google-drive-import-270-dev1)
 - [Dev.2 native and diagnostics readiness follow-up](#dev2-native-and-diagnostics-readiness-follow-up)
-- [Current workbook source UI architecture (14 November 2026)](#current-workbook-source-ui-architecture-14-november-2026)
+- [Workbook source UI architecture (14 November 2026)](#workbook-source-ui-architecture-14-november-2026)
 
 </details>
 
 
-> **Local AppAuth prototype (2026-11-13):** Google and Microsoft sign-in now use AppAuth browser authorization with PKCE, with memory-only refresh sessions. The prior GIS/MSAL setup and verification evidence below are historical. Direct cloud browsing remains; Google has no dedicated document-picker fallback. Live authorization is pending portal configuration and testing. Publication is blocked; local release APK builds are allowed for testing. Follow [APP_AUTH_PROTOTYPE.md](../integrations/APP_AUTH_PROTOTYPE.md) for the current setup and limitations.
+## Workbook access
+
+In the unreleased BCM **3.0.0-dev.11** checkout on `google_play`, `WorkbookSources` remains available on Home while the image model is unavailable. Opening a workbook and authorizing an update are separate operations. The [user guide](../guides/USER_GUIDE.md#google-drive-file-selection) covers the controls. The [authorization guide](../integrations/APP_AUTH_PROTOTYPE.md) covers setup and publication gates.
+
+### Selected Google Drive file
+
+`GooglePicker.kt` requests `drive.file` through Google Play services, excluding previously granted scopes. A new selection requires one ID from `picked_file_ids`. Reauthorization of a saved workbook checks its identity against `DrivePickerTarget`, which carries the saved entry ID, Drive file ID and expected digest across activity recreation. BCM no longer browses the Google account via AppAuth.
+
+`GoogleDriveSource` reads file metadata around the media transfer. `SafeWorkbookDownload` and `WorkbookDownloadValidator` check the Excel workbook before import. `SelectedDriveFile` and `WorkbookLibrary.hasVerifiedCopy` check saved bytes before reusing a snapshot. Changed content can be saved separately. Older downloaded copies remain available offline.
+
+### Android document
+
+`OpenWorkbookDocument` requests an exact document URI. `DocumentWorkbookImport` limits the local copy to 256 MiB. `WorkbookLibrary.relinkDocument` requires matching bytes and retained read access to attach a replacement link. `DocumentRecordSync` also requires retained write access and a writable document for an update. It checks the content before and after writing. Provider writes can be interrupted and are not atomic.
+
+### Personal OneDrive
+
+`BrowserAuthSession` uses Microsoft AppAuth browser sign-in for browsing with `Files.Read`, `User.Read` and `offline_access`. `OneDriveWriteConsent` separately requests `Files.ReadWrite` and `User.Read`, then checks the importing account. `OneDriveUpdateSession` refreshes the saved snapshot after a confirmed update.
+
+### Updating a linked workbook
+
+`CloudRecordSync` and `CloudRecordWriter` check the expected bytes and remote revision and verify the result after writing. OneDrive updates use the single-request Microsoft Graph upload limit of 250 MB. Review each update separately. Choosing **Scan next cover** lets `WorkbookRecordController` reuse the in-memory write grant for up to ten minutes. An uncertain write needs verification before another attempt.
+
+> **Earlier implementations.** The checkpoints below preserve the design history of previous builds. For Google Picker, Android document grants and OneDrive updates, use [Workbook access](#workbook-access) above.
 
 ## Dev.2 packaged policies
 
@@ -37,8 +60,7 @@ Root PRIVACY_POLICY.md and TERMS_AND_CONDITIONS.md join the existing determinist
 The policy audit distinguishes automated SauceNAO uploads from the manual IQDB browser/result-import workflow. Google Drive, OneDrive, OCR, provider selection and saved data behaviour are unchanged by this checkpoint. Existing provider content risks remain tracked for stable release.
 
 
-Behaviour is documented for v2.6.0 (the OneDrive feature); earlier sections describe the layers as they
-stand in this tree and were not rewritten.
+The layer descriptions below reflect the v2.6.0 OneDrive checkpoint and earlier work.
 
 ## Layers
 
@@ -809,7 +831,7 @@ The direct browser is primary again; Android OpenDocument is exposed separately 
 Google authorization remains only in process memory across closing/reopening the browser. Disconnect and rejected authorization clear it; a new process needs authorization again. Saved metadata contains no token or Google account identifier. Legacy unlinked Google copies can be linked on identical-content reimport; local and OneDrive duplicate identities are preserved. Picker copies remain local and have no cloud update link. Policy revision 2026-11-13.4 documents these changes. Google/MSAL proprietary-dependency replacement remains unresolved.
 
 
-## Current workbook source UI architecture (14 November 2026)
+## Workbook source UI architecture (14 November 2026)
 
 This section supersedes earlier statements above about absent account metadata, automatic duplicate relinking, document grants and scan-only Use it now. BrowserAuthSession resolves a minimal profile after token exchange with existing scopes, keeps tokens in memory, and exposes a generation-guarded SourceAccount. WorkbookLibrary adds optional RemoteOrigin accountKey/accountLabel and LocalOrigin document URI/location/retained-read fields; old entries keep unknown provenance. Library read/modify/write methods are synchronized. No new dependency or OAuth scope is introduced.
 

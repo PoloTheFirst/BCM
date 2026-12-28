@@ -9,7 +9,7 @@ import java.io.InputStream
 object DocumentWorkbookImport {
     const val MAX_BYTES = 256L * 1024 * 1024
 
-    fun import(input: InputStream, name: String, cache: File, library: WorkbookLibrary): ImportResult =
+    fun import(input: InputStream, name: String, cache: File, library: WorkbookLibrary, document: LocalOrigin? = null): ImportResult =
         input.use { source ->
             if (name.substringAfterLast('.', "").lowercase() !in setOf("xlsx", "xlsm")) {
                 return ImportResult.Rejected("Choose an .xlsx or .xlsm workbook.")
@@ -31,7 +31,9 @@ object DocumentWorkbookImport {
                 if (WorkbookDownloadValidator.validate(staged, name) != null) {
                     ImportResult.Rejected("The selected file is not a valid Excel workbook.")
                 } else {
-                    staged.inputStream().use { library.import(it, name) }
+                    staged.inputStream().use {
+                        if (document == null) library.import(it, name) else library.importDocument(it, name, document)
+                    }
                 }
             } finally {
                 staged.delete()

@@ -94,7 +94,8 @@ fun redirectParts(redirect: String): Triple<String, String, String> {
     val scheme = redirect.substringBefore("://")
     val rest = redirect.substringAfter("://", "")
     val host = rest.substringBefore('/')
-    val rawPath = if (rest.contains('/')) "/" + rest.substringAfter('/') else "/"
+    // A pathless native redirect has an empty path. A literal "/" is a different callback.
+    val rawPath = if (rest.contains('/')) "/" + rest.substringAfter('/') else ""
     val path = decodeManifestPath(rawPath)
     if (rawPath.contains('%') && path == rawPath) {
         throw GradleException(
@@ -110,12 +111,7 @@ val azureRedirectForManifest = azureEnvValues()["Redirect_URL"]?.takeIf { it.isN
 val azureRedirectParts = redirectParts(azureRedirectForManifest)
 
 // Public native-client identifiers only. Never package a client secret or the .env file.
-val googleNativeClient = azureEnvValues()["GOOGLE_OAUTH_CLIENT_ID"].orEmpty()
-require(googleNativeClient.isEmpty() || googleNativeClient.matches(Regex("[A-Za-z0-9-]+\\.apps\\.googleusercontent\\.com"))) {
-    "GOOGLE_OAUTH_CLIENT_ID must be a Google Android OAuth client ID."
-}
-val googleRedirectScheme = if (googleNativeClient.isEmpty()) "com.bookcovermatcher.google.unconfigured"
-    else "com.googleusercontent.apps." + googleNativeClient.removeSuffix(".apps.googleusercontent.com")
+// Google Picker uses Play services. Only OneDrive uses the browser redirect.
 fun configString(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 // Use the same host interpreter as Chaquopy when one is configured.
@@ -181,18 +177,13 @@ android {
         versionName = releaseVersionName
         versionCode = releaseVersionCode.toInt()
 
-        // The custom-tab redirect is matched by MSAL's BrowserTabActivity intent filter. Its scheme,
-        // host and path are taken from the registered Redirect_URL at build time, so no value from
-        // `.env` is hardcoded in a tracked file and the filter cannot drift from the configuration
-        // MSAL is given. Without a `.env` the placeholders below are used and sign-in is simply not
-        // configured yet.
+        // AppAuth only receives callbacks for the configured Microsoft client.
+        // Keep the request URI and the merged intent filter in sync, even on fixture builds.
         manifestPlaceholders["azureRedirectScheme"] = azureRedirectParts.first
         manifestPlaceholders["azureRedirectHost"] = azureRedirectParts.second
         manifestPlaceholders["azureRedirectPath"] = azureRedirectParts.third
 
-        manifestPlaceholders["appAuthRedirectScheme"] = googleRedirectScheme
-        buildConfigField("String", "GOOGLE_OAUTH_CLIENT_ID", configString(googleNativeClient))
-        buildConfigField("String", "GOOGLE_OAUTH_REDIRECT", configString("$googleRedirectScheme:/oauth2redirect"))
+        manifestPlaceholders["appAuthRedirectScheme"] = "com.bookcovermatcher.appauth.unconfigured"
         buildConfigField("String", "MICROSOFT_OAUTH_CLIENT_ID", configString(azureEnvValues()["Application_ID"].orEmpty()))
         buildConfigField("String", "MICROSOFT_OAUTH_REDIRECT", configString(azureRedirectForManifest))
 
@@ -297,8 +288,7 @@ chaquopy {
 // build (or CI) needs network access.
 //
 // Provenance (see `docs/history/android/v2.5.0-dev.5/release/reports/v2.5.0-dev.5-ag.md`):
-//   detector    PaddlePaddle/PP-OCRv6_medium_det_onnx  @ 61323801669c338b7891481ec7bac61ce31b576a
-//   recogniser  PaddlePaddle/PP-OCRv6_medium_rec_onnx   @ 50c7eacafc52fa7bcf4194e8cd08e46f8558504b
+// The detector and recognizer use exact upstream revisions in their asset URLs below.
 //   dictionary  ppocr/utils/dict/ppocrv6_dict.txt       (Apache-2.0, already tracked in this repo)
 // All three artifacts are Apache-2.0.
 // ---------------------------------------------------------------------------------------------
@@ -636,6 +626,7 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.onnxruntime.android)
     implementation("net.openid:appauth:0.11.1")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     // Draws the SVG badge and contribution graph on the Author page (Apache-2.0; see THIRD_PARTY_NOTICES.md).
     implementation(libs.androidsvg)
 
