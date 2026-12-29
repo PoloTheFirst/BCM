@@ -35,7 +35,7 @@ Android development preview
 
 ### Verified
 
-- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.12) · The Plus APK is built from this source revision.
+- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.12) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/37e795b00e479ddf69987625732792ad1931bc9c)
 - [Build instructions](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.12/docs/OPERATIONS.md) · [Authentication and notices](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.12/docs/integrations/APP_AUTH_PROTOTYPE.md)
 
 ### Known limitations
