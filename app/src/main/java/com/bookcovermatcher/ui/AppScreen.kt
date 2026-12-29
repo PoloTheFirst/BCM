@@ -3,6 +3,13 @@
 package com.bookcovermatcher.ui
 
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.PermanentDrawerSheet
+import androidx.compose.material3.PermanentNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarDefaults
@@ -79,8 +86,18 @@ import com.bookcovermatcher.ui.theme.Palette
  */
 @Composable
 fun AppScreen(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
+    val picker = rememberGooglePicker(vm)
+    androidx.compose.runtime.CompositionLocalProvider(LocalGooglePicker provides picker) {
+        AppContent(vm, lifecycleOwner)
+    }
+}
+
+@Composable
+private fun AppContent(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    WorkbookRecordEditor(vm)
+    CoverReviewDialog(vm.cropReview, vm::finishCrop)
 
     if (ui.comparison.open) {
         WorkbookComparisonScreen(ui, vm)
@@ -109,9 +126,10 @@ fun AppScreen(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
     }
 
     // ---- pickers ----
-    val pickWorkbook = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.onWorkbookPicked(uri)
+    val pickWorkbook = rememberLauncherForActivityResult(OpenWorkbookDocument) { uri ->
+        if (uri != null) vm.importWorkbook(uri, validateDocument = true, activate = true)
     }
+    val openDrive = rememberDrivePicker(vm)
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.onImagePicked(uri)
     }
@@ -119,17 +137,8 @@ fun AppScreen(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
         if (uri != null) vm.importModel(uri)
     }
 
-    // When the camera permission was granted earlier, start the viewfinder as soon as the model is ready.
-    val modelReady = ui.model is ModelUi.Ready
-    var autoStarted by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(modelReady) {
-        if (modelReady && !autoStarted) {
-            autoStarted = true
-            if (hasCameraPermission()) ensureCamera(false)
-        }
-    }
-
     val actions = ScreenActions(
+        onImportModel = { pickModel.launch(arrayOf("*/*")) },
         onScan = { if (!ui.cameraWanted) ensureCamera(true) else vm.captureManual() },
         onToggleAuto = {
             if (!ui.isBusy) {
@@ -139,16 +148,16 @@ fun AppScreen(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
             }
         },
         onRestart = { ensureCamera(false) },
-        onPickWorkbook = { pickWorkbook.launch(arrayOf("*/*")) },
+        onPickDrive = openDrive,
+        onPickWorkbook = {
+            if (!launchWorkbookDocument { pickWorkbook.launch(it) }) {
+                vm.showToast("Android Files is unavailable. Try Google Picker or OneDrive.", ToastKind.ERR)
+            }
+        },
         onPickImage = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         // Catalogue links go to the system browser: the app never renders third-party pages.
         onOpenUrl = { url -> openExternal(context, url, vm) },
     )
-
-    // Ask the embedded Python runtime whether chrome-lens-py is usable, once, when the feature is on.
-    LaunchedEffect(ui.online.enabled) {
-        if (ui.online.enabled) vm.online.checkBridge()
-    }
 
     // Each tab keeps its own transient UI state while another one is shown: the Wishlist filter text,
     // its sort choice, which cards are expanded and the scroll position all survive a tab switch.
@@ -159,52 +168,85 @@ fun AppScreen(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val background = Palette.pageBackground(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         Box(Modifier.fillMaxSize().background(background)) {
-            Scaffold(
-                containerColor = Color.Transparent,
-                bottomBar = { BottomBar(ui.tab, vm::selectTab) },
-            ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                    val ready = ui.model is ModelUi.Ready
-                    tabStates.SaveableStateProvider(ui.tab) {
-                        when (ui.tab) {
-                            AppTab.HOME -> ScreenScroll {
-                                if (ready) HomeScreen(ui, vm, lifecycleOwner, actions)
-                                else {
-                                    SetupScreen(ui.model, onImport = { pickModel.launch(arrayOf("*/*")) })
-                                    if (ui.workbook != null) WorkbookCommentsCard(ui, vm::openWorkbookComments)
+            val compact = this@BoxWithConstraints.maxWidth < 600.dp
+            val content: @Composable () -> Unit = {
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    topBar = {
+                        if (LocalWorkspace.current == Workspace.LIBRARY && ui.tab != AppTab.HOME) {
+                            WorkbookBar(ui, vm, actions)
+                        }
+                    },
+                    bottomBar = { if (compact) BottomBar(ui.tab, vm::selectTab) },
+                ) { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                        tabStates.SaveableStateProvider(ui.tab) {
+                            when (ui.tab) {
+                                AppTab.HOME -> ScreenScroll { HomeScreen(ui, vm, lifecycleOwner, actions) }
+                                AppTab.SEARCH -> ScreenScroll { SearchScreen(ui, vm, actions) }
+                                AppTab.WISHLIST -> Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .statusBarsPadding()
+                                        .padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 8.dp),
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    Column(Modifier.widthIn(max = 620.dp).fillMaxSize()) {
+                                        WishlistScreen(ui, vm, actions.onOpenUrl)
+                                    }
                                 }
-                            }
-                            AppTab.SEARCH -> ScreenScroll {
-                                if (ready) SearchScreen(ui, vm, actions)
-                                else SetupScreen(ui.model, onImport = { pickModel.launch(arrayOf("*/*")) })
-                            }
-                            AppTab.WISHLIST -> Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .statusBarsPadding()
-                                    .padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 8.dp),
-                                contentAlignment = Alignment.TopCenter,
-                            ) {
-                                Column(Modifier.widthIn(max = 620.dp).fillMaxSize()) {
-                                    WishlistScreen(ui, vm, actions.onOpenUrl)
+                                AppTab.MORE -> ScreenScroll {
+                                    MoreScreen(ui, vm, onOpenUrl = { url -> openExternal(context, url, vm) })
                                 }
-                            }
-                            AppTab.MORE -> ScreenScroll {
-                                MoreScreen(ui, vm, onOpenUrl = { url -> openExternal(context, url, vm) })
-                            }
-                            AppTab.PLUGINS -> ScreenScroll {
-                                PluginsScreen(vm.plugins, actions.onOpenUrl)
+                                AppTab.PLUGINS -> ScreenScroll {
+                                    PluginsScreen(vm.plugins, actions.onOpenUrl)
+                                }
                             }
                         }
                     }
                 }
+            }
+            when {
+                compact -> content()
+                this@BoxWithConstraints.maxWidth < 840.dp -> Row(Modifier.fillMaxSize()) {
+                    NavigationRail {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            for ((tab, label) in navigationLabels) {
+                                NavigationRailItem(
+                                    selected = tab == ui.tab,
+                                    onClick = { vm.selectTab(tab) },
+                                    icon = { Icon(destinationIcon(tab), contentDescription = null) },
+                                    label = { Text(label, textAlign = TextAlign.Center) },
+                                )
+                            }
+                        }
+                    }
+                    Box(Modifier.weight(1f)) { content() }
+                }
+                else -> PermanentNavigationDrawer(
+                    drawerContent = {
+                        PermanentDrawerSheet(Modifier.width(240.dp)) {
+                            Column(Modifier.verticalScroll(rememberScrollState()).padding(WorkspaceSpacing.content)) {
+                                for ((tab, label) in navigationLabels) {
+                                    NavigationDrawerItem(
+                                        selected = tab == ui.tab,
+                                        onClick = { vm.selectTab(tab) },
+                                        icon = { Icon(destinationIcon(tab), contentDescription = null) },
+                                        label = { Text(label) },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    content = content,
+                )
             }
 
             WishlistPrompt(ui.prompt, onRemove = vm::removePromptRecord, onClose = vm::dismissPrompt)
             ToastHost(ui.toast)
             if (ui.savedPickerOpen) SavedWorkbookSourceDialog(ui, vm)
 
-    ConfirmDeleteDialog(
+            ConfirmDeleteDialog(
                 visible = ui.pendingDelete != null,
                 onCancel = vm::cancelDelete,
                 onConfirm = vm::confirmDelete,
@@ -263,33 +305,23 @@ private fun BottomBar(selected: AppTab, onSelect: (AppTab) -> Unit) {
     val itemWidth = with(LocalDensity.current) { labelWidth.toDp() } + 8.dp
     val container = MaterialTheme.colorScheme.surfaceContainer
     BoxWithConstraints(Modifier.fillMaxWidth().background(container).windowInsetsPadding(NavigationBarDefaults.windowInsets)) {
-        val count = navigationLabels.size
-        val capacity = (maxWidth / itemWidth).toInt().coerceIn(1, count)
-        val rowCount = (count + capacity - 1) / capacity
-        val columns = (count + rowCount - 1) / rowCount
-        // Keep More and Plugins adjacent even when only two labels fit per row.
-        val destinations = navigationLabels.entries.toList()
-        val rows = when (columns) {
-            2 -> listOf(destinations.take(1)) + destinations.drop(1).chunked(2)
-            else -> destinations.chunked(columns)
-        }
-        Column {
-            for (row in rows) {
-                NavigationBar(containerColor = container, windowInsets = WindowInsets(0)) {
-                    for ((tab, label) in row) {
-                        val icon = when (tab) {
-                            AppTab.HOME -> Icons.Filled.Home
-                            AppTab.SEARCH -> Icons.Filled.Search
-                            AppTab.WISHLIST -> Icons.Filled.Star
-                            AppTab.MORE -> Icons.Filled.MoreVert
-                            AppTab.PLUGINS -> ImageVector.vectorResource(R.drawable.ic_puzzle)
-                        }
-                        BottomItem(tab, label, icon, selected, onSelect)
-                    }
-                }
+        // One uninterrupted row keeps the shutter reachable when text scaling is large.
+        val labelsFit = itemWidth * navigationLabels.size <= maxWidth
+        NavigationBar(containerColor = container, windowInsets = WindowInsets(0)) {
+            for ((tab, label) in navigationLabels) {
+                BottomItem(tab, label, destinationIcon(tab), selected, onSelect, labelsFit)
             }
         }
     }
+}
+
+@Composable
+private fun destinationIcon(tab: AppTab): ImageVector = when (tab) {
+    AppTab.HOME -> Icons.Filled.Home
+    AppTab.SEARCH -> Icons.Filled.Search
+    AppTab.WISHLIST -> Icons.Filled.Star
+    AppTab.MORE -> Icons.Filled.MoreVert
+    AppTab.PLUGINS -> ImageVector.vectorResource(R.drawable.ic_puzzle)
 }
 
 @Composable
@@ -299,12 +331,13 @@ private fun RowScope.BottomItem(
     icon: ImageVector,
     selected: AppTab,
     onSelect: (AppTab) -> Unit,
+    labelsFit: Boolean,
 ) {
     NavigationBarItem(
         selected = selected == tab,
         onClick = { onSelect(tab) },
-        icon = { Icon(icon, contentDescription = null) },
-        label = { Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center) },
+        icon = { Icon(icon, contentDescription = if (labelsFit) null else label) },
+        label = if (labelsFit) {{ Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center) }} else null,
         colors = NavigationBarItemDefaults.colors(
             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,

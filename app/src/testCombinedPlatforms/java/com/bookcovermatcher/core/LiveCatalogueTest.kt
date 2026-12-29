@@ -5,6 +5,7 @@ package com.bookcovermatcher.core
 import com.bookcovermatcher.core.online.OnlineFailure
 import com.bookcovermatcher.core.online.ProductSearchOutcome
 import com.bookcovermatcher.online.DlsiteSource
+import com.bookcovermatcher.online.DoujinShopSource
 import com.bookcovermatcher.online.GoogleBooksSource
 import com.bookcovermatcher.online.OpenLibraryBooksSource
 import org.junit.Assert.assertEquals
@@ -16,7 +17,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Opt-in **live** checks of the two real catalogue endpoints through the app's own source classes.
+ * Opt-in **live** checks of public catalogue endpoints through the app's own source classes.
  *
  * They are not part of the normal suite: a unit test must not fail because the build machine is
  * offline. Run them when the network is available with:
@@ -33,6 +34,18 @@ class LiveCatalogueTest {
     @Before
     fun onlyWhenAsked() {
         assumeTrue("pass -DonlineCheck=1 to run live catalogue checks", System.getProperty("onlineCheck") == "1")
+    }
+
+    @Test
+    fun surugaReturnsOnlyTheRequestedPublicProduct() {
+        val page = "https://www.suruga-ya.jp/product/detail/501000001"
+        val outcome = DoujinShopSource("sy").search(page, 3)
+        assertTrue("Suruga-ya returned ${outcome.javaClass.simpleName}", outcome is ProductSearchOutcome.Found)
+        val item = (outcome as ProductSearchOutcome.Found).results.single()
+        assertEquals("sy", item.providerId)
+        assertEquals("501000001", item.identifier)
+        assertEquals(page, item.detailUrl)
+        assertTrue(item.title.contains("THE WINNER", ignoreCase = true))
     }
 
     @Test

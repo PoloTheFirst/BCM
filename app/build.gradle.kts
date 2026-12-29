@@ -127,7 +127,8 @@ fun redirectParts(redirect: String): Triple<String, String, String> {
     val scheme = redirect.substringBefore("://")
     val rest = redirect.substringAfter("://", "")
     val host = rest.substringBefore('/')
-    val rawPath = if (rest.contains('/')) "/" + rest.substringAfter('/') else "/"
+    // A pathless native redirect has an empty path. A literal "/" is a different callback.
+    val rawPath = if (rest.contains('/')) "/" + rest.substringAfter('/') else ""
     val path = decodeManifestPath(rawPath)
     if (rawPath.contains('%') && path == rawPath) {
         throw GradleException(
@@ -143,12 +144,7 @@ val azureRedirectForManifest = azureEnvValues()["Redirect_URL"]?.takeIf { it.isN
 val azureRedirectParts = redirectParts(azureRedirectForManifest)
 
 // Public native-client identifiers only. Never package a client secret or the .env file.
-val googleNativeClient = azureEnvValues()["GOOGLE_OAUTH_CLIENT_ID"].orEmpty()
-require(googleNativeClient.isEmpty() || googleNativeClient.matches(Regex("[A-Za-z0-9-]+\\.apps\\.googleusercontent\\.com"))) {
-    "GOOGLE_OAUTH_CLIENT_ID must be a Google Android OAuth client ID."
-}
-val googleRedirectScheme = if (googleNativeClient.isEmpty()) "com.bookcovermatcher.google.unconfigured"
-    else "com.googleusercontent.apps." + googleNativeClient.removeSuffix(".apps.googleusercontent.com")
+// Google Picker uses Play services. Only OneDrive uses the browser redirect.
 fun configString(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 // Use the same host interpreter as Chaquopy when one is configured.
@@ -188,7 +184,8 @@ androidComponents.onVariants { variant ->
     val generate = tasks.register<GenerateHueLaunchers>("generate${variant.name.replaceFirstChar { it.uppercase() }}HueLaunchers") {
         python.set(versionPython)
         generator.set(rootProject.layout.projectDirectory.file("tools/export-logo-vectors.py"))
-        artwork.from(rootProject.file("branding/source/bookcovermatcher-logo.svg"),
+        artwork.from(rootProject.file("branding/bookcovermatcher-plus.svg"),
+            rootProject.file("branding/bookcovermatcher-plus-white.svg"),
             rootProject.file("branding/source/launcher-hct.csv"))
     }
     variant.sources.res?.addGeneratedSourceDirectory(generate, GenerateHueLaunchers::icons)
@@ -214,18 +211,13 @@ android {
         versionName = releaseVersionName
         versionCode = releaseVersionCode.toInt()
 
-        // The custom-tab redirect is matched by MSAL's BrowserTabActivity intent filter. Its scheme,
-        // host and path are taken from the registered Redirect_URL at build time, so no value from
-        // `.env` is hardcoded in a tracked file and the filter cannot drift from the configuration
-        // MSAL is given. Without a `.env` the placeholders below are used and sign-in is simply not
-        // configured yet.
+        // AppAuth only receives callbacks for the configured Microsoft client.
+        // Keep the request URI and the merged intent filter in sync, even on fixture builds.
         manifestPlaceholders["azureRedirectScheme"] = azureRedirectParts.first
         manifestPlaceholders["azureRedirectHost"] = azureRedirectParts.second
         manifestPlaceholders["azureRedirectPath"] = azureRedirectParts.third
 
-        manifestPlaceholders["appAuthRedirectScheme"] = googleRedirectScheme
-        buildConfigField("String", "GOOGLE_OAUTH_CLIENT_ID", configString(googleNativeClient))
-        buildConfigField("String", "GOOGLE_OAUTH_REDIRECT", configString("$googleRedirectScheme:/oauth2redirect"))
+        manifestPlaceholders["appAuthRedirectScheme"] = "com.bookcovermatcher.appauth.unconfigured"
         buildConfigField("String", "MICROSOFT_OAUTH_CLIENT_ID", configString(azureEnvValues()["Application_ID"].orEmpty()))
         buildConfigField("String", "MICROSOFT_OAUTH_REDIRECT", configString(azureRedirectForManifest))
 
@@ -291,7 +283,11 @@ android {
 
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/demo.bcmplugin") }
 
-    lint { abortOnError = false }
+    lint {
+        abortOnError = true
+        // android:path="" is an exact native callback. Never drop the filter or add a slash.
+        if (azureRedirectParts.third.isEmpty()) lintConfig = file("lint-pathless.xml")
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -338,8 +334,7 @@ chaquopy {
 // build (or CI) needs network access.
 //
 // Provenance (see `docs/history/android/v2.5.0-dev.5/release/reports/v2.5.0-dev.5-ag.md`):
-//   detector    PaddlePaddle/PP-OCRv6_medium_det_onnx  @ 61323801669c338b7891481ec7bac61ce31b576a
-//   recogniser  PaddlePaddle/PP-OCRv6_medium_rec_onnx   @ 50c7eacafc52fa7bcf4194e8cd08e46f8558504b
+//   The PaddlePaddle detector and recogniser below pin their upstream revisions directly in each asset URL.
 //   dictionary  ppocr/utils/dict/ppocrv6_dict.txt       (Apache-2.0, already tracked in this repo)
 // All three artifacts are Apache-2.0.
 // ---------------------------------------------------------------------------------------------
@@ -482,12 +477,38 @@ val preparePaddleOcrAssets = tasks.register("preparePaddleOcrAssets") {
 
 val licenseAssetDir = layout.projectDirectory.dir("src/main/assets/licenses").asFile
 
+// Use the actual release graph for this checkout. The two distribution flavors share auth.
+val authFlavor = if ("  id: bookcovermatcher-play" in rootProject.file("atelier.yaml").readLines()) "play" else "github"
+val authVariant = authFlavor.replaceFirstChar { it.uppercase() }
+val authArtifacts = providers.provider {
+    configurations.getByName("${authFlavor}ReleaseRuntimeClasspath").incoming.artifactView {
+        componentFilter { id ->
+            id is org.gradle.api.artifacts.component.ModuleComponentIdentifier &&
+                id.group in setOf("net.openid", "com.google.android.gms", "com.microsoft.identity",
+                    "com.microsoft.identity.client", "com.microsoft.device.display")
+        }
+    }.files.files
+}
+val authVerifier = rootProject.file("tools/preview_auth.py")
+val authNotices = layout.buildDirectory.file("generated/authNotices/AUTH_NOTICES.md")
+val generateAuthNotices = tasks.register<Exec>("generateAuthNotices") {
+    inputs.file(authVerifier)
+    inputs.files(authArtifacts)
+    outputs.file(authNotices)
+    doFirst {
+        commandLine(versionPython + listOf(authVerifier.absolutePath, "generate", authNotices.get().asFile.absolutePath) +
+            authArtifacts.get().map { it.absolutePath })
+    }
+}
+
 val syncLicenseAssets = tasks.register("syncLicenseAssets") {
+    dependsOn(generateAuthNotices)
     group = "build"
     description = "Copies LICENSE and THIRD_PARTY_NOTICES.md into the APK assets."
     val root = rootProject.projectDir
     val sources = listOf(
         root.resolve("LICENSE") to "GPL-3.0.txt",
+        authNotices.get().asFile to "AUTH_NOTICES.md",
         root.resolve("THIRD_PARTY_NOTICES.md") to "THIRD_PARTY_NOTICES.md",
         root.resolve("PRIVACY_POLICY.md") to "PRIVACY_POLICY.md",
         root.resolve("TERMS_AND_CONDITIONS.md") to "TERMS_AND_CONDITIONS.md",
@@ -645,6 +666,31 @@ val generateAzureAppConfig = tasks.register("generateAzureAppConfig") {
 
 tasks.named("preBuild") { dependsOn(generateAzureAppConfig) }
 
+// The Android renderer tests already carry the original public profile artwork. Package only
+// these five reviewed files so the screen and its rendering tests use byte-identical SVGs.
+abstract class CopyProfileIllustrations : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val images: ConfigurableFileCollection
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction fun copyArt() {
+        val target = output.get().dir("author").asFile
+        target.mkdirs()
+        check(images.files.size == 5) { "Missing profile artwork" }
+        images.files.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
+    }
+}
+androidComponents.onVariants { variant ->
+    val artwork = tasks.register<CopyProfileIllustrations>("copy${variant.name.replaceFirstChar(Char::uppercase)}ProfileIllustrations") {
+        images.from(fileTree("src/androidTest/assets/author") {
+            include("badge-bash.svg", "badge-git.svg", "badge-java.svg", "badge-kotlin.svg",
+                "pacman-contribution-graph-dark.svg")
+        })
+        output.set(layout.buildDirectory.dir("generated/profileAssets/${variant.name}"))
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(artwork, CopyProfileIllustrations::output)
+}
+
 // Any packaging task (and therefore every ordinary build) needs the assets in place first.
 tasks.named("preBuild") { dependsOn(preparePaddleOcrAssets) }
 
@@ -677,6 +723,7 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.onnxruntime.android)
     implementation("net.openid:appauth:0.11.1")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     // Draws the SVG badge and contribution graph on the Author page (Apache-2.0; see THIRD_PARTY_NOTICES.md).
     implementation(libs.androidsvg)
 
@@ -688,8 +735,29 @@ dependencies {
 
 // Publication review is separate from producing a local APK for device testing.
 // Invoke this explicit check before any publication workflow; local build tasks must remain usable.
-val verifyAuthPublicationEligibility = tasks.register("verifyAuthPublicationEligibility") {
-    doLast { throw GradleException("Publication blocked: AppAuth prototype requires remaining lifecycle, policy and licensing verification. Local APK builds are allowed. See docs/integrations/APP_AUTH_PROTOTYPE.md.") }
+val verifyAuthPublicationEligibility = tasks.register<Exec>("verifyAuthPublicationEligibility") {
+    group = "verification"
+    description = "Check offline GitHub preview evidence. Store publication and live OAuth approval remain separate."
+    val tests = "test${authVariant}DebugUnitTest"
+    dependsOn(tests, "assemble${authVariant}Release")
+    val reports = layout.buildDirectory.dir("test-results/$tests")
+    val apks = layout.buildDirectory.dir("outputs/apk/$authFlavor/release")
+    val reviewed = providers.gradleProperty("bcmReviewedApk")
+    doFirst {
+        val prefix = if (authFlavor == "play") "BCM" else "BCM-Plus"
+        val name = "$prefix-v$releaseVersionName"
+        val target = if (reviewed.isPresent) {
+            File(reviewed.get()).also {
+                require(it.isAbsolute && it.name == "$name.apk") { "Use the absolute signed path for $name.apk" }
+            }
+        } else {
+            apks.get().asFile.listFiles().orEmpty().single {
+                it.name == "$name.apk" || it.name == "$name-unsigned.apk"
+            }
+        }
+        commandLine(versionPython + listOf(authVerifier.absolutePath, "verify", target.absolutePath) +
+            authArtifacts.get().map { it.absolutePath } + listOf("--reports", reports.get().asFile.absolutePath))
+    }
 }
 
 tasks.register("verifyPlayPublicationEligibility") {

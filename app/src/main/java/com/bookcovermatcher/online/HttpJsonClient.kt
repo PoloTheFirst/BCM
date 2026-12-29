@@ -27,6 +27,7 @@ class HttpJsonClient(
     private val connectTimeoutMs: Int = 10_000,
     private val readTimeoutMs: Int = 20_000,
     private val maxBytes: Int = 512 * 1024,
+    private val followGetRedirects: Boolean = true,
 ) {
     class Response(val status: Int, val body: String)
 
@@ -67,6 +68,18 @@ class HttpJsonClient(
         contentType: String,
         body: ByteArray,
         acceptLanguage: String? = null,
+    ): Response = post(url, contentType, body, acceptLanguage, followRedirects = true)
+
+    /** Fixed-host public metadata API. The query body must never follow a redirect. */
+    fun postJson(url: String, body: String): Response =
+        post(url, "application/json", body.toByteArray(Charsets.UTF_8), null, followRedirects = false)
+
+    private fun post(
+        url: String,
+        contentType: String,
+        body: ByteArray,
+        acceptLanguage: String?,
+        followRedirects: Boolean,
     ): Response {
         val parsed = try {
             URL(url)
@@ -82,7 +95,7 @@ class HttpJsonClient(
             connection = (parsed.openConnection() as HttpURLConnection).apply {
                 connectTimeout = this@HttpJsonClient.connectTimeoutMs
                 readTimeout = this@HttpJsonClient.readTimeoutMs
-                instanceFollowRedirects = true
+                instanceFollowRedirects = followRedirects
                 requestMethod = "POST"
                 doOutput = true
                 setRequestProperty("User-Agent", USER_AGENT)
@@ -129,7 +142,7 @@ class HttpJsonClient(
             connection = (parsed.openConnection() as HttpURLConnection).apply {
                 connectTimeout = this@HttpJsonClient.connectTimeoutMs
                 readTimeout = this@HttpJsonClient.readTimeoutMs
-                instanceFollowRedirects = true
+                instanceFollowRedirects = followGetRedirects
                 requestMethod = "GET"
                 setRequestProperty("User-Agent", USER_AGENT)
                 setRequestProperty("Accept", accept)

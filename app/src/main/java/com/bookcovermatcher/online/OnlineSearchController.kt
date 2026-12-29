@@ -3,6 +3,9 @@
 package com.bookcovermatcher.online
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.bookcovermatcher.BridgeUi
 import com.bookcovermatcher.CatalogueUi
 import com.bookcovermatcher.OcrUi
@@ -12,8 +15,8 @@ import com.bookcovermatcher.ProviderState
 import com.bookcovermatcher.ProviderStatusUi
 import com.bookcovermatcher.withQuery
 import com.bookcovermatcher.ToastKind
+import com.bookcovermatcher.core.online.CatalogueLookup
 import com.bookcovermatcher.core.online.ImageFingerprint
-import com.bookcovermatcher.core.online.OcrQueryExtractor
 import com.bookcovermatcher.core.online.OnlineAggregator
 import com.bookcovermatcher.core.online.OnlineFailure
 import com.bookcovermatcher.core.online.ProductSearchDataSource
@@ -23,6 +26,7 @@ import com.bookcovermatcher.core.online.DistributionEdition
 import com.bookcovermatcher.plugins.ActivePlatforms
 import com.bookcovermatcher.plugins.platforms
 import com.bookcovermatcher.core.online.ProviderCatalog
+import com.bookcovermatcher.core.online.ProviderLinks
 import com.bookcovermatcher.core.online.ProviderSpec
 import com.bookcovermatcher.core.online.SearchLimits
 import com.bookcovermatcher.core.online.SearchRouting
@@ -58,15 +62,8 @@ import kotlinx.coroutines.withTimeout
  * [com.bookcovermatcher.MainViewModel]) rather than a second ViewModel, because the two halves of
  * the app have to share one captured cover and one toast channel.
  *
- * Two independent network steps, deliberately kept apart:
- *  1. **OCR** of the captured cover through the selected engine ([OcrTextSource]): the embedded
- *     `chrome-lens-py` package by default, or the native Rust PP-OCRv6 engine when the debug-only
- *     engine setting says so. Neither is used for anything else.
- *  2. **Product search** through a catalogue ([ProductSearchDataSource]) — a different service
- *     with a different failure model. `chrome-lens-py` returns no products, so nothing here asks
- *     it for any.
- *
- * Nothing runs when [OnlineSearchPrefs.enabled] is off, and no step touches the offline matcher.
+ * Capture is local. Reading text, submitting a reviewed query and sharing an image
+ * are independent actions. An OCR completion never mutates a query or starts a search.
  */
 class OnlineSearchController internal constructor(
     context: Context,
@@ -87,11 +84,17 @@ class OnlineSearchController internal constructor(
         }.mapTo(mutableSetOf()) { it.id }
     }
 
+    /** Reuse the active adapter only while its group, platform and online access are all enabled. */
+    internal fun selectedRecordSource(id: String): ProductSearchDataSource? {
+        if (!_ui.value.enabled || id !in effectiveSelection()) return null
+        return activeSources().firstOrNull { specFor(it)?.id == id }
+    }
+
     private fun activeSources() = activeGroups().flatMap { it.sources }
     private var searchSources = emptyList<ProductSearchDataSource>()
 
     fun canOpenPlatform(url: String): Boolean = activeGroups().platforms().any {
-        it.hasLink && runCatching { it.searchUrl(_ui.value.query) }.getOrNull() == url
+        ProviderLinks.canOpen(it, _ui.value.query, url)
     }
 
     /** Revoke the previous activation even if another instance of the same group is already active. */
@@ -138,7 +141,6 @@ class OnlineSearchController internal constructor(
     private val _ui = MutableStateFlow(
         OnlineSearchUi(
             enabled = prefs.enabled,
-            autoSearch = prefs.autoSearch,
             ocrLanguage = prefs.ocrLanguage,
             targetLanguage = prefs.targetLanguage,
             ocrEngine = prefs.ocrEngine,
@@ -157,7 +159,9 @@ class OnlineSearchController internal constructor(
         createDiscovery(context, scope, prefs, _ui, { capture }, onMessage, group) { activeReverseGroup() === group }
     }
     private var discoveryActivation = activeReverseGroup()
-    internal var discovery = newDiscovery(discoveryActivation)
+    // A cold share can render before the reverse plugin has been activated. Its activation
+    // may leave every other search field unchanged, so observe this reference independently.
+    internal var discovery by mutableStateOf(newDiscovery(discoveryActivation))
         private set
     private var job: Job? = null
     private var bridgeChecked = false
@@ -210,6 +214,8 @@ class OnlineSearchController internal constructor(
             manual -> ProviderState.MANUAL to spec.note
             switchedOff -> ProviderState.SKIPPED to "General-book sources are switched off; it is not queried."
             !isSelected -> ProviderState.SKIPPED to "Not selected for this search."
+            (searching || automated.isNotEmpty()) && CatalogueLookup(query).requestFor(spec) == null ->
+                ProviderState.SKIPPED to "This source does not accept that search."
             searching -> ProviderState.SEARCHING to "Searching\u2026"
             else -> automated[spec.id] ?: (ProviderState.READY to spec.note)
         }
@@ -235,7 +241,12 @@ class OnlineSearchController internal constructor(
     // Settings
     // =========================================================================================
 
+    fun openCoverTools() = _ui.update { it.copy(coverToolsRequest = it.coverToolsRequest + 1) }
+
     fun setEnabled(on: Boolean) {
+        if (on == _ui.value.enabled) return
+        job?.cancel()
+        session.invalidate()
         prefs.enabled = on
         _ui.update {
             it.copy(
@@ -247,12 +258,7 @@ class OnlineSearchController internal constructor(
                 providers = providerStatuses(query = "", selected = effectiveSelection()),
             )
         }
-        if (on) {
-            checkBridge()
-        } else {
-            job?.cancel()
-            // switching the feature off hides the results immediately and drops the session cache
-            session.invalidate()
+        if (!on) {
             discovery?.reset("Online search is off.")
         }
     }
@@ -366,12 +372,6 @@ class OnlineSearchController internal constructor(
         onMessage("Up to $sanitized online result(s) per search.", ToastKind.INFO)
     }
 
-    fun setAutoSearch(on: Boolean) {
-        if (!DistributionEdition.catalogueEnabled) return
-        prefs.autoSearch = on
-        _ui.update { it.copy(autoSearch = on) }
-    }
-
     fun setOcrLanguage(code: String) {
         prefs.ocrLanguage = code
         _ui.update { it.copy(ocrLanguage = prefs.ocrLanguage) }
@@ -391,12 +391,13 @@ class OnlineSearchController internal constructor(
      * describe the engine that was used a moment ago.
      */
     fun selectOcrEngine(engine: String) {
+        if (_ui.value.ocr is OcrUi.Running) return
         val choice = OcrEngineChoice.fromId(engine)
         prefs.ocrEngine = choice.id
         OnlineSearchLog.ocrEngineSelection(choice.id, choice.label)
         _ui.update { it.copy(ocrEngine = prefs.ocrEngine, bridge = BridgeUi.Checking) }
         bridgeChecked = false
-        if (_ui.value.enabled) checkBridge()
+        checkBridge()
     }
 
     /**
@@ -413,7 +414,7 @@ class OnlineSearchController internal constructor(
 
     /** Called by the main screen when the panel becomes visible for the first time. */
     fun checkBridge() {
-        if (bridgeChecked || !_ui.value.enabled) return
+        if (bridgeChecked || (!_ui.value.enabled && !OcrEngineChoice.fromId(_ui.value.ocrEngine).isPaddle)) return
         bridgeChecked = true
         // Resolve the engine this check is for: a slow availability call must not be labelled with a
         // different engine's name if the user switches while it runs.
@@ -439,7 +440,7 @@ class OnlineSearchController internal constructor(
                     BridgeUi.Checking -> "checking"
                 },
             )
-            _ui.update { it.copy(bridge = status) }
+            _ui.update { if (it.ocrEngine == engine.id) it.copy(bridge = status) else it }
         }
     }
 
@@ -448,50 +449,34 @@ class OnlineSearchController internal constructor(
     // Step 1 — OCR of the captured cover
     // =========================================================================================
 
-    /**
-     * A cover was captured (camera, Auto Scan or a picked photo). Remembers it and, when the
-     * feature is on, reads its text.
-     *
-     * [jpegBytes] is produced by
-     * [com.bookcovermatcher.vision.AndroidImageCodec.encodeJpeg] — the 224-pixel thumbnail is far
-     * too small for OCR.
-     */
-    fun onCapture(jpegBytes: ByteArray) {
-        capture = jpegBytes
-        val fingerprint = ImageFingerprint.of(jpegBytes)
-        val cached = session.select(fingerprint)
-        // A different cover: the cards on screen cannot belong to it, so they are dropped at once.
-        if (cached == null) {
-            _ui.update { it.copy(catalogue = CatalogueUi.Idle) }
-            // Reverse-image candidates belong to the cover they were found from, not to the next one.
-            discovery?.reset()
-        }
-        if (!_ui.value.enabled) return
-        readCover()
-    }
-
-    /**
-     * A different cover was selected while the feature is off. Drops the previous capture's results
-     * without encoding anything: they cannot belong to the new cover.
-     */
-    fun onCoverChanged() {
+    /** Stage only. No OCR, catalogue request or share is authorized by a capture. */
+    fun discardCapture() {
+        job?.cancel()
         session.invalidate()
+        capture = null
         discovery?.reset()
-        _ui.update { it.copy(catalogue = CatalogueUi.Idle) }
+        _ui.update {
+            it.copy(
+                coverRevision = it.coverRevision + 1, ocr = OcrUi.Idle, catalogue = CatalogueUi.Idle,
+                query = "", providers = providerStatuses(query = "", selected = it.selectedProviders),
+            )
+        }
     }
 
-    /**
-     * The cover could not even be encoded, so OCR was never attempted. Reported separately on
-     * purpose: "we could not make a JPEG of this" and "Google Lens could not read this" send the
-     * user in completely different directions, and collapsing them into one message is what made
-     * this feature so hard to diagnose.
-     */
-    fun onCaptureFailed(message: String, detail: String? = null) {
-        OnlineSearchLog.warn("cover encoding failed")
+    fun onCapture(jpegBytes: ByteArray) {
+        if (capture?.contentEquals(jpegBytes) == true) return
+        job?.cancel()
+        session.invalidate()
+        capture = jpegBytes
+        session.select(ImageFingerprint.of(jpegBytes))
+        discovery?.reset()
         _ui.update {
-            it.copy(ocr = OcrUi.Failed("${OcrErrorMessages.detail(OcrFailure.BAD_IMAGE)}\n$message"))
+            it.copy(
+                coverRevision = it.coverRevision + 1,
+                ocr = OcrUi.Idle, catalogue = CatalogueUi.Idle, query = "",
+                providers = providerStatuses(query = "", selected = it.selectedProviders),
+            )
         }
-        onMessage(OcrErrorMessages.brief(OcrFailure.BAD_IMAGE), ToastKind.ERR)
     }
 
     /** "Read the cover text" / the retry button on a failed OCR pass. */
@@ -501,7 +486,7 @@ class OnlineSearchController internal constructor(
             onMessage("Scan a book cover first.", ToastKind.ERR)
             return
         }
-        if (!_ui.value.enabled) {
+        if (!_ui.value.enabled && !OcrEngineChoice.fromId(_ui.value.ocrEngine).isPaddle) {
             onMessage("Turn online search on first.", ToastKind.INFO)
             return
         }
@@ -517,11 +502,17 @@ class OnlineSearchController internal constructor(
         OnlineSearchLog.ocrEngineRequest(engine.id, engine.label, bytes.size)
 
         job?.cancel()
+        val token = session.token()
+        val options = _ui.value
+        _ui.update { it.copy(ocr = OcrUi.Running("Reading the cover with ${engine.shortLabel}…")) }
         job = scope.launch {
-            val token = session.token()
-            _ui.update { it.copy(ocr = OcrUi.Running("Reading the cover with ${engine.shortLabel}…")) }
             val result = withContext(Dispatchers.IO) {
-                runCatching { bridge.recognise(bytes, _ui.value.ocrLanguage, _ui.value.targetLanguage, OCR_TIMEOUT_SECONDS) }
+                runCatching {
+                    // Bind the tap to its chosen engine even if the preference changes before IO starts.
+                    val reader = (bridge as? com.bookcovermatcher.ocr.SwitchingOcrTextSource)
+                        ?.delegate(engine.id) ?: bridge
+                    reader.recognise(bytes, options.ocrLanguage, options.targetLanguage, OCR_TIMEOUT_SECONDS)
+                }
             }
             // An OCR call already inside Python or ONNX cannot be preempted; its answer is ignored
             // when another cover has been selected in the meantime, which is what the token checks.
@@ -559,40 +550,20 @@ class OnlineSearchController internal constructor(
     }
 
     private fun applyOcrText(text: OcrText, engine: OcrEngineChoice) {
-        if (text.isEmpty) {
-            _ui.update { it.copy(ocr = OcrUi.NoText(text.libraryVersion, engine.shortLabel), query = "") }
-            onMessage("No text found on the cover.", ToastKind.INFO)
-            return
-        }
-        // The translation is searched when it was requested: a Japanese cover is more likely to be
-        // in an English-language catalogue under its translated title.
-        val searchable = text.translatedText?.takeIf { it.isNotBlank() } ?: text.text
-        val suggestion = OcrQueryExtractor.suggest(searchable, text.blockHeights)
-
-        _ui.update {
-            it.copy(
-                ocr = OcrUi.Done(
-                    searchable,
-                    text.detectedLanguage,
-                    suggestion?.query.orEmpty(),
-                    text.libraryVersion,
-                    engine.shortLabel,
-                ),
-                query = suggestion?.query.orEmpty(),
-            )
-        }
-        when {
-            suggestion == null -> onMessage("Text found, but no title could be picked out.", ToastKind.INFO)
-            prefs.autoSearch && _ui.value.providers.any { !it.manual } -> search(suggestion.query)
-            else -> onMessage("Cover text read.", ToastKind.OK)
-        }
+        val read = if (text.isEmpty) OcrUi.NoText(text.libraryVersion, engine.shortLabel)
+        else OcrUi.Done(
+            text = text.text, language = text.detectedLanguage,
+            translatedText = text.translatedText?.takeIf { it.isNotBlank() && it != text.text },
+            libraryVersion = text.libraryVersion, engine = engine.shortLabel,
+        )
+        _ui.update { it.copy(ocr = read) }
     }
 
     // Step 2 - catalogue (product) search
     // =========================================================================================
 
     /**
-     * "Search the providers" / auto-invoked after a successful OCR pass.
+     * Search with the query the reader reviewed.
      *
      * Routing is decided by the user's selection ([SearchRouting]) and the configured maximum
      * ([SearchLimits]):
@@ -624,39 +595,38 @@ class OnlineSearchController internal constructor(
         val automatedSpecs = SearchRouting.automated(selection)
             .filter { secondaryOn || !ProviderCapabilities.isSecondary(it.id) }
 
-        if (automatedSpecs.isEmpty()) {
+        val lookup = CatalogueLookup(trimmed)
+        val requests = automatedSpecs.mapNotNull { spec ->
+            lookup.requestFor(spec)?.let { spec.id to it }
+        }.toMap()
+        val sources = groups.flatMap { it.sources }.filter { specFor(it)?.id in requests }
+        if (sources.isEmpty()) {
             session.invalidate()
-            val switchedOffOnly = SearchRouting.automated(selection).isNotEmpty()
-            val shortcuts = groups.platforms().filter { !it.selectable && it.hasLink }.joinToString { it.name }
-            val message = when {
-                // Selected, but every selected provider is a general-book source the user switched off.
-                switchedOffOnly ->
-                    "Open Library and Google Books are switched off, so nothing was queried. Turn the " +
-                        "general-book sources back on or enable an imported catalogue plugin."
-                shortcuts.isEmpty() ->
-                    "Select a platform to search."
-                else ->
-                    "No in-app platform is selected. Browser-only shortcuts ($shortcuts) open their own " +
-                        "search pages with the Open \u2197 buttons above."
+            val switchedOffOnly = automatedSpecs.isEmpty() && SearchRouting.automated(selection).isNotEmpty()
+            val browserTarget = groups.platforms().firstOrNull { spec ->
+                !spec.selectable && runCatching { lookup.browserItem(spec) != null }.getOrDefault(false)
             }
+            val message = when {
+                browserTarget != null -> "Use ${browserTarget.name} in the browser shortcuts to open this item."
+                lookup.address -> "Use a supported product link, or type a title instead."
+                switchedOffOnly -> "General books are off. Enable them or select a different catalogue."
+                automatedSpecs.isEmpty() -> "Select an in-app catalogue or open a browser shortcut."
+                else -> "No selected catalogue accepts this search. Check the ID or try a title."
+            }
+            val skipped = automatedSpecs.associate { it.id to (ProviderState.SKIPPED to message) }
             _ui.update {
                 it.copy(
                     query = trimmed,
                     catalogue = if (switchedOffOnly) CatalogueUi.SwitchedOff(message) else CatalogueUi.BrowserOnly(message),
                     selectedProviders = selection,
                     resultLimit = limit,
-                    providers = providerStatuses(trimmed, selection, secondaryOn = secondaryOn).withQuery(trimmed),
+                    providers = providerStatuses(trimmed, selection, skipped, secondaryOn = secondaryOn),
                 )
             }
-            onMessage(
-                if (switchedOffOnly) "General-book sources are off — nothing to search." else "Select at least one in-app platform to search.",
-                ToastKind.INFO,
-            )
+            onMessage(message, ToastKind.INFO)
             return
         }
 
-        val selectedIds = automatedSpecs.map { it.id }.toSet()
-        val sources = groups.flatMap { it.sources }.filter { specFor(it)?.id in selectedIds }
         searchSources = sources
 
         val fingerprint = capture?.let { ImageFingerprint.of(it) }
@@ -664,7 +634,7 @@ class OnlineSearchController internal constructor(
             val cached = session.cached(fingerprint)
             // Same cover, same query, same platforms, same maximum: only then is the answer reused.
             if (cached != null &&
-                cached.query == trimmed &&
+                cached.note == null && cached.query == trimmed &&
                 cached.limit == limit &&
                 cached.selectionKey == selectionKey && cached.sources == sources
             ) {
@@ -676,7 +646,7 @@ class OnlineSearchController internal constructor(
                     fromCache = true,
                     source = cached.source,
                     note = cached.note,
-                    providers = cached.providers,
+                    providers = cached.providers.withQuery(trimmed),
                     limit = cached.limit,
                     selectionKey = cached.selectionKey,
                 )
@@ -706,8 +676,9 @@ class OnlineSearchController internal constructor(
                         async {
                             if (source !in activeSources()) throw kotlinx.coroutines.CancellationException()
                             val ask = SearchLimits.forProvider(limit, source.maxResults)
+                            val terms = requests.getValue(requireNotNull(specFor(source)).id)
                             source to runCatching {
-                                withTimeout(PROVIDER_TIMEOUT_MS) { source.search(trimmed, ask) }
+                                withTimeout(PROVIDER_TIMEOUT_MS) { source.search(terms, ask) }
                             }
                         }
                     }.awaitAll()
@@ -718,7 +689,6 @@ class OnlineSearchController internal constructor(
                 query = trimmed,
                 outcomes = outcomes,
                 fingerprint = fingerprint,
-                token = token,
                 limit = limit,
                 selectionKey = selectionKey,
             )
@@ -741,7 +711,6 @@ class OnlineSearchController internal constructor(
         query: String,
         outcomes: List<Pair<ProductSearchDataSource, Result<ProductSearchOutcome>>>,
         fingerprint: String?,
-        token: Long,
         limit: Int,
         selectionKey: String,
     ) {
@@ -783,7 +752,7 @@ class OnlineSearchController internal constructor(
                     perProvider[id] = ProviderState.EMPTY to "no match"
                 }
                 is ProductSearchOutcome.Failed -> {
-                    val why = messageFor(outcome.failure, outcome.message)
+                    val why = messageFor(outcome.failure)
                     failures += "${source.name}: $why"
                     perProvider[id] = if (outcome.failure == OnlineFailure.BLOCKED) {
                         ProviderState.BLOCKED to why
@@ -807,7 +776,7 @@ class OnlineSearchController internal constructor(
             return
         }
 
-        val merged = OnlineAggregator.merge(listOf(found), limit = limit)
+        val merged = CatalogueLookup(query).rank(found, limit)
         val note = failures.takeIf { it.isNotEmpty() }?.joinToString("; ")
         if (merged.isEmpty()) {
             _ui.update {
@@ -819,7 +788,7 @@ class OnlineSearchController internal constructor(
         applyResults(
             results = merged,
             query = query,
-            totalAvailable = total.takeIf { totalCount == 1 },
+            totalAvailable = total.takeIf { totalCount == 1 && answered.size == 1 },
             fingerprint = fingerprint,
             fromCache = false,
             source = sourceLabel,
@@ -910,8 +879,10 @@ class OnlineSearchController internal constructor(
         provider = source,
         sourceDomain = ItemIdentity.domainOf(detailUrl),
         identifier = identifier ?: id,
+        isbns = isbns,
         description = description,
         price = priceText,
+        publisher = publishers.joinToString().ifBlank { null },
         availability = null,
         matchType = matchTypeLabel(),
     )
@@ -927,16 +898,16 @@ class OnlineSearchController internal constructor(
         MatchType.MANUAL -> "Manual"
     }
 
-    private fun messageFor(failure: OnlineFailure, detail: String): String = when (failure) {
-        OnlineFailure.OFFLINE -> "No connection to the catalogue. The offline matcher still works."
-        OnlineFailure.TIMEOUT -> "The catalogue did not answer in time."
-        OnlineFailure.RATE_LIMITED -> "The catalogue is throttling requests — try again in a minute."
-        OnlineFailure.SERVER_ERROR -> "The catalogue is having trouble right now."
-        OnlineFailure.BAD_RESPONSE -> "The catalogue sent something unexpected."
-        OnlineFailure.BLOCKED -> "The site refused automated access. Use its search link instead."
-        OnlineFailure.NOT_CONFIGURED -> "No product catalogue is configured."
-        OnlineFailure.INTERNAL -> "The catalogue search failed unexpectedly."
-    } + " ($detail)"
+    private fun messageFor(failure: OnlineFailure): String = when (failure) {
+        OnlineFailure.OFFLINE -> "No connection. Try again when online."
+        OnlineFailure.TIMEOUT -> "Timed out. Try again or open in a browser."
+        OnlineFailure.RATE_LIMITED -> "Request limit reached. Try again later."
+        OnlineFailure.SERVER_ERROR -> "Service unavailable. Try again later."
+        OnlineFailure.BAD_RESPONSE -> "Unreadable results. Open in a browser."
+        OnlineFailure.BLOCKED -> "Access blocked. Open in a browser."
+        OnlineFailure.NOT_CONFIGURED -> "Enable this catalogue in Plugins."
+        OnlineFailure.INTERNAL -> "Search failed. Try again or open in a browser."
+    }
 
     // =========================================================================================
 

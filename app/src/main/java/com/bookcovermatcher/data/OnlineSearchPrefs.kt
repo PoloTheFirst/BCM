@@ -78,16 +78,11 @@ class OnlineSearchPrefs(context: Context) {
             if (DistributionEdition.catalogueEnabled) sp.edit().putStringSet(KEY_PROVIDERS, SearchRouting.sanitize(value)).apply()
         }
 
-    /** Run the catalogue search straight after a successful OCR pass. */
-    var autoSearch: Boolean
-        get() = DistributionEdition.catalogueEnabled && sp.getBoolean(KEY_AUTO_SEARCH, true)
-        set(value) { if (DistributionEdition.catalogueEnabled) sp.edit().putBoolean(KEY_AUTO_SEARCH, value).apply() }
-
     /**
      * Which OCR engine READ THE COVER uses.
      *
      * Stored as [OcrEngineChoice.id] and resolved through [OcrEngineChoice.fromId], so an unknown or
-     * corrupted value reads back as Chrome Lens (the default) instead of selecting something else.
+     * corrupted value selects on-device reading instead of selecting something else.
      * Writing normalises the value, which is the only place a legacy alias is rewritten.
      */
     var ocrEngine: String
@@ -126,7 +121,6 @@ class OnlineSearchPrefs(context: Context) {
         private const val KEY_TARGET_LANGUAGE = "online_target_language"
         private const val KEY_LIMIT = "online_limit"
         private const val KEY_PROVIDERS = "online_providers"
-        private const val KEY_AUTO_SEARCH = "online_auto_search"
         private const val KEY_SECONDARY_SOURCES = "online_secondary_sources"
     }
 }

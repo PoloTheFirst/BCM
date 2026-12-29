@@ -14,7 +14,7 @@
       "size": 337658048
     }
   ],
-  "summary": "The stable BCM release adds workbook sources, browser sign-in and optional Lens OCR. For both Android editions, [v3.0.0-dev.9](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9) is the latest published preview. Both APKs share one Android app ID.",
+  "summary": "The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.11](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.11) previews the unreleased 3.0.0 series. BCM and BCM Plus share one Android app ID. Choose one edition.",
   "steps": [
     "Back up your library and check your installed build before choosing an APK.",
     "Open a workbook with cover images and check that the expected rows appear.",

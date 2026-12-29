@@ -42,7 +42,7 @@ sealed interface OcrUi {
     data class Running(val label: String) : OcrUi
 
     /**
-     * Text was recognised. [text] is editable: the user may fix it before searching.
+     * Keep the original transcription next to any requested translation.
      *
      * [engine] is the **human-readable name of the engine that actually produced this result** — not
      * whichever engine is selected now, which may have changed while the request was in flight.
@@ -50,7 +50,7 @@ sealed interface OcrUi {
     data class Done(
         val text: String,
         val language: String?,
-        val suggestion: String,
+        val translatedText: String?,
         val libraryVersion: String,
         val engine: String = "",
     ) : OcrUi
@@ -194,6 +194,8 @@ data class ProductResultUi(
     val matchType: String = "Text match",
     val bookmarked: Boolean = false,
     val wishlisted: Boolean = false,
+    val publisher: String? = null,
+    val isbns: List<String> = emptyList(),
 )
 
 /**
@@ -272,6 +274,8 @@ data class ReverseCandidateUi(
     /** Where [imageBytes] came from: the provider's own result image, or a page's metadata. */
     val imageSource: DiscoveryImageSource? = null,
     val imageState: DiscoveryImageState = DiscoveryImageState.NOT_REQUESTED,
+    val price: String? = null,
+    val publisher: String? = null,
 ) {
     /**
      * True when IQDB found this candidate and SauceNAO did not.
@@ -289,7 +293,7 @@ data class ReverseCandidateUi(
 
     /** True when a reverse-image provider reported this card, so it can be dismissed. */
     val isDismissible: Boolean
-        get() = providerIds.any { it.equals("saucenao", ignoreCase = true) || it.equals("iqdb", ignoreCase = true) }
+        get() = providerIds.any { it == "source-link" || it.equals("saucenao", ignoreCase = true) || it.equals("iqdb", ignoreCase = true) }
 
     /**
      * The accessibility label of the dismissal control, naming the provider whose result is removed.
@@ -319,6 +323,7 @@ data class ReverseImageUi(
     val secondarySources: Boolean = true,
     /** A line about the last reverse-image run (provider states, or why nothing ran). */
     val note: String? = null,
+    val linkFormOpen: Boolean = false,
 ) {
     val sauceNaoConfigured: Boolean get() = sauceNaoKeyHint != null
 
@@ -331,12 +336,13 @@ data class ReverseImageUi(
 }
 
 data class OnlineSearchUi(
+    val coverRevision: Long = 0,
+    val coverToolsRequest: Long = 0,
     val enabled: Boolean = false,
     val bridge: BridgeUi = BridgeUi.Checking,
     val ocr: OcrUi = OcrUi.Idle,
     val query: String = "",
     val catalogue: CatalogueUi = CatalogueUi.Idle,
-    val autoSearch: Boolean = true,
     val ocrLanguage: String = "",
     val targetLanguage: String = "",
     /** Platforms selected for the next search (provider ids). Intent only; see [providers]. */
@@ -355,7 +361,7 @@ data class OnlineSearchUi(
      * Which OCR engine the next cover read will use: `"python"` (the shipped `chrome-lens-py`) or
      * `"rust"` (the native PP-OCRv6 engine). Only a debug build exposes the switch that changes it.
      */
-    val ocrEngine: String = "python",
+    val ocrEngine: String = "rust",
 ) {
     /** True while either half of the feature is working. */
     val isBusy: Boolean get() = ocr is OcrUi.Running || catalogue is CatalogueUi.Running
@@ -409,7 +415,7 @@ internal fun ReverseCandidateUi.toDraft(): ItemDraft = ItemDraft(
     description = note,
     authors = listOf(author).filter { it.isNotBlank() },
     circle = circle.takeIf { it.isNotBlank() },
-    matchType = MatchType.VISUAL,
+    matchType = if ("source-link" in providerIds) MatchType.MANUAL else MatchType.VISUAL,
     matchTypeVerified = true,
     thumbJpeg = imageBytes,
 )

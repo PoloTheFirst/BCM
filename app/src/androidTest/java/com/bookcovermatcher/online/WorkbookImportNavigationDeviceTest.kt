@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import android.view.accessibility.AccessibilityNodeInfo
 import com.bookcovermatcher.*
 import com.bookcovermatcher.data.*
+import com.bookcovermatcher.data.googledrive.SelectedDriveFile
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
@@ -119,11 +120,17 @@ class WorkbookImportNavigationDeviceTest {
                     vm.selectTab(AppTab.HOME)
                 }
                 waitUntil { vm.ui.value.model is ModelUi.Ready }
-                screen.onLabel("Choose a workbook above to browse its contents.") { label ->
-                    assertTrue(generateSequence(label) { it.parent }.any { SemanticsProperties.Disabled in it.config })
+                screen.onLabel("Choose file") { label ->
+                    val button = generateSequence(label) { it.parent }.first { SemanticsActions.OnClick in it.config }
+                    assertFalse(SemanticsProperties.Disabled in button.config)
+                    assertNull(vm.ui.value.workbook)
+                    val root = generateSequence(label) { it.parent }.last()
+                    assertNull(root.withLabel("Add record"))
+                    assertNull(root.withLabel("Workbook comments & images"))
                 }
                 screen.onActivity { vm.useSavedWorkbook(entry.id) }
                 waitUntil { vm.ui.value.workbook != null && !vm.ui.value.workbookLoading }
+                screen.onLabel("Add record") { assertNotNull(vm.ui.value.workbook) }
                 screen.onLabel("Workbook comments & images", ::clickControl)
                 waitUntil { findText("Workbook comments") != null }
                 assertEquals(entry.id, vm.ui.value.openWorkbookId)
@@ -147,7 +154,7 @@ class WorkbookImportNavigationDeviceTest {
         }
     }
 
-    @Test fun bothCloudButtonsOpenTheExactSavedWorkbookIncludingDuplicates() {
+    @Test fun oneDriveOpensTheExactSavedWorkbookIncludingDuplicates() {
         val library = WorkbookLibrary(File(context.filesDir, "workbooks"))
         val imported = library.import(syntheticWorkbook().inputStream(), "navigation-fixture.xlsx")
         val entry = when (imported) {
@@ -159,13 +166,12 @@ class WorkbookImportNavigationDeviceTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 lateinit var vm: MainViewModel
                 scenario.onActivity { vm = ViewModelProvider(it)[MainViewModel::class.java] }
-                for (google in listOf(true, false)) for (duplicate in listOf(false, true)) {
+                for (duplicate in listOf(false, true)) {
                     scenario.onActivity {
                         vm.closeWorkbookComments()
                         val current = state(vm)
                         current.value = current.value.copy(libraryOpen = true,
-                            googleDrive = GoogleDriveUi(open = google, imported = if (google) GoogleDriveImportedUi(entry.id, entry.displayName, duplicate) else null),
-                            oneDrive = OneDriveUi(open = !google, imported = if (!google) OneDriveImportedUi(entry.id, entry.displayName, duplicate) else null))
+                            oneDrive = OneDriveUi(open = true, imported = OneDriveImportedUi(entry.id, entry.displayName, duplicate)))
                     }
                     try { clickUseNow() } catch (error: AssertionError) {
                         instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
@@ -178,7 +184,6 @@ class WorkbookImportNavigationDeviceTest {
                     waitUntil { vm.ui.value.comments.open && !vm.ui.value.workbookLoading }
                     assertEquals(entry.id, vm.ui.value.openWorkbookId)
                     assertEquals(entry.displayName, vm.ui.value.comments.workbookName)
-                    assertFalse(vm.ui.value.googleDrive.open)
                     assertFalse(vm.ui.value.oneDrive.open)
                     waitUntil { findText("Workbook comments") != null && findText("Use it now") == null }
                     instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
@@ -191,20 +196,52 @@ class WorkbookImportNavigationDeviceTest {
                 }
                 scenario.onActivity {
                     val current = state(vm)
-                    current.value = current.value.copy(googleDrive = GoogleDriveUi(open = true,
-                        imported = GoogleDriveImportedUi("missing-fixture", "Missing", false)))
+                    current.value = current.value.copy(oneDrive = OneDriveUi(open = true,
+                        imported = OneDriveImportedUi("missing-fixture", "Missing", false)))
                 }
                 clickUseNow()
                 waitUntil { !vm.ui.value.workbookLoading && vm.ui.value.toast != null }
                 assertFalse(vm.ui.value.comments.open)
-                assertTrue(vm.ui.value.googleDrive.open)
+                assertTrue(vm.ui.value.oneDrive.open)
             }
         } finally {
             if (imported is ImportResult.Added) library.remove(entry.id)
         }
     }
 
-    @Test fun localGrantStatesDistinguishUnknownAndRevokedAccess() {
+    @Test fun oldDriveCopiesOfferRelinkWhilePickerCopiesWaitForAnExplicitChoice() {
+        val library = WorkbookLibrary(File(context.filesDir, "workbooks"))
+        val bytes = syntheticWorkbook()
+        val created = mutableListOf<String>()
+        fun save(key: String): SavedWorkbook {
+            val result = library.saveRecordCopy(bytes.inputStream(), "source-fixture.xlsx") as ImportResult.Added
+            created += result.workbook.id
+            return requireNotNull(library.setRemote(result.workbook.id,
+                RemoteOrigin("fixture", accountKey = key), WorkbookOrigin.GOOGLE_DRIVE))
+        }
+        try {
+            val previous = save("older-account")
+            val picked = save(SelectedDriveFile.GRANT_KEY)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    val vm = ViewModelProvider(activity)[MainViewModel::class.java]
+                    for (entry in listOf(previous, picked)) {
+                        vm.checkWorkbookSource(entry.id, verifyContent = true)
+                        vm.chooseCloudSource(entry.id)
+                        assertFalse(vm.ui.value.oneDrive.open)
+                        assertEquals(entry.remote, library.byId(entry.id)?.remote)
+                        assertArrayEquals(bytes, library.fileOf(entry).readBytes())
+                    }
+                    assertEquals(WorkbookSourceStatus.RELINK_DRIVE, vm.ui.value.sourceChecks[previous.id]?.text)
+                    assertNull(vm.ui.value.sourceChecks[picked.id])
+                }
+            }
+        } finally {
+            created.forEach { library.remove(it) }
+        }
+    }
+
+    @Test fun localGrantStatesDistinguishUnknownAndRevokedAccess() = kotlinx.coroutines.runBlocking {
         val source = LocalWorkbookSource(context)
         val original = LocalOrigin("content://invalid-test-provider/document/fixture", "Test provider/fixture.xlsx", false)
         assertTrue(source.check(original).text.contains("not retained"))

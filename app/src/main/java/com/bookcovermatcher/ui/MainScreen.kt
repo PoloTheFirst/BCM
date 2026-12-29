@@ -40,6 +40,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.bookcovermatcher.ModelUi
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalToggleButton
@@ -98,6 +103,8 @@ import com.bookcovermatcher.ResultsUi
 import com.bookcovermatcher.SearchResultsTab
 import com.bookcovermatcher.TargetUi
 import com.bookcovermatcher.UiState
+import com.bookcovermatcher.data.launchWorkbook
+import com.bookcovermatcher.data.shortcut
 import com.bookcovermatcher.WishlistSection
 import com.bookcovermatcher.core.format.Formatting
 import com.bookcovermatcher.core.search.MatchLevel
@@ -123,8 +130,10 @@ class ScreenActions(
     val onToggleAuto: () -> Unit,
     val onRestart: () -> Unit,
     val onPickWorkbook: () -> Unit,
+    val onPickDrive: () -> Unit,
     val onPickImage: () -> Unit,
     val onOpenUrl: (String) -> Unit,
+    val onImportModel: () -> Unit = {},
 )
 
 @Composable
@@ -149,48 +158,136 @@ internal fun WorkbookCommentsCard(ui: UiState, onOpen: () -> Unit) {
 fun HomeScreen(ui: UiState, vm: MainViewModel, lifecycleOwner: LifecycleOwner, actions: ScreenActions) {
     var previewStreaming by remember(ui.cameraRestart) { mutableStateOf(false) }
     val cameraReady = ui.cameraWanted && ui.cameraLive && previewStreaming
-    Column(Modifier.fillMaxWidth()) {
-        AppHeader()
-        Spacer(Modifier.height(14.dp))
-
-        CameraCard(
-            state = ui,
-            camera = vm.camera,
-            lifecycleOwner = lifecycleOwner,
-            captureEvents = vm.captureEvents,
-            onLive = vm::onCameraLive,
-            onError = vm::onCameraError,
-            cameraReady = cameraReady,
-            onPreviewStreamChanged = { previewStreaming = it },
-        )
-
-        ActionRow(ui, actions, cameraReady)
-
-        Spacer(Modifier.height(14.dp))
-        SpreadsheetPanel(ui, vm, actions)
-
-        Spacer(Modifier.height(8.dp))
-        WorkbookCommentsCard(ui, vm::openWorkbookComments)
-
-        Spacer(Modifier.height(14.dp))
-        Panel("Results") {
-            val ranked = ui.offlineMatches
-            Text(
-                when {
-                    ranked.isNotEmpty() -> "${ranked.size} workbook match(es) are ready on the Search tab."
-                    ui.results === ResultsUi.Empty -> "No match yet. Run \u201CLink & Find Top 5\u201D, then open Search."
-                    else -> "Scan a cover and run \u201CLink & Find Top 5\u201D; the comparison appears on Search."
-                },
-                color = Palette.Muted,
-                fontSize = 11.sp,
+    val layout = LocalWorkspace.current
+    var confirmLens by remember(ui.target) { mutableStateOf(false) }
+    fun discover() {
+        vm.online.openCoverTools()
+        vm.selectSearchTab(SearchResultsTab.ONLINE)
+        vm.selectTab(AppTab.SEARCH)
+    }
+    val context = LocalContext.current
+    fun sendToLens() {
+        confirmLens = false
+        val live = vm.ui.value
+        if (ui.target == null || live.target !== ui.target || live.isBusy || live.workbookLoading ||
+            live.libraryBusy || live.workbook !== ui.workbook || vm.online.discovery == null) return
+        discover()
+        vm.online.discovery?.shareCover(context, google = true)
+    }
+    if (confirmLens) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmLens = false },
+        title = { Text("Send this cover to Google Lens?") },
+        text = { Text("Google Lens receives this cover. Tap a result to import its link. BCM checks supported pages with your selected catalogues. Your workbook stays in BCM.") },
+        confirmButton = {
+            Button(onClick = { vm.online.setEnabled(true); sendToLens() }, modifier = Modifier.heightIn(min = 52.dp)) {
+                Text("Turn on and search")
+            }
+        },
+        dismissButton = { TextButton(onClick = { confirmLens = false }) { Text("Cancel") } },
+    )
+    val scanner: @Composable () -> Unit = {
+        if (ui.cameraWanted) {
+            CameraCard(
+                state = ui, camera = vm.camera, lifecycleOwner = lifecycleOwner,
+                captureEvents = vm.captureEvents, onLive = vm::onCameraLive, onError = vm::onCameraError,
+                cameraReady = cameraReady, onPreviewStreamChanged = { previewStreaming = it },
             )
-            GradientButton(
-                onClick = { vm.selectTab(com.bookcovermatcher.AppTab.SEARCH) },
-                colors = Palette.NavyGradient,
-                contentColor = Palette.Text,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                minHeight = 42.dp,
-            ) { ButtonLabel("Open Search", Palette.Text, 12.5f) }
+            ActionRow(ui, actions, cameraReady)
+            WorkspaceActionPair { width ->
+                TextButton(onClick = vm::closeCamera, modifier = width) { Text("Close camera") }
+                TextButton(onClick = actions.onPickImage, modifier = width) { Text("Choose image") }
+            }
+            if (ui.target != null) CoverActions(ui, ::discover)
+        } else {
+            CoverStart(ui, actions, ::discover)
+        }
+        if (ui.coverLoading) Text("Preparing cover…", style = MaterialTheme.typography.bodyMedium)
+        if (ui.target != null && ui.online.reverse.providers.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
+                Button(onClick = {
+                    if (ui.online.enabled) sendToLens() else confirmLens = true
+                }, enabled = !ui.isBusy && !ui.workbookLoading && !ui.libraryBusy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text("Search with Google Lens")
+                }
+                Text("Tap a match in Lens. BCM imports the link and fills the form from selected catalogues.",
+                    style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+            }
+        }
+        if (ui.target != null) {
+            TextButton(onClick = vm::clearCover, enabled = !ui.isBusy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Clear cover and results") }
+        }
+    }
+    val workbook: @Composable () -> Unit = {
+        SpreadsheetPanel(ui, vm, actions)
+        if (ui.workbook != null) {
+            Spacer(Modifier.height(8.dp))
+            WorkbookCommentsCard(ui, vm::openWorkbookComments)
+        }
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        AppHeader()
+        when (layout) {
+            Workspace.SCAN -> {
+                if (ui.workbook == null && ui.target == null && !ui.cameraWanted) {
+                    workbook()
+                    scanner()
+                } else {
+                    scanner()
+                    workbook()
+                }
+            }
+            Workspace.LIBRARY -> {
+                if (!ui.cameraWanted) {
+                    LaunchedEffect(vm) { vm.refreshSavedWorkbooks() }
+                    workbook()
+                    if (ui.savedWorkbooks.isNotEmpty()) Panel("Recent workbooks") {
+                        Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
+                            val shortcut = if (ui.workbook == null) ui.savedWorkbooks.shortcut(ui.launchWorkbookKey) else null
+                            ui.savedWorkbooks.filterNot { it.id == shortcut?.id }.take(3).forEach { item ->
+                                OutlinedButton(onClick = { vm.chooseSavedCopy(item) },
+                                    enabled = !ui.libraryBusy && !ui.isBusy && !ui.workbookLoading,
+                                    contentPadding = PaddingValues(WorkspaceSpacing.content),
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { SavedWorkbookIdentity(item) }
+                                }
+                            }
+                            TextButton(onClick = vm::openLibrary, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Manage workbooks")
+                            }
+                        }
+                    }
+                }
+                scanner()
+                if (ui.cameraWanted) workbook()
+            }
+            Workspace.GUIDED -> {
+                var book by rememberSaveable { mutableStateOf(false) }
+                SegmentedTabRow {
+                    SegmentedTab("1  Cover", !book, Modifier.weight(1f)) { book = false }
+                    SegmentedTab("2  Workbook", book, Modifier.weight(1f)) {
+                        vm.closeCamera()
+                        book = true
+                    }
+                }
+                if (book) {
+                    workbook()
+                    TextButton(onClick = { book = false }) { Text("Back to cover") }
+                } else {
+                    scanner()
+                    FilledTonalButton(onClick = { vm.closeCamera(); book = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("Continue to workbook")
+                    }
+                }
+            }
+        }
+        if (ui.offlineMatches.isNotEmpty()) {
+            OutlinedButton(onClick = {
+                vm.selectSearchTab(SearchResultsTab.WORKBOOK)
+                vm.selectTab(AppTab.SEARCH)
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Review ${ui.offlineMatches.size} workbook matches") }
         }
     }
 }
@@ -219,27 +316,22 @@ fun SearchScreen(ui: UiState, vm: MainViewModel, actions: ScreenActions) {
     val bookmarkedHere = found.filter { it.key in ui.bookmarkedKeys }
 
     Column(Modifier.fillMaxWidth()) {
-        ScreenHeading("Search Results")
-        Text(
-            "Workbook matches come from the spreadsheet comparison; online results come from catalogues searched with the cover text.",
-            color = Palette.Muted,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(12.dp))
-
-        SegmentedTabRow {
+        ScreenHeading("Search")
+        Spacer(Modifier.height(10.dp))
+        if (LocalWorkspace.current == Workspace.GUIDED) SearchTaskPicker(ui, vm)
+        else SegmentedTabRow {
             SegmentedTab(
-                "Workbook (${ui.offlineMatches.size})",
+                "Workbook",
                 ui.searchTab == SearchResultsTab.WORKBOOK,
                 Modifier.weight(1f),
             ) { vm.selectSearchTab(SearchResultsTab.WORKBOOK) }
             SegmentedTab(
-                "Online (${found.size})",
+                if (com.bookcovermatcher.core.online.DistributionEdition.catalogueEnabled) "Online" else "Read text",
                 ui.searchTab == SearchResultsTab.ONLINE,
                 Modifier.weight(1f),
             ) { vm.selectSearchTab(SearchResultsTab.ONLINE) }
             SegmentedTab(
-                "Bookmarks (${bookmarkedHere.size})",
+                "Bookmarks",
                 ui.searchTab == SearchResultsTab.BOOKMARKS,
                 Modifier.weight(1f),
             ) { vm.selectSearchTab(SearchResultsTab.BOOKMARKS) }
@@ -315,7 +407,39 @@ private fun WorkbookResultsTab(ui: UiState, vm: MainViewModel, actions: ScreenAc
 /** Online half of Search: the existing online panel, now the only content of its own tab. */
 @Composable
 private fun OnlineResultsTab(ui: UiState, vm: MainViewModel, actions: ScreenActions) {
+    CoverStrip(ui, actions.onPickImage)
+    Spacer(Modifier.height(8.dp))
+    val canAdd = ui.workbook != null && !ui.workbookLoading && !ui.isBusy && !ui.libraryBusy
+    if (ui.workbook == null && (ui.online.reverse.candidates.isNotEmpty() || ui.online.catalogue is CatalogueUi.Found ||
+            (ui.target != null && ui.online.reverse.providers.isNotEmpty()))) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ui.savedWorkbooks.shortcut(ui.launchWorkbookKey)?.let { book ->
+                WorkbookShortcut(book, !ui.workbookLoading && !ui.libraryBusy && !ui.isBusy, vm::chooseSavedCopy)
+            }
+            if (ui.savedWorkbooks.isNotEmpty()) {
+                FilledTonalButton(onClick = vm::openSavedWorkbookPicker, enabled = !ui.workbookLoading,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Open a saved workbook") }
+            }
+            TextButton(onClick = actions.onPickWorkbook, enabled = !ui.workbookLoading,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose a workbook to add records") }
+        }
+    }
+    if (ui.coverLoading) Text("Preparing cover…", style = MaterialTheme.typography.bodyMedium)
     OnlineSearchPanel(
+        hasCover = ui.target != null && !ui.coverLoading,
+        canUseRecord = {
+            val live = vm.ui.value
+            live.workbook === ui.workbook && live.target === ui.target && vm.records.ui.value == null &&
+                live.tab == AppTab.SEARCH && !live.comments.open && !live.isBusy && !live.libraryBusy && !live.workbookLoading
+        },
+        onProductRecord = if (canAdd) { item ->
+            vm.openRecordEditor(item.title, item.artistNames.joinToString(), item.circle, item.detailUrl,
+                identifier = item.identifier, price = item.price, publisher = item.publisher, isbns = item.isbns)
+        } else null,
+        onSourceRecord = if (canAdd) { item ->
+            vm.openRecordEditor(item.title, item.author, item.circle, item.sourceUrl,
+                identifier = item.productId, price = item.price, publisher = item.publisher)
+        } else null,
         ui = ui.online,
         controller = vm.online,
         onOpenPlugins = { vm.selectTab(AppTab.PLUGINS) },
@@ -455,12 +579,6 @@ private fun AppHeader() {
                 fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        Text(
-            "Scan a book cover to find it in your workbook.",
-            modifier = Modifier.padding(top = 4.dp),
-            color = Palette.Muted,
-            style = MaterialTheme.typography.bodyMedium,
-        )
     }
 }
 
@@ -474,11 +592,11 @@ private fun ActionRow(ui: UiState, actions: ScreenActions, cameraReady: Boolean)
     val actionsEnabled = !ui.isBusy && (!ui.cameraWanted || cameraReady)
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        val stackCapture = maxWidth < 328.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val stackCapture = maxWidth < 400.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             val captureWidth = if (stackCapture) Modifier.fillMaxWidth() else Modifier.weight(1f)
@@ -500,7 +618,7 @@ private fun ActionRow(ui: UiState, actions: ScreenActions, cameraReady: Boolean)
                 checked = ui.autoScan,
                 onCheckedChange = { actions.onToggleAuto() },
                 enabled = actionsEnabled,
-                modifier = (if (stackCapture) Modifier.weight(1f) else Modifier).heightIn(min = 48.dp),
+                modifier = (if (stackCapture) Modifier.weight(1f) else Modifier).heightIn(min = 52.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 TargetGlyph(LocalContentColor.current, size = 18.dp)
@@ -520,103 +638,80 @@ private fun ActionRow(ui: UiState, actions: ScreenActions, cameraReady: Boolean)
 
 @Composable
 private fun SpreadsheetPanel(ui: UiState, vm: MainViewModel, actions: ScreenActions) {
-    Panel("Spreadsheet & range") {
-        PickerField(
-            label = "Excel file (.xlsx, .xlsm)",
-            buttonText = "Choose file",
-            value = ui.workbook?.let { it.name + "  \u00B7  " + it.sizeText },
-            placeholder = "No file chosen",
-            loading = ui.workbookLoading,
-            onClick = actions.onPickWorkbook,
-        )
-        Spacer(Modifier.height(6.dp))
-        // Additional source, next to the unchanged external picker: an already-imported workbook.
-        PickerField(
-            label = "or reuse an imported workbook",
-            buttonText = "Saved",
-            value = null,
-            placeholder = "More \u2192 Saved workbooks",
-            loading = ui.workbookLoading,
-            onClick = vm::openSavedWorkbookPicker,
-        )
-        Spacer(Modifier.height(12.dp))
-
-        FieldLabel("Cell range to search")
-        RangeField(ui.rangeText, vm::setRange)
-        Spacer(Modifier.height(12.dp))
-
-        PickerField(
-            label = "or use an image from your device",
-            buttonText = "Choose image",
-            value = ui.imageName,
-            placeholder = "No image chosen",
-            loading = false,
-            onClick = actions.onPickImage,
-        )
-        Spacer(Modifier.height(12.dp))
-
-        ui.target?.let { TargetPreview(it) }
-
-        val busy = ui.busy
-        if (busy != null) {
-            BusyCard(busy, onCancel = vm::cancelMatch)
+    var rangeOpen by rememberSaveable { mutableStateOf(false) }
+    val active = ui.workbook
+    var switching by remember(active) { mutableStateOf(false) }
+    var destination by remember(active) { mutableStateOf("Checking update access…") }
+    val visible = remember(ui.savedWorkbooks, active) { ui.savedWorkbooks.launchWorkbook(active?.savedKey) }
+    val shortcut = remember(ui.savedWorkbooks, ui.launchWorkbookKey) { ui.savedWorkbooks.shortcut(ui.launchWorkbookKey) }
+    LaunchedEffect(active, visible) { if (active != null) destination = vm.recordDestination(active) }
+    Panel(if (active == null) "Choose a workbook" else "Workbook") {
+        val ready = !ui.workbookLoading && !ui.isBusy && !ui.libraryBusy
+        if (active == null) {
+            if (shortcut != null && !ui.workbookLoading) WorkbookShortcut(shortcut, ready, vm::chooseSavedCopy)
+            else Text(if (ui.workbookLoading) "Opening workbook…" else "Open an Excel file, then choose a cover for each new record.",
+                color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
         } else {
-            GradientButton(
-                onClick = vm::findTopMatches,
-                colors = Palette.AccentGradient,
-                contentColor = Palette.OnAccent2,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            ) {
-                Icon(Icons.Filled.Search, contentDescription = null, tint = Palette.OnAccent2, modifier = Modifier.size(22.dp))
-                ButtonLabel("Link & Find Top 5", Palette.OnAccent2)
+            Text(visible?.displayName ?: active.name, style = MaterialTheme.typography.titleMedium)
+            if (visible != null && visible.displayName != visible.originalName) {
+                Text(visible.originalName, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+            }
+            if (visible != null) SavedCopyDetails(visible)
+            Text(destination, Modifier.padding(vertical = WorkspaceSpacing.nestedPanel), color = Palette.Muted,
+                style = MaterialTheme.typography.bodyMedium)
+            WorkspaceActionPair { width ->
+                Button(onClick = { vm.openRecordEditor() }, enabled = ready, modifier = width,
+                    contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text("Add record") }
+                OutlinedButton(onClick = { switching = !switching }, enabled = ready, modifier = width,
+                    contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text(if (switching) "Keep workbook" else "Switch workbook") }
+            }
+            if (active.savedKey != null) {
+                Spacer(Modifier.height(WorkspaceSpacing.content))
+                LaunchWorkbookOption(checked = ui.launchWorkbookKey == active.savedKey, enabled = ready && visible != null) {
+                    vm.setLaunchWorkbook(active, it)
+                }
+            }
+            Text(if (ui.target == null) "Scan a cover or tap Add record to type the details."
+                else "Use a search result to fill the form, or tap Add record to enter details yourself.",
+                modifier = Modifier.padding(top = WorkspaceSpacing.content),
+                color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (active == null || switching) Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
+            modifier = Modifier.padding(top = WorkspaceSpacing.content)) {
+        WorkspaceActionPair { width ->
+            Button(onClick = actions.onPickDrive, enabled = ready,
+                modifier = width, contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text("Google Drive") }
+            OutlinedButton(onClick = { vm.openLibrary(); vm.openOneDriveBrowser() }, enabled = ready,
+                modifier = width, contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text("OneDrive") }
+        }
+        WorkspaceActionPair { width ->
+            FilledTonalButton(onClick = actions.onPickWorkbook, enabled = ready,
+                modifier = width, contentPadding = PaddingValues(WorkspaceSpacing.content)) {
+                Text(if (ui.workbook == null) "Choose file" else "Change file")
+            }
+            OutlinedButton(onClick = vm::openSavedWorkbookPicker, enabled = ready,
+                modifier = width, contentPadding = PaddingValues(WorkspaceSpacing.content)) { Text("Saved") }
+        }
+        }
+        if (ui.libraryBusy) Text("Checking workbook…", style = MaterialTheme.typography.bodyMedium)
+        if (ui.workbook != null && (switching || ui.target != null)) {
+            TextButton(onClick = { rangeOpen = !rangeOpen }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Cell range  ·  ${ui.rangeText}") }
+            if (rangeOpen) RangeField(ui.rangeText, vm::setRange)
+        }
+        if (ui.tab == AppTab.SEARCH) CoverStrip(ui, actions.onPickImage)
+        if (ui.busy != null) BusyCard(ui.busy, onCancel = vm::cancelMatch)
+        else if (ui.model is ModelUi.Ready && ui.workbook != null && ui.target != null) {
+            FilledTonalButton(onClick = vm::findTopMatches, enabled = ui.target != null && !ui.workbookLoading,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Icon(Icons.Filled.Search, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Find matches in this workbook")
             }
         }
     }
-}
-
-@Composable
-private fun PickerField(
-    label: String,
-    buttonText: String,
-    value: String?,
-    placeholder: String,
-    loading: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 54.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Palette.Navy900)
-                .dashedBorder(Palette.Line, 12.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Palette.Navy650)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                Text(buttonText, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-            }
-            Spacer(Modifier.width(12.dp))
-            Text(
-                value ?: placeholder,
-                modifier = Modifier.weight(1f),
-                color = if (value != null) Palette.Text else Palette.Muted,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (loading) {
-                CircularProgressIndicator(Modifier.size(20.dp), color = Palette.Accent, strokeWidth = 2.dp)
-            }
-        }
+    if (ui.model !is ModelUi.Ready) {
+        Spacer(Modifier.height(10.dp))
+        SetupScreen(ui.model, actions.onImportModel)
     }
 }
 
@@ -657,45 +752,6 @@ private fun RangeField(value: String, onChange: (String) -> Unit) {
             ) { inner() }
         },
     )
-}
-
-@Composable
-private fun TargetPreview(target: TargetUi) {
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp)
-            .clip(shape)
-            .background(Palette.Navy900)
-            .border(1.dp, Palette.Line, shape)
-            .padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        JpegImage(
-            target.thumbJpeg,
-            Modifier.size(56.dp, 76.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, Palette.Line, RoundedCornerShape(8.dp)),
-            "Target preview",
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                "TARGET EMBEDDING (OPENCLIP)",
-                color = Palette.Muted,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.0.sp,
-            )
-            Text(
-                target.summary,
-                modifier = Modifier.padding(top = 4.dp),
-                color = Palette.Accent,
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
-                lineHeight = 14.sp,
-            )
-        }
-    }
 }
 
 @Composable

@@ -20,56 +20,119 @@ class GoogleDriveTransportTest {
         override fun getInputStream() = ByteArrayInputStream(body.toByteArray())
     }
 
-    @Test fun tokenSourceIsConsultedForEveryRequestAndFailurePreventsNetwork() = runBlocking {
-        var calls = 0
-        var requests = 0
-        var denied = false
-        val source = GoogleDriveSource(tokenSource = AccessTokenSource {
-            calls++
-            if (denied) TokenResult.Failure(AuthFailure.INTERACTION_REQUIRED)
-            else TokenResult.Success(AccessToken.of("fresh-$calls"))
-        }) { url ->
-            requests++
-            Connection(url, 200, "{\"files\":[]}")
+    @Test fun noFolderListingInPickerTransportOrSession() {
+        assertFalse(RemoteWorkbookSource::class.java.isAssignableFrom(GoogleDriveSource::class.java))
+        for (type in listOf(GoogleDriveSource::class.java, GoogleDriveSession::class.java, GoogleDriveFiles::class.java)) {
+            assertTrue(type.methods.none { it.name in setOf("listFolder", "list", "listing") })
         }
-        assertTrue(source.listFolder(null) is RemoteResult.Ok)
-        assertTrue(source.listFolder(null) is RemoteResult.Ok)
-        denied = true
-        assertTrue(source.listFolder(null) is RemoteResult.Err)
-        assertEquals(3, calls)
-        assertEquals(2, requests)
     }
 
     @Test fun noRequestIsMadeWithoutAuthorization() = runBlocking {
-        val source = GoogleDriveSource { error("Must not connect without token") }
-        assertEquals(RemoteFailure.AuthRequired, (source.listFolder(null) as RemoteResult.Err).failure)
+        val source = GoogleDriveSource("id") { error("Must not connect without a grant") }
+        assertEquals(RemoteFailure.AuthRequired, (source.probe("id") as RemoteResult.Err).failure)
     }
 
-    @Test fun listingEncodesOpaqueTokensAndNeverFollowsRedirects() = runBlocking {
-        lateinit var connection: Connection
-        val source = GoogleDriveSource { url -> Connection(url, 200, "{\"files\":[],\"nextPageToken\":\"next\"}").also { connection = it } }
-        source.token = "test-token"
-        val result = source.listFolder("folder/id", "opaque+/=&token") as RemoteResult.Ok
-        assertEquals("next", result.value.nextPageToken)
-        assertTrue(connection.url.query.contains("opaque%2B%2F%3D%26token"))
-        assertEquals("www.googleapis.com", connection.url.host)
-        assertEquals("Bearer test-token", connection.getRequestProperty("Authorization"))
-        assertFalse(connection.instanceFollowRedirects)
-        assertTrue(connection.disconnected)
+    @Test fun invalidAndUnselectedIdsNeverReachTheNetwork() = runBlocking {
+        for (id in listOf("", "..", "files/other", "a,b", "x?q=all", "x".repeat(201))) {
+            val source = GoogleDriveSource(id) { error("Unexpected request") }
+            source.token = "fixture"
+            assertEquals(RemoteResult.Err(RemoteFailure.BadRequest), source.probe(id))
+        }
+        val source = GoogleDriveSource("selected") { error("Unexpected request") }
+        source.token = "fixture"
+        assertEquals(RemoteResult.Err(RemoteFailure.BadRequest), source.probe("other"))
+        val output = ByteArrayOutputStream()
+        assertEquals(DownloadOutcome.Failed(RemoteFailure.BadRequest),
+            source.download(RemoteItem("other", "book.xlsx", false), output))
+        assertEquals(0, output.size())
+    }
+
+    @Test fun onlyExactSelectedMetadataAndMediaPathsAreRequested() = runBlocking {
+        val id = "file_1-A"
+        val connections = mutableListOf<Connection>()
+        val source = GoogleDriveSource(id) { url ->
+            val body = if (url.query == "alt=media&supportsAllDrives=true") "sample" else
+                """{"id":"$id","name":"sample.xlsm","mimeType":"application/octet-stream"}"""
+            Connection(url, 200, body).also { connections += it }
+        }
+        source.token = "fixture"
+        val output = ByteArrayOutputStream()
+        val result = source.download(RemoteItem(id, "sample.xlsm", false), output)
+        assertEquals(DownloadOutcome.Completed(6L), result)
+        assertEquals("sample", output.toString("UTF-8"))
+        assertEquals(3, connections.size)
+        assertTrue(connections.first().url.query.startsWith("fields="))
+        assertEquals("alt=media&supportsAllDrives=true", connections[1].url.query)
+        assertEquals(connections.first().url.query, connections.last().url.query)
+        for (connection in connections) {
+            assertTrue(connection.url.query.endsWith("supportsAllDrives=true"))
+            assertFalse(connection.useCaches)
+            assertEquals("GET", connection.requestMethod)
+            assertEquals("https", connection.url.protocol)
+            assertEquals("www.googleapis.com", connection.url.host)
+            assertEquals("/drive/v3/files/$id", connection.url.path)
+            assertEquals("Bearer " + source.token, connection.getRequestProperty("Authorization"))
+            assertFalse(connection.instanceFollowRedirects)
+            assertTrue(connection.disconnected)
+        }
+    }
+
+    @Test fun changedVersionBeforeOrDuringDownloadCannotBeCommitted() = runBlocking {
+        val item = RemoteItem("id", "file.xlsx", false, sizeBytes = 6L, eTag = "version:1")
+        for (changedBefore in listOf(true, false)) {
+            var media = 0
+            val source = GoogleDriveSource(item.id) { url ->
+                val version = if (changedBefore || media > 0) "2" else "1"
+                if (url.query.startsWith("alt=media")) {
+                    media++
+                    Connection(url, 200, "sample")
+                } else Connection(url, 200,
+                    """{"id":"id","name":"file.xlsx","mimeType":"application/octet-stream","size":"6","version":"$version"}""")
+            }
+            source.token = "fixture"
+            assertEquals(DownloadOutcome.Failed(RemoteFailure.UnexpectedResponse),
+                source.download(item, ByteArrayOutputStream()))
+            assertEquals(if (changedBefore) 0 else 1, media)
+        }
+    }
+
+    @Test fun truncatedMediaWithoutContentLengthCannotBeCommitted() = runBlocking {
+        val source = GoogleDriveSource("id") { url ->
+            if (url.query.startsWith("alt=media")) Connection(url, 200, "short")
+            else Connection(url, 200, """{"id":"id","name":"file.xlsx","mimeType":"application/octet-stream","size":"6"}""")
+        }
+        source.token = "fixture"
+        val item = RemoteItem("id", "file.xlsx", false, sizeBytes = 6L)
+        assertEquals(DownloadOutcome.Failed(RemoteFailure.UnexpectedResponse),
+            source.download(item, ByteArrayOutputStream()))
+    }
+
+    @Test fun mismatchedMetadataNeverStartsAMediaRequest() = runBlocking {
+        val requests = mutableListOf<URL>()
+        val source = GoogleDriveSource("id") { url ->
+            requests += url
+            Connection(url, 200, """{"id":"other","name":"file.xlsx","mimeType":"application/octet-stream"}""")
+        }
+        source.token = "fixture"
+        val output = ByteArrayOutputStream()
+        assertEquals(DownloadOutcome.Failed(RemoteFailure.UnexpectedResponse),
+            source.download(RemoteItem("id", "file.xlsx", false), output))
+        assertEquals(1, requests.size)
+        assertEquals(0, output.size())
     }
 
     @Test fun expiredAccessIsClearedAndPermissionErrorsRemainDistinct() = runBlocking {
         for ((status, failure) in listOf(401 to RemoteFailure.AuthExpired, 403 to RemoteFailure.PermissionDenied, 404 to RemoteFailure.NotFound, 429 to RemoteFailure.Throttled())) {
-            val source = GoogleDriveSource { url -> Connection(url, status, "") }
+            val source = GoogleDriveSource("id") { url -> Connection(url, status, "") }
             source.token = "test-token"
-            assertEquals(failure, (source.listFolder(null) as RemoteResult.Err).failure)
+            assertEquals(failure, (source.probe("id") as RemoteResult.Err).failure)
             if (status == 401) assertNull(source.token)
         }
     }
 
     @Test fun metadataIsRecheckedBeforeAnyMediaDownload() = runBlocking {
         val requests = mutableListOf<URL>()
-        val source = GoogleDriveSource { url ->
+        val source = GoogleDriveSource("id") { url ->
             requests += url
             Connection(url, 200, "{\"id\":\"id\",\"name\":\"file.xlsx\",\"mimeType\":\"application/vnd.google-apps.spreadsheet\"}")
         }

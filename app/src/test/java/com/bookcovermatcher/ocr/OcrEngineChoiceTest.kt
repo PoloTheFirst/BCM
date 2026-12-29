@@ -23,9 +23,9 @@ class OcrEngineChoiceTest {
     }
 
     @Test
-    fun chromeLensIsTheDefaultAndIsListedFirst() {
-        assertEquals(OcrEngineChoice.CHROME_LENS, OcrEngineChoice.DEFAULT)
-        assertEquals(OcrEngineChoice.CHROME_LENS, OcrEngineChoice.ALL.first())
+    fun paddleIsTheDefaultAndIsListedFirst() {
+        assertEquals(OcrEngineChoice.PADDLE_OCR, OcrEngineChoice.DEFAULT)
+        assertEquals(OcrEngineChoice.PADDLE_OCR, OcrEngineChoice.ALL.first())
         assertEquals(2, OcrEngineChoice.ALL.size)
     }
 
@@ -45,10 +45,10 @@ class OcrEngineChoiceTest {
 
     @Test
     fun anUnknownOrMissingValueResolvesToTheDefault() {
-        assertEquals(OcrEngineChoice.CHROME_LENS, OcrEngineChoice.fromId(null))
-        assertEquals(OcrEngineChoice.CHROME_LENS, OcrEngineChoice.fromId(""))
-        assertEquals(OcrEngineChoice.CHROME_LENS, OcrEngineChoice.fromId("   "))
-        assertEquals(OcrEngineChoice.CHROME_LENS, OcrEngineChoice.fromId("tesseract"))
+        assertEquals(OcrEngineChoice.PADDLE_OCR, OcrEngineChoice.fromId(null))
+        assertEquals(OcrEngineChoice.PADDLE_OCR, OcrEngineChoice.fromId(""))
+        assertEquals(OcrEngineChoice.PADDLE_OCR, OcrEngineChoice.fromId("   "))
+        assertEquals(OcrEngineChoice.PADDLE_OCR, OcrEngineChoice.fromId("tesseract"))
     }
 
     @Test

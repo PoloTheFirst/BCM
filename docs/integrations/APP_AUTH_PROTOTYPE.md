@@ -7,64 +7,52 @@
 <details>
 <summary>On this page</summary>
 
-- [Implemented scope](#implemented-scope)
 - [Google owner setup](#google-owner-setup)
 - [Microsoft owner setup](#microsoft-owner-setup)
-- [Local checks (PowerShell from repository root)](#local-checks-powershell-from-repository-root)
+- [Local checks](#local-checks)
 - [Gates before publication](#gates-before-publication)
 
 </details>
 
-
-Local, unpublished work for **225 / 2.7.0-dev.2**, authorized on 2026-11-13. Local debug and release APK builds are allowed for device testing. The explicit `verifyAuthPublicationEligibility` publication check deliberately fails until the remaining gates are closed. Building or signing an APK does not authorize uploading it. This document supersedes the GIS/MSAL authentication instructions for this local build. It does not authorize changing Google publishing status, deploying the website, or uploading an app.
-
-## Implemented scope
-
-- Google and personal Microsoft accounts use AppAuth 0.11.1 with an external browser, authorization code, random state and S256 PKCE. No embedded WebView, client secret, desktop OAuth client or developer backend is used.
-- Direct Drive/OneDrive folder browsing, `.xlsx`/`.xlsm` download into Saved Workbooks and explicit Rescan remain. The Google action has no document-picker fallback. The independent general Import action remains.
-- Access and refresh tokens stay in memory. AppAuth refreshes tokens during the process lifetime. Closing a cloud browser preserves the session; disconnect clears it. Restarting the app requires sign-in again. Browser cookies and provider consent remain independent.
-- Source identity: Drive about.user (permissionId/emailAddress/displayName) and Graph /me (id/mail/userPrincipalName/displayName) use the existing scopes. Labels appear on import buttons; new workbook links retain the importing account key/label locally. Old links require explicit source-account confirmation. Source checks never interpret 403, sign-out or network failure as deletion.
-- Old MSAL caches are neither read nor migrated. Existing workbook data and cloud metadata are preserved. Do not clear app data to test authentication: that would delete saved workbooks.
-- Direct MSAL and Google SDK dependencies are removed, including the proprietary Google libraries previously pulled transitively through MSAL. Other app dependencies still need their existing release review.
+The [v2.7.0-dev.2 prototype](../history/android/v2.7.0-dev.2/release/reports/v2.7.0-dev.2-ag.md) used browser authorization for both providers. Current BCM builds use native Google Picker for Drive and [AppAuth for Android](https://github.com/openid/AppAuth-Android) for personal OneDrive.
 
 ## Google owner setup
 
-1. Open Google Cloud / Google Auth Platform in the existing project with Drive API enabled. Keep the audience in Testing while validating this prototype and keep the selected account in Test users.
-2. Under Clients, select an **Android** OAuth client for `com.bookcovermatcher`, with the SHA-1 of the certificate used to sign the installed APK. Obtain the local fingerprints using `./gradlew.bat :app:signingReport`. A Play-distributed app will need its Play App Signing certificate registered separately.
-3. In that Android client's Advanced settings, enable the custom-URI scheme option. Google's guidance permits opting in when its recommended SDK does not meet the app's needs; this does not itself establish publication approval. If this option is unavailable, stop and investigate rather than substituting a Web/Desktop client.
-4. Put only its public client ID in the ignored repository-root `.env`: `GOOGLE_OAUTH_CLIENT_ID=PREFIX.apps.googleusercontent.com`. Do not add a client secret. The app does not read account passwords from this file. During authorized testing, credentials may be entered directly into the provider's browser page; never log them or include them in reports.
-5. The build derives `com.googleusercontent.apps.PREFIX:/oauth2redirect` and registers its scheme with AppAuth. Rebuild and reinstall after changing the client ID. Do not manually use the package-name scheme in place of this client-derived scheme.
-6. Keep `https://www.googleapis.com/auth/drive.readonly` declared on the consent configuration. The app asks for it plus offline access through the authorization parameter, without additional Google profile/email scopes. Excel filtering does not reduce the scope's account-wide access.
-7. Sign in interactively on the emulator. Test consent, cancellation, folder browsing, XLSX and XLSM imports, unchanged/changed rescans, disconnect, process restart, revoked access and actual token expiry. Never paste callback URLs or tokens into logs/reports.
+Follow [Set up Google Drive](GOOGLE_DRIVE_SETUP.md). Check **Google Drive API** and **Google Picker API** in the project containing the Android OAuth client for the installed package and signing certificate SHA-1. Check the device account’s eligibility if the project is in Testing.
+
+BCM requests only [`drive.file`](https://developers.google.com/workspace/drive/api/guides/api-specific-auth). Google presents the picker. BCM accepts one Excel workbook, retains its source ID and checks that ID again before a linked update. No account-wide file listing or Google browser callback is used. **Open Android Files** offers a separate document-provider link.
 
 ## Microsoft owner setup
 
-The prototype reuses the existing `.env` public `Application_ID` and exact `Redirect_URL`. `Directory_ID` is not used: this app uses the personal-account `consumers` authority.
+1. In Microsoft Entra App registrations, verify that the existing registration supports personal Microsoft accounts. BCM uses the `consumers` authority. Retain the public `Application_ID` and exact `Redirect_URL` in the ignored repository-root `.env`. BCM does not use `Directory_ID` to select a tenant.
+2. Register the exact Android redirect as a native mobile public-client URI. Preserve the encoded signing hash in the registered URI and OAuth request. Android matches the decoded manifest path. The [authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) uses random state and S256 PKCE. No client secret, implicit grant or password flow is required.
+3. For browsing, BCM requests delegated Graph `Files.Read`, `User.Read` and `offline_access`. A confirmed linked update requests `Files.ReadWrite` and `User.Read` separately. This write permission can cover other OneDrive files. BCM verifies the Graph account identity against the saved link before uploading.
+4. Sign in with the browser, open a folder and import a disposable workbook. Check cancellation, return to BCM, and the account shown before editing. For redirect errors, compare the installed build and registered URI. Record only the sanitized error code. See [OneDrive download troubleshooting](ONEDRIVE_SETUP.md#sign-in-succeeds-and-folders-load-but-downloading-fails).
 
-1. In Microsoft Entra App registrations, select the existing registration and confirm it supports personal Microsoft accounts.
-2. Under Authentication, verify that the exact `Redirect_URL` is registered as a native/mobile public-client redirect, not a Web or SPA redirect. Preserve the working Android URI, including its encoded signature hash. The manifest decodes only the path for Android matching; the OAuth request uses the original registered string.
-3. Retain delegated Graph `Files.Read` and `User.Read`. The prototype also requests `offline_access` to renew tokens. No client secret or implicit grant is needed. Do not enable unrelated password/device-code flows as a troubleshooting shortcut.
-4. Sign in through the browser, then browse and download an existing workbook. Browser cookies can allow account reuse, but an old MSAL session is not imported. If the provider rejects the redirect or public-client setup, record the sanitized error code and verify registration before changing settings.
+The browsing session stays in memory. After process exit, select the same account again. Browser cookies and provider consent are independent. BCM does not import old MSAL sessions. Clearing app data removes saved workbooks and is unnecessary for routine sign-in troubleshooting.
 
-## Local checks (PowerShell from repository root)
+## Local checks
 
-```powershell
-.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest --console=plain
-.\gradlew.bat :app:dependencies --configuration releaseRuntimeClasspath --console=plain
-$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-& $adb -s emulator-5554 install -r app\build\outputs\apk\debug\app-debug.apk
-& $adb -s emulator-5554 install -r app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk
-& $adb -s emulator-5554 shell am instrument -w -e class com.bookcovermatcher.online.MsalDependencyDeviceTest com.bookcovermatcher.test/androidx.test.runner.AndroidJUnitRunner
-# Expected failure: confirms that publication approval remains blocked.
-.\gradlew.bat :app:verifyAuthPublicationEligibility --console=plain
+Run these tasks from the repository root with the Android dependencies cached.
+
+```sh
+bash gradlew --offline :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest :app:testGithubDebugUnitTest
 ```
 
-The instrumentation class retains its historical filename but now checks that proprietary auth classes are absent, AppAuth loads, PKCE/state are generated, and the Microsoft redirect resolves. It is not a substitute for live provider authentication.
+On the test emulator, run `GooglePickerDeviceTest` and `MsalDependencyDeviceTest` from `com.bookcovermatcher.online`. These exercise Google request and result validation, Microsoft redirects, consent separation, PKCE and cancellation. Verify live sign-in, expiry, revoked access, source checks and updates separately on authorized test copies. Keep tokens, callback URLs and passwords out of logs and reports.
 
 ## Gates before publication
 
-Live sign-in and both workbook workflows; expiry/refresh and revocation; cancellation, stale responses and process recreation; a reviewed decision on encrypted persistent sessions for daily use; final dependency/licence inventory; owner-approved policy text synchronized by the website agent; reachable public policy URLs; Google restricted-scope verification and separate Google Play requirements. Discovery-provider review remains a stable-release blocker; provider configurations are unchanged.
+Run the local verification from the edition checkout.
 
-The current prototype intentionally does not claim daily-use persistence or Google approval. A debug APK is a local testing artifact, not an approved release. Prior APK/AAB copies may be stale. Do not upload them as evidence for this implementation.
+```sh
+bash gradlew --offline :app:verifyAuthPublicationEligibility
+```
 
-References: [AppAuth](https://github.com/openid/AppAuth-Android), [Google AppAuth redirect example](https://github.com/openid/AppAuth-Android/blob/master/app/README-Google.md), [Google custom-URI restrictions and opt-in](https://developers.googleblog.com/improving-user-safety-in-oauth-flows-through-new-oauth-custom-uri-scheme-restrictions/), [Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth), [Microsoft authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow).
+The task builds the matching release APK and runs the Android JVM suite. It requires passing tests for expiry, cancellation, sign-out during account checks, consent scopes, account matching, redaction, workbook changes and interrupted transfers. A missing or skipped required test fails verification. It compares all four canonical documents and the generated sign-in notices with the in-app assets and the actual APK. To recheck a signed download, add `-PbcmReviewedApk=/absolute/path/to/the/versioned.apk` with the canonical filename. Verify the APK signing certificate, package, ABI, version and download digest separately.
+
+The build reads the resolved Android release libraries. Each reviewed archive must match its SHA-256 in [the verification tool](../../tools/preview_auth.py). The tool includes the complete Apache 2.0 licence for AppAuth and reads the third-party notice offsets supplied in the seven Google Play services archives. It retains distinct texts and groups identical texts with their attributions. A dependency change requires a fresh review. Open **More → Open-source licences → Sign-in** to read them offline.
+
+For a GitHub preview, include the exact source links and build instructions for each download. Retain third-party terms and attributions, record any modifications and review the applicable [SDK terms](https://developer.android.com/studio/terms), [Google notices](https://developers.google.com/android/guides/opensource), [Apache redistribution conditions](https://www.apache.org/licenses/LICENSE-2.0) and [BCM licence](../../LICENSE). Check the current website policy and provider disclosures separately. The local check supplies technical evidence only. It cannot decide licence compatibility, verify live consent or authorize publication.
+
+Stable builds are outside this preview check. The Google Play publication gate stays closed pending its separate review.

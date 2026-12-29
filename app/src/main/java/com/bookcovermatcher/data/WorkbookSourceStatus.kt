@@ -2,10 +2,68 @@
 package com.bookcovermatcher.data
 
 import com.bookcovermatcher.core.remote.*
+import com.bookcovermatcher.data.googledrive.SelectedDriveFile
+import java.io.FileNotFoundException
+import java.io.InputStream
+import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
-data class SourceObservation(val text: String, val checkedAt: Long? = null, val verified: Boolean = false, val path: String? = null)
+data class SourceObservation(
+    val text: String,
+    val checkedAt: Long? = null,
+    val verified: Boolean = false,
+    val path: String? = null,
+    val changed: Boolean = false,
+)
 
 object WorkbookSourceStatus {
+    const val RELINK_DRIVE = "Re-link in Android Files to check Google Drive"
+
+    fun needsDriveRelink(entry: SavedWorkbook): Boolean =
+        entry.origin == WorkbookOrigin.GOOGLE_DRIVE && !SelectedDriveFile.isPickerLink(entry)
+
+    /** Provider size and timestamps can be stale. Compare the actual stream, bounded by the saved size. */
+    internal suspend fun documentHash(input: InputStream, expectedBytes: Long): String? = input.use { stream ->
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val count = stream.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > expectedBytes) return null
+            digest.update(buffer, 0, count)
+        }
+        if (total == expectedBytes) digest.digest().joinToString("") { "%02x".format(it) } else null
+    }
+
+    /** The automatic check may query availability. Only a deliberate check or Rescan reads content. */
+    internal suspend fun checkDocument(
+        source: LocalOrigin,
+        hasReadGrant: () -> Boolean,
+        inspect: suspend () -> SourceObservation,
+    ): SourceObservation {
+        val result = try {
+            if (hasReadGrant()) inspect()
+            else if (source.retained) SourceObservation("Original access revoked · re-link")
+            else SourceObservation("Original access not retained · re-link")
+        } catch (e: CancellationException) { throw e }
+        catch (_: SecurityException) { SourceObservation("Original access revoked · re-link") }
+        catch (_: FileNotFoundException) { SourceObservation("Original moved or unavailable · re-link") }
+        catch (_: Exception) { SourceObservation("Could not check original · try again") }
+        return result.copy(checkedAt = System.currentTimeMillis())
+    }
+
+    internal suspend fun compareDocument(entry: SavedWorkbook, input: InputStream?): SourceObservation {
+        if (input == null) return SourceObservation("Could not read original · try again")
+        return if (documentHash(input, entry.sizeBytes) == entry.sha256)
+            SourceObservation("Up to date with original", verified = true)
+        else SourceObservation("Original changed · saved copy kept", changed = true)
+    }
+
     fun failure(failure: RemoteFailure): String = when (failure) {
         RemoteFailure.AuthRequired -> "Sign in to check source"
         RemoteFailure.AuthExpired -> "Session expired"

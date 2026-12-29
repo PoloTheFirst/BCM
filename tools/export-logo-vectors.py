@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Convert the day, night and monochrome paths of BCM's editable SVG into its native icon layers."""
+"""Export BCM Plus adaptive layers from the approved white and plum SVGs."""
 
 import argparse
 import csv
 import xml.etree.ElementTree as ET
 from pathlib import Path
-
-from defusedxml.ElementTree import parse
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "app/src/main/res"
@@ -47,22 +45,39 @@ def vector(name, layers):
     write_xml(native_vector(layers), RES / "drawable" / (name + ".xml"))
 
 
-def logo_layers(paths, night):
+def plus_artwork(night):
+    """Both masters use Android's 108-unit space. Leave the tile to AdaptiveIconDrawable."""
+    name = "bookcovermatcher-plus.svg" if night else "bookcovermatcher-plus-white.svg"
+    svg = ET.parse(ROOT / "branding" / name).getroot()  # noqa: S314  # Fixed, reviewed SVG.
+    tile = svg.find(SVG + "rect")
+    if tile is None or tile.get("id") != "tile" or svg.get("viewBox") != "14 14 80 80":
+        raise ValueError(f"Unexpected tile or viewport in {name}")
     layers = {}
-    for name, path in paths.items():
-        layer = {
-            "fillColor": path.attrib["data-night" if night else "fill"],
-            "fillType": "evenOdd",
-            "pathData": path.attrib["d"],
-        }
-        if not night and "stroke" in path.attrib:
-            layer.update(
-                strokeColor=path.attrib["stroke"],
-                strokeWidth=path.attrib["stroke-width"],
-                strokeLineJoin=path.attrib["stroke-linejoin"],
-            )
-        layers[name] = layer
-    return layers
+
+    def collect(parent, inherited):
+        for child in parent:
+            style = inherited | child.attrib
+            if child.tag == SVG + "g":
+                collect(child, style)
+            elif child.tag == SVG + "path":
+                key = child.get("id", "crease")
+                if key in layers or "transform" in style:
+                    raise ValueError(f"Unsupported geometry in {name}")
+                layer = {"fillColor": style["fill"], "pathData": style["d"]}
+                if "stroke" in style:
+                    layer.update(
+                        strokeColor=style["stroke"],
+                        strokeWidth=style["stroke-width"],
+                        strokeLineJoin=style.get("stroke-linejoin", "miter"),
+                    )
+                layers[key] = layer
+            elif child.tag not in (SVG + "title", SVG + "desc", SVG + "rect"):
+                raise ValueError(f"Unknown element in {name}")
+
+    collect(svg, {})
+    if list(layers) != ["binding", "crease", "gilt", "left-page", "right-page", "match", "spark", "ribbon"]:
+        raise ValueError(f"Unexpected BCM Plus layers in {name}")
+    return tile.attrib["fill"], layers
 
 
 def launcher_alias(application, name, icon, enabled):
@@ -82,7 +97,7 @@ def launcher_alias(application, name, icon, enabled):
     ET.SubElement(intent, "category", {ANDROID + "name": "android.intent.category.LAUNCHER"})
 
 
-def generate_hue_launchers(paths, res, manifest_file):
+def generate_hue_launchers(artwork, res, manifest_file):
     with (ROOT / "branding/source/launcher-hct.csv").open(encoding="utf-8", newline="") as f:
         swatches = list(csv.DictReader(f))
     if [row["hue"] for row in swatches] != [str(h) for h in range(360)]:
@@ -102,13 +117,13 @@ def generate_hue_launchers(paths, res, manifest_file):
         tiles = ET.Element("resources")
         for row in swatches:
             name = "ic_launcher_hue_" + row["hue"]
-            layers = logo_layers(paths, night)
+            layers = {name: layer.copy() for name, layer in artwork[night][1].items()}
             layers["binding"]["fillColor"] = row["tone20" if night else "tone40"]
+            layers["crease"]["fillColor"] = layers["binding"]["fillColor"]
             layers["left-page"]["fillColor"] = row["tone80"]
-            layers["match"]["fillColor"] = row["tone40"]
-            for layer in layers.values():
-                if "strokeColor" in layer:
-                    layer["strokeColor"] = row["tone40"]
+            layers["match"]["fillColor"] = layers["spark"]["fillColor"] = row["tone40"]
+            for page in ("left-page", "right-page"):
+                layers[page]["strokeColor"] = layers["binding"]["fillColor"]
 
             tile = name + "_tile"
             ET.SubElement(tiles, "color", name=tile).text = row["tone30" if night else "tone90"]
@@ -124,31 +139,37 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hue-launchers", type=Path, nargs=2, metavar=("RES", "MANIFEST"))
     args = parser.parse_args()
-    svg = parse(ROOT / "branding/source/bookcovermatcher-logo.svg").getroot()
-    paths = {p.attrib["id"]: p for p in svg.findall(SVG + "path")}
+    artwork = {night: plus_artwork(night) for night in (False, True)}
     if args.hue_launchers:
-        generate_hue_launchers(paths, *args.hue_launchers)
+        generate_hue_launchers(artwork, *args.hue_launchers)
         return
-    tile = svg.find(SVG + "rect")
-    if tile is None:
-        raise ValueError("Missing launcher tile rectangle")
+    colors = ET.Element("resources")
+    for role, key in (("page", "left-page"), ("gilt", "gilt")):
+        name = "bcm_logo_" + role
+        color = artwork[False][1][key]["fillColor"]
+        ET.SubElement(colors, "color", name=name).text = color
+        for _, layers in artwork.values():
+            if layers[key]["fillColor"] != color:
+                raise ValueError(f"The day and night masters disagree on {role}")
+            layers[key]["fillColor"] = "@color/" + name
     for night, name in ((False, "ic_launcher_foreground"), (True, "bcm_logo_foreground_dark")):
-        vector(name, logo_layers(paths, night).values())
-    # The transparent page crease and cut-out glint survive the launcher's single-color tint.
+        vector(name, artwork[night][1].values())
+    # Both stars are negative space. Keep the tail below the right page when tinted.
+    paths = {k: layer["pathData"] for k, layer in artwork[False][1].items()}
     vector(
         "ic_launcher_monochrome",
         [
-            {"fillColor": "#FFFFFF", "fillType": "evenOdd", "pathData": paths["left-page"].attrib["d"]},
+            {"fillColor": "#FFFFFF", "pathData": paths["left-page"]},
             {
                 "fillColor": "#FFFFFF",
                 "fillType": "evenOdd",
-                "pathData": paths["right-page"].attrib["d"] + " " + paths["match"].attrib["d"],
+                "pathData": " ".join(paths[key] for key in ("right-page", "match", "spark")),
             },
+            {"fillColor": "#FFFFFF", "pathData": paths["ribbon"]},
         ],
     )
-    colors = ET.Element("resources")
-    ET.SubElement(colors, "color", name="bcm_logo_tile_light").text = tile.attrib["fill"]
-    ET.SubElement(colors, "color", name="bcm_logo_tile_dark").text = tile.attrib["data-night"]
+    ET.SubElement(colors, "color", name="bcm_logo_tile_light").text = artwork[False][0]
+    ET.SubElement(colors, "color", name="bcm_logo_tile_dark").text = artwork[True][0]
     write_xml(colors, RES / "values/bcm_logo.xml")
     for folder, tile_name, art in (
         ("mipmap-anydpi-v26", "bcm_logo_tile_light", "ic_launcher_foreground"),

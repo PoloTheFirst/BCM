@@ -42,7 +42,7 @@ class OpenLibraryBooksSource(
         val url = buildUrl(trimmed, capped)
 
         return try {
-            val response = http.getJson(url, acceptLanguage = "en")
+            val response = http.getJson(url)
             val parsed = try {
                 OpenLibraryResponseParser.parse(response.body, capped)
             } catch (e: Exception) {

@@ -6,41 +6,26 @@ import com.bookcovermatcher.core.wishlist.MiniJson
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.net.SocketTimeoutException
 import java.time.Instant
 import kotlinx.coroutines.*
 
-/** Read-only My Drive transport. Tokens are memory-only and never enter persisted/UI state. */
+/** Only the file ID returned by Picker can be probed or downloaded in this transfer. */
 class GoogleDriveSource(
-    private val tokenSource: AccessTokenSource? = null,
+    private val fileId: String,
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
-) : RemoteWorkbookSource {
+) : RemoteFileSource {
     @Volatile var token: String? = null
 
-    override suspend fun listFolder(folderId: String?, pageToken: String?): RemoteResult<RemoteListing> = withContext(Dispatchers.IO) {
-        try {
-            val parent = (folderId ?: "root").replace("\\", "\\\\").replace("'", "\\'")
-            val params = linkedMapOf(
-                "q" to "'$parent' in parents and trashed = false",
-                "spaces" to "drive", "pageSize" to "100", "orderBy" to "folder,name",
-                "fields" to "nextPageToken,files(id,name,mimeType,size,modifiedTime,version,md5Checksum,capabilities(canDownload))",
-            )
-            if (pageToken != null) params["pageToken"] = pageToken
-            val data = json("files?" + params.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) })
-            RemoteResult.Ok(GoogleDriveFiles.listing(data, folderId))
-        } catch (e: CancellationException) { throw e }
-        catch (e: DriveFailure) { RemoteResult.Err(e.failure) }
-        catch (e: SocketTimeoutException) { RemoteResult.Err(RemoteFailure.Timeout) }
-        catch (e: java.io.IOException) { RemoteResult.Err(RemoteFailure.Unstable) }
-        catch (e: Exception) { RemoteResult.Err(RemoteFailure.UnexpectedResponse) }
-    }
-
     override suspend fun probe(itemId: String): RemoteResult<RemoteState> = withContext(Dispatchers.IO) {
+        if (itemId != fileId || !GoogleDriveFiles.validId(fileId)) {
+            return@withContext RemoteResult.Err(RemoteFailure.BadRequest)
+        }
         try {
-            val data = json("files/${enc(itemId)}?fields=id,name,mimeType,size,modifiedTime,version,md5Checksum,trashed,capabilities(canDownload)")
+            val data = json("files/$fileId?fields=id,name,mimeType,size,modifiedTime,version,md5Checksum,trashed,capabilities(canDownload)&supportsAllDrives=true")
             val item = GoogleDriveFiles.item(data)
-            if (data["trashed"] == true) RemoteResult.Ok(RemoteState.Deleted)
+            if (data["id"] != fileId) RemoteResult.Err(RemoteFailure.UnexpectedResponse)
+            else if (data["trashed"] == true) RemoteResult.Ok(RemoteState.Deleted)
             else if (item == null) RemoteResult.Err(RemoteFailure.InvalidWorkbook)
             else RemoteResult.Ok(RemoteState.Present(item))
         } catch (e: CancellationException) { throw e }
@@ -57,9 +42,11 @@ class GoogleDriveSource(
         if (current == null || current.isFolder || !GoogleDriveFiles.allowedName(current.name)) {
             return@withContext DownloadOutcome.Failed(RemoteFailure.InvalidWorkbook)
         }
+        // Never attach new bytes to the version or name captured by a previous Picker probe.
+        if (current != item) return@withContext DownloadOutcome.Failed(RemoteFailure.UnexpectedResponse)
         try {
-            val connection = connect("files/${enc(item.id)}?alt=media")
-            try {
+            val connection = connect("files/$fileId?alt=media&supportsAllDrives=true")
+            val downloaded = try {
                 checkStatus(connection)
                 val total = connection.contentLengthLong.takeIf { it >= 0 }
                 var written = 0L
@@ -74,9 +61,18 @@ class GoogleDriveSource(
                         onProgress(DownloadProgress(written, total))
                     }
                 }
-                if (total != null && total != written) DownloadOutcome.Failed(RemoteFailure.UnexpectedResponse)
-                else DownloadOutcome.Completed(written)
+                if ((total != null && total != written) || (item.sizeBytes != null && item.sizeBytes != written)) {
+                    return@withContext DownloadOutcome.Failed(RemoteFailure.UnexpectedResponse)
+                }
+                written
             } finally { connection.disconnect() }
+            // A writer can replace a workbook during the media request, even at the same size.
+            when (val after = probe(item.id)) {
+                is RemoteResult.Err -> DownloadOutcome.Failed(after.failure)
+                is RemoteResult.Ok -> if ((after.value as? RemoteState.Present)?.item == item)
+                    DownloadOutcome.Completed(downloaded)
+                else DownloadOutcome.Failed(RemoteFailure.UnexpectedResponse)
+            }
         } catch (e: CancellationException) { throw e }
         catch (e: DriveFailure) { DownloadOutcome.Failed(e.failure) }
         catch (e: SocketTimeoutException) { DownloadOutcome.Failed(RemoteFailure.Timeout) }
@@ -84,13 +80,11 @@ class GoogleDriveSource(
     }
 
     private suspend fun connect(path: String): HttpURLConnection {
-        val accessToken = if (tokenSource == null) token ?: throw DriveFailure(RemoteFailure.AuthRequired)
-        else when (val result = tokenSource.accessToken()) {
-            is TokenResult.Success -> result.token.reveal()
-            is TokenResult.Failure -> throw DriveFailure(result.failure.toRemoteFailure())
-        }
+        val accessToken = token ?: throw DriveFailure(RemoteFailure.AuthRequired)
         return connectionFactory(URL("https://www.googleapis.com/drive/v3/$path")).apply {
             instanceFollowRedirects = false
+            useCaches = false
+            setRequestProperty("Cache-Control", "no-cache")
             connectTimeout = 20_000
             readTimeout = 20_000
             setRequestProperty("Authorization", "Bearer $accessToken")
@@ -132,12 +126,13 @@ class GoogleDriveSource(
     }
 
     private class DriveFailure(val failure: RemoteFailure) : Exception()
-    private fun enc(value: String) = URLEncoder.encode(value, "UTF-8")
 }
 
 /** Google documents are deliberately excluded, even if their display name ends with .xlsx. */
 object GoogleDriveFiles {
     const val FOLDER = "application/vnd.google-apps.folder"
+    private val fileIdPattern = Regex("[A-Za-z0-9_-]{1,200}")
+    fun validId(id: String) = fileIdPattern.matches(id)
     fun allowedName(name: String): Boolean = name.endsWith(".xlsx", true) || name.endsWith(".xlsm", true)
 
     fun item(data: Map<*, *>): RemoteItem? {
@@ -155,12 +150,5 @@ object GoogleDriveFiles {
             sizeBytes = data["size"]?.toString()?.toLongOrNull(),
             lastModified = (data["modifiedTime"] as? String)?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() },
         )
-    }
-
-    fun listing(data: Map<*, *>, folderId: String?): RemoteListing {
-        val files = data["files"] as? List<*> ?: error("Missing files array")
-        val items = files.mapNotNull { (it as? Map<*, *>)?.let(::item) }
-        return RemoteListing(folderId, items.filter { it.isFolder }, items.filterNot { it.isFolder },
-            (data["nextPageToken"] as? String)?.takeIf { it.isNotBlank() })
     }
 }

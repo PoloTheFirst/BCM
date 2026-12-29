@@ -39,7 +39,8 @@ internal val editionPlugins get() = editionGroups.map { it.registration } + edit
 
 /** Only automated catalogue sources had individual choices before groups were introduced. */
 internal fun initialPluginSelection(id: String, legacySelection: Set<String>?): Boolean {
-    val selectable = editionGroups.firstOrNull { it.id == id }?.entries.orEmpty().filter { it.selectable }
+    val selectable = editionGroups.firstOrNull { it.id == id }?.entries.orEmpty()
+        .filter { it.selectable && it.id in setOf("ol", "gb", "dl") }
     val preinstalled = editionCatalogue?.bundled?.containsKey(id) == true
     if (legacySelection == null || selectable.isEmpty()) return preinstalled
     return selectable.any { it.id in legacySelection }

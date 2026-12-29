@@ -27,6 +27,20 @@ class ProviderLinksTest {
         }
     }
 
+    @Test fun fallbackOnlyOpensTheCurrentSearchOrItsConfiguredHomepage() {
+        val spec = requireNotNull(ProviderCatalog.byId("mb"))
+        val homepage = spec.searchUrl("")
+        assertTrue(ProviderLinks.canOpen(spec, "Sun", homepage))
+        assertTrue(ProviderLinks.canOpen(spec, "Sun", spec.searchUrl("Sun")))
+        assertFalse(ProviderLinks.canOpen(spec, "Sun", spec.searchUrl("Moon")))
+        assertFalse(ProviderLinks.canOpen(spec, "Sun", "https://www.melonbooks.co.jp/redirect"))
+        assertFalse(ProviderLinks.canOpen(spec, "mal:12", homepage))
+        assertFalse(ProviderLinks.canOpen(spec, "https://example.org/?tracking=fixture", homepage))
+        assertEquals("Sun Atelier", ProviderLinks.copyTerms("title:Sun circle:Atelier"))
+        assertEquals(null, ProviderLinks.copyTerms("mb:12"))
+        assertEquals(null, ProviderLinks.copyTerms("https://example.org/?tracking=fixture"))
+    }
+
     @Test fun everyPlatformBuildsAnHttpsLinkOnItsOwnHost() {
         ProviderCatalog.ALL.forEach { spec ->
             val url = spec.searchUrl("the hobbit")
@@ -88,20 +102,20 @@ class ProviderLinksTest {
         assertEquals("https://www.doujinshi.info/", requireNotNull(ProviderCatalog.byId("di")).searchUrl(""))
         assertEquals("https://myanimelist.net/manga.php", requireNotNull(ProviderCatalog.byId("mal")).searchUrl(""))
         assertEquals("https://nhentai.net/", requireNotNull(ProviderCatalog.byId("nh")).searchUrl(""))
-        assertEquals("https://ec.toranoana.jp/tora_r/ec/", requireNotNull(ProviderCatalog.byId("tr")).searchUrl("   "))
+        assertEquals("https://ec.toranoana.jp/tora/ec/", requireNotNull(ProviderCatalog.byId("tr")).searchUrl("   "))
     }
 
     @Test fun toranoanaSearchUrlKeepsTheSearchWordParameterAndEncodesTheQueryOnce() {
-        // Browser-only card: the app builds the link, the user's browser performs the search.
+        // The browser fallback opens the same keyword search.
         assertEquals(
-            "https://ec.toranoana.jp/tora_r/ec/app/catalog/list?searchWord=Blue%20Archive",
+            "https://ec.toranoana.jp/tora/ec/app/catalog/list?searchWord=Blue%20Archive",
             requireNotNull(ProviderCatalog.byId("tr")).searchUrl("Blue Archive"),
         )
         assertEquals(QueryForm.PERCENT_20, requireNotNull(ProviderCatalog.byId("tr")).queryForm)
 
         val japanese = requireNotNull(ProviderCatalog.byId("tr")).searchUrl("\u6771\u65B9 \u7D05\u9B54\u90F7")
         assertEquals(
-            "https://ec.toranoana.jp/tora_r/ec/app/catalog/list?searchWord=%E6%9D%B1%E6%96%B9%20%E7%B4%85%E9%AD%94%E9%83%B7",
+            "https://ec.toranoana.jp/tora/ec/app/catalog/list?searchWord=%E6%9D%B1%E6%96%B9%20%E7%B4%85%E9%AD%94%E9%83%B7",
             japanese,
         )
         assertEquals("\u6771\u65B9 \u7D05\u9B54\u90F7", searchWord(japanese))
@@ -133,7 +147,7 @@ class ProviderLinksTest {
         unsafe { ProviderLinks.validate("http://www.melonbooks.co.jp/", spec) }
         unsafe { ProviderLinks.validate("https://evil.example.com/search", spec) }
         unsafe { ProviderLinks.validate("https://melonbooks.co.jp.evil.example/", spec) }
-        unsafe { ProviderLinks.validate("https://user:pass@www.melonbooks.co.jp/", spec) }
+        unsafe { ProviderLinks.validate(java.net.URI("https", "fixture", "www.melonbooks.co.jp", -1, "/", null, null).toASCIIString(), spec) }
         unsafe { ProviderLinks.validate("https://www.melonbooks.co.jp:8443/", spec) }
     }
 

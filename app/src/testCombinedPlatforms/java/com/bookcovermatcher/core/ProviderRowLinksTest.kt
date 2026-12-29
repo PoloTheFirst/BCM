@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * v2.2.4 — the browser-only cards follow the **query field**, not the last search.
+ * The providers’ fallback links follow the **query field**, not the last search.
  *
  * `OnlineSearchController.setQuery` rebuilds every row's link through `withQuery` on each edit, so a
  * user can type a title and open Melonbooks/Suruga-ya/Toranoana (or any card) without a dummy in-app
@@ -37,15 +37,16 @@ class ProviderRowLinksTest {
 
     private fun List<ProviderStatusUi>.url(id: String): String? = first { it.id == id }.searchUrl
 
-    @Test fun typingAQueryPointsEveryBrowserOnlyCardAtItWithoutSearching() {
+    @Test fun typingAQueryUpdatesEvenInAppFallbackLinksWithoutSearching() {
         val typed = rows().withQuery("Blue Archive")
 
         // Nothing was searched: the rows are still in their resting state.
-        assertEquals(ProviderState.MANUAL, typed.first { it.id == "tr" }.state)
+        assertEquals(ProviderState.MANUAL, typed.first { it.id == "nh" }.state)
+        assertEquals(ProviderState.READY, typed.first { it.id == "tr" }.state)
         assertEquals(ProviderState.READY, typed.first { it.id == "ol" }.state)
 
         assertEquals(
-            "https://ec.toranoana.jp/tora_r/ec/app/catalog/list?searchWord=Blue%20Archive",
+            "https://ec.toranoana.jp/tora/ec/app/catalog/list?searchWord=Blue%20Archive",
             typed.url("tr"),
         )
         assertEquals(
@@ -62,12 +63,12 @@ class ProviderRowLinksTest {
 
     @Test fun japaneseAndReservedTextIsEncodedOnceAndNeverCorrupted() {
         assertEquals(
-            "https://ec.toranoana.jp/tora_r/ec/app/catalog/list" +
+            "https://ec.toranoana.jp/tora/ec/app/catalog/list" +
                 "?searchWord=%E6%9D%B1%E6%96%B9%20%E7%B4%85%E9%AD%94%E9%83%B7",
             rows().withQuery("\u6771\u65B9 \u7D05\u9B54\u90F7").url("tr"),
         )
         assertEquals(
-            "https://ec.toranoana.jp/tora_r/ec/app/catalog/list" +
+            "https://ec.toranoana.jp/tora/ec/app/catalog/list" +
                 "?searchWord=A%26B%20C%2B%2B%20100%25%20%23tag",
             rows().withQuery("A&B C++ 100% #tag").url("tr"),
         )
@@ -96,7 +97,7 @@ class ProviderRowLinksTest {
         val late = rows("old title").withQuery("brand new")
 
         assertEquals(
-            "https://ec.toranoana.jp/tora_r/ec/app/catalog/list?searchWord=brand%20new",
+            "https://ec.toranoana.jp/tora/ec/app/catalog/list?searchWord=brand%20new",
             late.url("tr"),
         )
         assertFalse(late.url("tr")!!.contains("old%20title"))
@@ -106,7 +107,7 @@ class ProviderRowLinksTest {
         listOf("", "   ", "\t\n ").forEach { blank ->
             val blanked = rows("something").withQuery(blank)
 
-            assertEquals("https://ec.toranoana.jp/tora_r/ec/", blanked.url("tr"))
+            assertEquals("https://ec.toranoana.jp/tora/ec/", blanked.url("tr"))
             assertEquals("https://www.melonbooks.co.jp/", blanked.url("mb"))
             assertEquals("https://openlibrary.org/search", blanked.url("ol"))
             assertFalse(blanked.url("tr")!!, blanked.url("tr")!!.contains("searchWord="))

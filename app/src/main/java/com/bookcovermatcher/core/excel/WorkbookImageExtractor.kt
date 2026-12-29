@@ -3,6 +3,8 @@
 package com.bookcovermatcher.core.excel
 
 import com.bookcovermatcher.core.Config
+import com.bookcovermatcher.core.excel.comments.OoxmlRelationships
+import com.bookcovermatcher.core.excel.comments.WorkbookSheets
 
 /** Where an extracted picture came from. [label] is shown in the UI exactly as in v1. */
 enum class ImageSource(val label: String) {
@@ -45,9 +47,9 @@ class ExtractionPlan(val floating: List<Candidate>, val comments: List<Candidate
 }
 
 /**
- * Kotlin port of `js/excel.js` (v1.0.0). **The workflow is intentionally unchanged:**
+ * Kotlin port of `js/excel.js` (v1.0.0), with support for both common VML part names.
  *
- *  1. *Comment-fill images*: every `xl/drawings/vmlDrawing<N>.vml` part is scanned; each
+ *  1. *Comment-fill images*: scan numbered vmlDrawing and commentsDrawing parts. Each
  *     `<v:shape>` whose `<x:Row>/<x:Column>` falls inside the range and that carries a picture
  *     fill (`o:relid` / `r:id`) is resolved through `xl/drawings/_rels/<part>.rels` to its media
  *     file. These are the pictures stored in **cell notes**.
@@ -56,19 +58,14 @@ class ExtractionPlan(val floating: List<Candidate>, val comments: List<Candidate
  *  3. Floating results come first, then comment-fill results; the first picture per cell address
  *     wins and later ones are dropped.
  *
- * Differences from the browser build that do not change results: parsing is done with the same
- * regular expressions on the raw XML; pictures are decoded lazily through [run]'s `decode`
- * callback (which returns `null` for undecodable pictures, as `bufferToCanvas` rejecting did).
+ * Worksheet and package relationships use the same prefix-independent parser as the record editor.
+ * Pictures are decoded lazily through [run]'s `decode` callback.
  */
 object WorkbookImageExtractor {
 
     // ---------- comment-fill (VML) ----------
 
-    private val VML_PATH = Regex("^xl/drawings/vmlDrawing\\d+\\.vml$", RegexOption.IGNORE_CASE)
-    private val REL_ELEMENT = Regex("<Relationship\\b[^>]*/?>")
-    private val REL_ID = Regex("\\bId=\"([^\"]+)\"")
-    private val REL_TARGET = Regex("\\bTarget=\"([^\"]+)\"")
-    private val REL_TYPE = Regex("\\bType=\"([^\"]+)\"")
+    private val VML_PATH = Regex("^xl/drawings/(?:vml|comments)Drawing\\d+\\.vml$", RegexOption.IGNORE_CASE)
     private val SHAPE = Regex("<v:shape\\s[^>]*>([\\s\\S]*?)</v:shape>", RegexOption.IGNORE_CASE)
     private val X_ROW = Regex("<x:Row>\\s*(\\d+)\\s*</x:Row>", RegexOption.IGNORE_CASE)
     private val X_COL = Regex("<x:Column>\\s*(\\d+)\\s*</x:Column>", RegexOption.IGNORE_CASE)
@@ -79,15 +76,12 @@ object WorkbookImageExtractor {
         Regex("<v:imagedata\\b[^>]*\\bo:relid=\"([^\"]+)\"", RegexOption.IGNORE_CASE),
     )
 
-    private fun relationships(relsText: String): Map<String, String> {
-        val map = HashMap<String, String>()
-        for (el in REL_ELEMENT.findAll(relsText)) {
-            val s = el.value
-            val id = REL_ID.find(s)?.groupValues?.get(1)
-            val target = REL_TARGET.find(s)?.groupValues?.get(1)
-            if (id != null && target != null) map[id] = target
+    private fun imagePaths(zip: ZipSource, drawing: String): Map<String, String> = buildMap {
+        for (rel in OoxmlRelationships.of(zip, drawing)) {
+            if (rel.shortType != "image") continue
+            val path = OoxmlRelationships.targetPath(drawing, rel) ?: continue
+            if (zip.contains(path)) put(rel.id, path)
         }
-        return map
     }
 
     private fun listCommentCandidates(zip: ZipSource, range: CellRange): List<Candidate> {
@@ -95,9 +89,8 @@ object WorkbookImageExtractor {
         for (vmlPath in zip.entryNames.filter { VML_PATH.containsMatchIn(it) }) {
             val vmlText = zip.readText(vmlPath) ?: continue
 
-            val vmlName = vmlPath.substringAfterLast('/')
-            val relsText = zip.readText("xl/drawings/_rels/$vmlName.rels") ?: continue
-            val relMap = relationships(relsText)
+            val relMap = imagePaths(zip, vmlPath)
+            if (relMap.isEmpty()) continue
 
             for (sm in SHAPE.findAll(vmlText)) {
                 val full = sm.value
@@ -117,9 +110,7 @@ object WorkbookImageExtractor {
                 }
                 if (relId == null) continue
 
-                val target = relMap[relId] ?: continue
-                val mediaPath = ZipPaths.resolve("xl/drawings/", target)
-                if (!zip.contains(mediaPath)) continue
+                val mediaPath = relMap[relId] ?: continue
 
                 out.add(
                     Candidate(
@@ -137,8 +128,6 @@ object WorkbookImageExtractor {
 
     // ---------- floating (anchored) pictures of the first worksheet ----------
 
-    private val SHEET_ELEMENT = Regex("<sheet\\b[^>]*>")
-    private val RID_ATTR = Regex("\\br:id=\"([^\"]+)\"")
     private val ANCHOR = Regex(
         "<(?:[A-Za-z0-9_]+:)?(twoCellAnchor|oneCellAnchor|absoluteAnchor)\\b[^>]*>([\\s\\S]*?)</(?:[A-Za-z0-9_]+:)?\\1>"
     )
@@ -148,53 +137,18 @@ object WorkbookImageExtractor {
     private val PIC = Regex("<(?:[A-Za-z0-9_]+:)?pic\\b")
     private val BLIP_EMBED = Regex("<(?:[A-Za-z0-9_]+:)?blip\\b[^>]*?\\b(?:[A-Za-z0-9_]+:)?embed=\"([^\"]+)\"")
 
-    private fun dirOf(path: String): String = path.substring(0, path.lastIndexOf('/') + 1)
-    private fun nameOf(path: String): String = path.substringAfterLast('/')
-    private fun relsPathOf(partPath: String): String = dirOf(partPath) + "_rels/" + nameOf(partPath) + ".rels"
-
-    /** Path of the first `<sheet>` in `xl/workbook.xml` that is a real worksheet, or null. */
-    internal fun firstWorksheetPath(zip: ZipSource): String? {
-        val wb = zip.readText("xl/workbook.xml") ?: return null
-        val rels = zip.readText("xl/_rels/workbook.xml.rels") ?: return null
-
-        val relTarget = HashMap<String, String>()
-        val relType = HashMap<String, String>()
-        for (el in REL_ELEMENT.findAll(rels)) {
-            val s = el.value
-            val id = REL_ID.find(s)?.groupValues?.get(1) ?: continue
-            REL_TARGET.find(s)?.groupValues?.get(1)?.let { relTarget[id] = it }
-            REL_TYPE.find(s)?.groupValues?.get(1)?.let { relType[id] = it }
-        }
-
-        for (sheet in SHEET_ELEMENT.findAll(wb)) {
-            val rid = RID_ATTR.find(sheet.value)?.groupValues?.get(1) ?: continue
-            val target = relTarget[rid] ?: continue
-            val type = relType[rid]
-            val isWorksheet = if (type != null) type.endsWith("/worksheet") else target.contains("worksheets/")
-            if (!isWorksheet) continue
-            return ZipPaths.resolve("xl/", target)
-        }
-        return null
-    }
+    /** Resolve only workbook-declared, internal worksheet parts present in this package. */
+    internal fun firstWorksheetPath(zip: ZipSource): String? = WorkbookSheets.list(zip).firstOrNull()?.partPath
 
     private fun listFloatingCandidates(zip: ZipSource, range: CellRange): List<Candidate> {
         val sheetPath = firstWorksheetPath(zip) ?: return emptyList()
-        val sheetRels = zip.readText(relsPathOf(sheetPath)) ?: return emptyList()
-
-        var drawingPath: String? = null
-        for (el in REL_ELEMENT.findAll(sheetRels)) {
-            val s = el.value
-            val type = REL_TYPE.find(s)?.groupValues?.get(1) ?: continue
-            if (!type.endsWith("/drawing")) continue
-            val target = REL_TARGET.find(s)?.groupValues?.get(1) ?: continue
-            drawingPath = ZipPaths.resolve(dirOf(sheetPath), target)
-            break
-        }
-        if (drawingPath == null) return emptyList()
+        val drawing = OoxmlRelationships.firstOfType(OoxmlRelationships.of(zip, sheetPath), "drawing")
+            ?: return emptyList()
+        val drawingPath = OoxmlRelationships.targetPath(sheetPath, drawing) ?: return emptyList()
 
         val drawingXml = zip.readText(drawingPath) ?: return emptyList()
-        val drawingRels = zip.readText(relsPathOf(drawingPath)) ?: return emptyList()
-        val relMap = relationships(drawingRels)
+        val relMap = imagePaths(zip, drawingPath)
+        if (relMap.isEmpty()) return emptyList()
 
         val out = ArrayList<Candidate>()
         for (anchor in ANCHOR.findAll(drawingXml)) {
@@ -207,9 +161,7 @@ object WorkbookImageExtractor {
 
             if (row < range.r1 || row > range.r2 || col < range.c1 || col > range.c2) continue
 
-            val target = relMap[embed] ?: continue
-            val mediaPath = ZipPaths.resolve(dirOf(drawingPath), target)
-            if (!zip.contains(mediaPath)) continue
+            val mediaPath = relMap[embed] ?: continue
 
             out.add(
                 Candidate(

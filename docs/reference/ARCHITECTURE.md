@@ -8,10 +8,11 @@
 <summary>On this page</summary>
 
 - [Dev.2 packaged policies](#dev2-packaged-policies)
-- [Bundled plugins in 2.7.0](#bundled-plugins-in-270)
+- [Bundled plugins](#bundled-plugins)
 - [Layers](#layers)
+- [Capture and workbook records](#capture-and-workbook-records)
 - [Online providers](#online-providers)
-- [Reverse-image discovery (v2.5.0-dev.2)](#reverse-image-discovery-v250-dev2)
+- [Reverse-image discovery](#reverse-image-discovery)
 - [Saved-data invariants](#saved-data-invariants)
 - [Batch operations](#batch-operations)
 - [Image status and OCR text](#image-status-and-ocr-text)
@@ -19,17 +20,17 @@
 - [Online pipeline](#online-pipeline)
 - [Navigation and state](#navigation-and-state)
 - [Testing](#testing)
-- [Native OCR core (v2.5.0-dev.5 — staged, not yet the production path)](#native-ocr-core-v250-dev5--staged-not-yet-the-production-path)
+- [Native OCR core](#native-ocr-core)
 - [OneDrive (v2.6.0)](#onedrive-v260)
 - [Known architectural limits](#known-architectural-limits)
-- [Google Drive import (2.7.0-dev.1)](#google-drive-import-270-dev1)
+- [Record changes](#record-changes)
+- [Google Drive import](#google-drive-import)
 - [Dev.2 native and diagnostics readiness follow-up](#dev2-native-and-diagnostics-readiness-follow-up)
-- [Current workbook source UI architecture (14 November 2026)](#current-workbook-source-ui-architecture-14-november-2026)
+- [Workbook source UI architecture](#workbook-source-ui-architecture)
 
 </details>
 
-
-> **Local AppAuth prototype (2026-11-13):** Google and Microsoft sign-in now use AppAuth browser authorization with PKCE, with memory-only refresh sessions. The prior GIS/MSAL setup and verification evidence below are historical. Direct cloud browsing remains; Google has no dedicated document-picker fallback. Live authorization is pending portal configuration and testing. Publication is blocked; local release APK builds are allowed for testing. Follow [APP_AUTH_PROTOTYPE.md](../integrations/APP_AUTH_PROTOTYPE.md) for the current setup and limitations.
+> Google Drive offers [file selection](#google-drive-import) via Google Picker and Android Files. OneDrive retains AppAuth browser authorization with PKCE and in-memory sessions. Earlier GIS and MSAL setup and test evidence are historical. The account-wide Google Drive browser has been retired. AppAuth is used only for personal OneDrive.
 
 ## Dev.2 packaged policies
 
@@ -38,10 +39,9 @@ Root PRIVACY_POLICY.md and TERMS_AND_CONDITIONS.md join the existing determinist
 The policy audit distinguishes automated SauceNAO uploads from the manual IQDB browser/result-import workflow. Google Drive, OneDrive, OCR, provider selection and saved data behaviour are unchanged by this checkpoint. Existing provider content risks remain tracked for stable release.
 
 
-Behaviour is documented for v2.6.0 (the OneDrive feature); earlier sections describe the layers as they
-stand in this tree and were not rewritten.
+The capture, record editor and search descriptions below follow the current development build. Versioned sections retain earlier implementation and test evidence.
 
-## Bundled plugins in 2.7.0
+## Bundled plugins
 
 The app owns the registry, lifecycle and Compose settings. The pure Kotlin `:plugin-api` module defines descriptors, information cards and catalogue contributions. A manual descriptor import selects a registered implementation. GitHub builds generate a registry from the included platform group classes and create fetch adapters on activation, while `:plugins:demo` demonstrates the contract in debug builds. See the [developer guide](../guides/BUNDLED_PLUGINS.md).
 
@@ -53,7 +53,7 @@ UI (Compose)                MainViewModel (AndroidViewModel)          Services
 AppScreen / bottom nav  ──▶ UiState (StateFlow)                   ┌─ CameraController (CameraX)
 HomeScreen / SearchScreen    camera, workbook, results,            ├─ OrtClipEmbedder (ONNX)
 WishlistScreen               folders/sessions/bookmarks,            ├─ OnlineSearchController
-MoreScreen                   dialogs, prompt/toast                  │   ├─ OCR bridge (Chaquopy)
+MoreScreen                   dialogs, prompt/toast                  │   ├─ PaddleOCR / Chrome Lens
 WorkbookCommentsScreen       │                                      │   └─ catalogues (JVM HTTP)
 ProductResultCard            │                                      ├─ WorkbookCommentsController
 OnlineSearchPanel            ├─ offline: CatalogBuilder +           │   (legacy note images, cache)
@@ -66,7 +66,7 @@ dialogs                      │            CatalogIndex              └─ Wis
 * `core/excel/comments/` (v2.3.0) reads the legacy note images of a package — relationship discovery,
   comments XML, VML note shapes, media validation, diagnostics (`CommentImageScanner`) — and
   `data/CommentImageCache` stores the result per workbook hash. `WorkbookCommentsController` runs it off
-  the main thread; `ui/WorkbookCommentsScreen` is the read-only surface.
+  the main thread; `ui/WorkbookCommentsScreen` opens the viewer and record editor.
 * `core/excel/comments/CatalogueTable` + `SheetCells` discover a catalogue table from its **own header
   row** (no sheet name or column index is hardcoded) and `ImageIndex`/`WorkbookAnalyzer` join it with the
   verified comment→media associations; `ui/WorkbookBrowserPanels` renders the search/filter/sort/export
@@ -82,12 +82,8 @@ dialogs                      │            CatalogIndex              └─ Wis
   `ui/WorkbookComparisonScreen` shows the result. It is metadata-level only — no cell diff, no macros.
 * `MainViewModel` owns the single `UiState`; tab selection and dialog state live there. It never
   stores authoritative saved data in memory.
-* `SearchScreen` (in `MainScreen.kt`) is the workflow image's **Search Results** screen: three
-  `SearchResultsTab` values (`WORKBOOK`, `ONLINE`, `BOOKMARKS`) with live counts, switched through
-  `MainViewModel.selectSearchTab`. The selected tab is navigation state only, and each tab renders
-  the same state holders and repositories as before, so no persistence path exists in the UI layer.
-  The tab track itself is `ui/components/SegmentedTabRow` + `SegmentedTab`, shared with the Wishlist
-  sections.
+* `SearchScreen` in `MainScreen.kt` selects a view over the current controller state. The three tabs are **Workbook**, **Online** and **Bookmarks**. `MainViewModel.selectSearchTab` changes the view without creating a saved session.
+
 * The two result cards (**v2.3.1**) are one implementation. `ui/ResultCardParts`
   (`ExpandChevronButton`, `DescriptionBlock`, `ResultDetails`, `DetailLine`, `ResultActionChip`) is
   shared by the Search card (`ProductResultCard` over `ProductResultUi`) and the Wishlist bookmark card
@@ -315,63 +311,53 @@ dialogs                      │            CatalogIndex              └─ Wis
 * `WishlistRepository` is single-threaded via a dedicated executor and writes `records.json` with a
   temp file + rename.
 
+## Capture and workbook records
+
+`CoverWorkspace.kt` provides the cover controls. All builds offer a **More → Workspace layout** preference for **Scan desk**, **Workbook first** and **Step by step**. `CameraController` runs the CameraX preview. Manual capture offers edge detection and a full-frame override. Auto-scan uses `AutoScanEngine` and waits for a detectable, stable cover and checks sharpness and lighting before capture. Scanning resumes when the cover changes. The Author screen resolves bundled badge artwork through `AuthorArtwork` when a refresh is unavailable.
+
+`CoverReviewDialog` always reviews a gallery choice. Original preserves the photo. Straighten is available with detected corners. Adjust uses draggable corners or sliders and a crop preview. Only confirmation replaces the active cover.
+
+`WorkbookRecordController` owns the draft, photo and save/export state. `WorkbookRecordWriter.inspect` finds visible worksheets with at least three named columns, a recognized title in a narrower table or a genuinely blank worksheet. A blank sheet gets starter headings. `WorkbookRecordEditor` displays the worksheet, proposed row number, column letters and headings. A recognized title is required, otherwise at least one text value is required.
+
+Saving checks the source and appends text cells to a new workbook copy. An optional JPEG becomes a legacy note image at the cover, title or first column. The writer rejects unsafe targets, including signed or protected content, overlapping merges and occupied target rows. The app verifies the new row and any note association before importing and opening the copy. Export uses a separate destination. Replacing a linked original requires separate confirmation in the record form.
+
 ## Online providers
 
 ```
-ProviderCatalog (core/online)      ordered ProviderSpec rows from active groups plus Doujinshi.info: id, host, access, note, search + landing URL
-        |
-        +-- AUTOMATED + SELECTABLE -- selected by the user (SearchRouting) -- OnlineSearchController.catalogues
-        |       +-- OpenLibraryBooksSource -- OpenLibraryResponseParser      (JSON)
-        |       +-- GoogleBooksSource      -- GoogleBooksResponseParser      (JSON)
-        |       +-- DlsiteSource           -- DlsiteResponseParser + HtmlText (HTML)
-        +-- BROWSER_ONLY -- never selected, never queried; each card opens ProviderLinks.searchUrl:
-                Melonbooks        (product decision; page answers, adapter unregistered)
-                Suruga-ya         (robots: Disallow /search/)
-                Doujin no Mori    (robots: Disallow /comics/free-search)
-                E-Hentai          (adult; robots: /s/, /codegen.php)
-                Doujinshi.info    (HTTP 403 to automated clients)
-                MyAnimeList       (no unauthenticated API; /topmanga is 404)
-                nhentai           (HTTP 403, adult)
-                Toranoana         (undocumented storefront page; no documented API; 18+)
-        MelonbooksSource -- MelonbooksResponseParser stays in the tree, unregistered, fixture-tested only
+ProviderCatalog → active plugin groups → SearchRouting → CatalogueLookup
+    Defaults       Open Library, Google Books, DLsite
+    Opt-in         Melonbooks, Suruga-ya, Toranoana, E-Hentai, MyAnimeList via Jikan, Doujinshi.info
+    Browser only   nhentai, Doujin no Mori
 ```
 
-* `ProductSearchDataSource` is the seam: synchronous, returning `Found` / `Empty` /
-  `Failed(OnlineFailure)`, plus a `maxResults` capability the controller caps against. Network code
-  lives in `online/`; parsing lives in `core/online` and is pure Kotlin, so every provider's markup
-  handling is unit-tested without a socket.
-* **Selection** is user intent, kept in `OnlineSearchPrefs` (`online_providers`) and routed by
-  `SearchRouting` (`automated`, `shortcuts`, `hasAutomated`, `key`). Only a `selectable` provider (an
-  automated one) can enter the selection: `sanitize` drops browser-only ids, so a stored selection
-  from an older build cannot resurrect an in-app search. An empty selection performs no request
-  (`CatalogueUi.BrowserOnly`) and says which shortcuts keep their link.
-* **Limits** live in `SearchLimits` (options 5/10/20/30/50, default 5, validated on read). The
-  controller asks each adapter for `min(chosen, adapter.maxResults)` and applies the chosen maximum to
-  the merged list *after* `OnlineAggregator` deduplicates. `Config.TOP_MATCHES = 5` is the offline
-  comparison and is not reachable from this control.
-* Adapters run **concurrently** (`async` + `awaitAll`) with a 20-second `withTimeout` each, so a slow
-  shop cannot delay a fast catalogue and a hung provider cannot cancel the others.
-* `OnlineFailure.BLOCKED` is the honest answer to HTTP 401/403/451. The app never retries with a
-  different identity, never solves a challenge and never paginates a disallowed URL.
-* `ProviderStatusUi` (in `OnlineSearchUi.kt`) is built from the measured outcomes and carries
-  `selected` (only ever true for an automated provider) and a nullable `searchUrl`, so the card shows
-  results / no-match / failure / blocked / searching / browser-only / not-selected and cannot claim
-  that a provider answered when it did not.
-* Identity: `OnlineAggregator.itemKey` → `ItemIdentity` with `providerId:id` keys (`ol:…`, `gb:…`,
-  `mb:…`, `dl:rj…`). Different providers never merge into one card; `rankOf` prefers
-  `RANK_MARKETPLACE` for a shop listing and `RANK_CATALOGUE` for a bibliographic record.
-* The **session cache entry** carries the query, the requested maximum and the selection key, so a
-  cached answer is reused only for the same cover *and* the same request.
-* `ProviderLinks` builds and validates every browser link (https, own host, no credentials, the
-  platform's own query form — `%20`, or `+` for DLsite — landing page for a blank query) outside
-  Compose, so link behaviour is unit-tested.
-* `ui/PlatformPicker.kt` draws the cards: a checkbox-role toggle row plus a **sibling** link button,
-  so the two click targets can never overlap. A browser-only card has no toggle node at all, a
-  `Browser only` chip, a warm border and either a link button or `No link`.
-* Fixtures under `app/src/test/resources/fixtures` are captured provider pages (DLsite and
-  Melonbooks search/empty results), so the parser tests assert against real markup, not mocks.
+**Search → Online → Catalogue** accepts typed input without a cover. The user can choose a recognized line, edit it and tap **Search selected platforms**. The bundled marketplace and five groups start enabled on a fresh Plus install. The parent switch pauses its groups and preserves their choices. The online switch separately controls network access.
 
-## Reverse-image discovery (v2.5.0-dev.2)
+`OnlineSearchController.search` intersects active groups with the selected in-app platforms and the general-book preference. `CatalogueLookup.requestFor` then checks each provider's capabilities before any request.
+
+| Input | Eligible destination |
+|---|---|
+| Title | Selected title providers. Suruga-ya needs a product link or ID. |
+| ISBN | Open Library and Google Books |
+| `author:` | Open Library, Google Books and E-Hentai |
+| `circle:` | DLsite, Melonbooks, Toranoana and E-Hentai |
+| RJ/BJ/VJ code or recognized DLsite product URL | DLsite receives the work ID |
+| `mb:123`, `sy:501000001`, `tr:040031349232`, `mal:123` or a supported product URL | Only the selected provider for that product |
+| nhentai or Doujin no Mori | Browser fallback only |
+| Unrecognized URL | No catalogue request |
+
+The controller distinguishes skipped, empty, blocked, rate-limited and failed requests. Successful providers can still supply results. A partial failure stays visible and the next explicit submission retries the search. Browser-only sources remain links. A blocked response never triggers attempts to get around the site's restrictions.
+
+`PlatformPicker` keeps each checkbox separate from **Open ↗**. `ProviderLinks` builds the HTTPS target from the current field and the platform's own host and path. The controller runs eligible sources concurrently with a per-provider timeout. `CatalogueLookup.rank` de-duplicates by provider key or URL, orders matches by exact identifier and field similarity, then applies `SearchLimits`. The request cache also checks selection, query and limit. Provider fixtures exercise the response parsers offline.
+
+## Reverse-image discovery
+
+**Search → Online → Image** is provided by Reverse Image Discovery. **Search with Google Lens** uses Android `ACTION_SEND` targeted at the Google app. `CoverShareProvider` exposes the selected JPEG through a temporary read-only content URI. **Choose another image search app** uses the Android chooser. The receiving app displays its results. The user returns with one HTTPS source URL and an optional title through **Add a source link from results**. There is no automated readback from Google.
+
+In Plus, Android can also send one `text/plain` page to `MainActivity` from Lens or a browser. The same review dialog handles a new launch and a running app. `SourceLink` accepts one HTTPS destination and rejects ambiguous text, credentials and nonstandard ports. **Paste page link** reads clipboard text only on a tap. **Add to review** adds a local candidate without loading the URL or starting OCR. Users can cancel, open the page themselves or choose **Use in record**.
+
+**Send cover to SauceNAO** is a separate upload using the user's configured key. **IQDB in browser** lets the user submit an image there and paste the result back. The review list keeps provider scores and the user's decisions separate. Confirming a candidate does not modify a workbook. **Use in record** brings explicit metadata to the form. For a recognized product URL the selected adapter receives the item identifier or canonical product route. An E-Hentai gallery lookup includes the link token. Tracking parameters, form fields and cover images stay out of this request. **Use without lookup** skips the request and retains the current details.
+
+The SauceNAO and IQDB implementation uses the following components.
 
 ```
 core/online/reverse/            pure Kotlin, no socket, unit-tested
@@ -397,7 +383,7 @@ data/                            Android persistence
 ```
 
 * **Ordering is data, not luck.** `ReverseImageProviders` fixes `saucenao = 1`, `iqdb = 2`, and the runner
-  sorts by `priority`. IQDB still runs when SauceNAO answered.
+  sorts by `priority`. The IQDB entry supplies a manual handoff only.
 * **A provider that did nothing is a state, not a result.** `NOT_CONFIGURED`, `MANUAL_ONLY`, `BLOCKED`,
   `CANCELLED` and `UNAVAILABLE` short-circuit before any request (`ReverseImageState.searchedNothing`), so the
   UI can never present them as "nothing found".
@@ -488,13 +474,9 @@ record.
 
 ## Image status and OCR text
 
-* `data/ImageFiles` reads `OpenableColumns.DISPLAY_NAME` and exposes the pure `labelFor` mapping
-  (provider name, then URI last segment, then a MIME-based fallback). `MainViewModel.onImagePicked`
-  resolves it on `Dispatchers.IO` and applies it only after a successful decode, so a failed pick
-  leaves the previous cover and its name alone. A camera capture passes no name, clearing it.
-* The Read the Cover field is a `Text` inside `SelectionContainer`: read-only, no `BasicTextField`,
-  so the text cannot be edited but can be selected and copied by the system toolbar.
+`OnlineSearchController.onCapture` stores a JPEG for the current cover. A changed cover cancels the previous job, invalidates the session, resets discovery and clears the OCR, query and catalogue state. Capturing, choosing a photo and enabling online access never start recognition or submit a query.
 
+**Search → Online → Text** exposes two explicit actions. **Read on device** runs PaddleOCR (PP-OCRv6 Medium) through `RustOcrTextSource`. **Send to Google for text** uses Chrome Lens through `ChromeLensPyBridge` and `lens_bridge.py` after the user enables online services. Fresh installs default to PaddleOCR and online services off. Existing engine choices are retained. The recognized lines remain available to copy. The controller does not infer a title or launch a follow-up search.
 
 ## Offline matching
 
@@ -505,22 +487,11 @@ separate step in `WishlistRepository`; it cannot influence the ranking.
 
 ## Online pipeline
 
-1. `ChromeLensPyBridge` → `PythonRuntime` → `lens_bridge.py` → `chrome_lens_py.LensAPI`.
-2. `OcrResultParser` translates the flat dict and failure codes.
-3. `OcrQueryExtractor` pairs block heights with source lines before filtering, then suggests a
-   title/author.
-4. `OpenLibraryBooksSource` and `GoogleBooksSource` run on `Dispatchers.IO`; each returns
-   `Found`/`Empty`/`Failed`.
-5. `OnlineAggregator` de-duplicates by provider key/URL, promotes bookmarked items and caps the list.
-6. `SessionCache` is keyed by SHA-256 of the JPEG and guarded by a generation token. Disabling the
-   feature or selecting a new image invalidates it; saved data is never touched.
-
-Google Books may return 429 without a key; that is `OnlineFailure.RATE_LIMITED`. A partial failure
-becomes a visible note on `CatalogueUi.Found`; only a total failure becomes `CatalogueUi.Failed`.
+`OnlineSearchController` uses a session generation to invalidate late results. A pending Python call may finish after cancellation. `OcrResultParser` translates the Chrome Lens bridge response into text or a typed failure. PaddleOCR runs locally with online services disabled. See [request flow](ONLINE_SEARCH.md#1-request-flow) for the transfer boundaries.
 
 ## Navigation and state
 
-`AppTab { HOME, SEARCH, WISHLIST, MORE }` is held in `UiState`; `WishlistSection { FOLDERS, BOOKMARKS }`
+`AppTab { HOME, SEARCH, WISHLIST, MORE, PLUGINS }` is held in `UiState`; `WishlistSection { FOLDERS, BOOKMARKS }`
 and optional `folderDetail`/`sessionDetail` model the drill-down. Back handling closes the detail or
 the bookmark form; it never deletes data. `Scaffold` + custom bottom bar avoids a navigation
 dependency while keeping proper selected state and back behaviour.
@@ -595,32 +566,13 @@ always resets it — the hash guard in `sourceBelongsTo` drops a late read.
   * real OCR through Chaquopy on a bundled cover (`OcrDeviceTest`);
   * real catalogue sources;
   * `OnlineSearchController` search → merged `CatalogueUi.Found`.
-## Native OCR core (v2.5.0-dev.5 — staged, not yet the production path)
+## Native OCR core
 
-The migration described in `docs/history/android/v2.5.0-dev.5/release/prompts/v2.5.0-dev.5.md` (PP-OCRv6 on ONNX Runtime through Rust + JNI) has
-started in `native/ocr`. It is deliberately **not** wired into the app yet: nothing under `app/` loads `libbc_ocr.so`,
-so the OCR path remains the Chaquopy/`chrome-lens-py` bridge described above.
+`OcrEngineChoice` resolves saved preferences. `rust` selects PaddleOCR and `python` selects Chrome Lens. `OcrEngines` dispatches to the selected implementation. `RustOcrTextSource` uses `PpocrModels`, `NativeOcr` and the JNI implementation in `native/ocr` for local PP-OCRv6 detection and recognition. `tools/lens_bridge_check.py` checks the separate Chrome Lens envelope and input conversion offline.
 
-```text
-native/ocr/                 Rust crate `bc_ocr` (cdylib + rlib, no dependencies yet)
-  src/dict.rs               PP-OCR CTCLabelDecode index space + greedy decoder   (implemented, 7 tests)
-  src/geom.rs               quad ordering, orientation, affine bilinear crop     (implemented, 6 tests)
-  README.md                 toolchain, NDK build commands, model provenance
-tools/fetch-ppocrv6-models.ps1   size-checked download of the official ONNX artifacts + dictionary extraction
-```
+### Historical core bring-up (v2.5.0-dev.5)
 
-* **Build proof:** `cargo test` 13/13 on the host; `cargo build --release --target {aarch64,x86_64}-linux-android`
-  with NDK r27d produces `libbc_ocr.so` (300.4 KB / 326.2 KB) at API 26.
-* **Models (measured, not committed):** `PP-OCRv6_medium_det_onnx` 62,032,837 B and `PP-OCRv6_medium_rec_onnx`
-  76,554,979 B, with an 18,704-character dictionary taken from the recogniser's own `inference.yml`
-  (`CTCLabelDecode`, input `[3, 48, 320]`, BGR). Detector post-processing: `thresh 0.2`, `box_thresh 0.45`,
-  `unclip_ratio 1.4`.
-* **Runtime decision:** `ort` `api-20` + `load-dynamic`, so the crate would use the process's existing ONNX Runtime
-  1.20.0 (the one OpenCLIP already ships) instead of adding a second native runtime.
-* **Not implemented:** detector/recogniser inference, JNI exports, Kotlin engine selection, model packaging,
-  benchmarks. `docs/history/android/v2.5.0-dev.5/release/reports/v2.5.0-dev.5-ag.md` §17 lists the ordered remaining work.
-
-* `tools/lens_bridge_check.py` tests the Python envelope and input conversion without network.
+The initial Rust crate tested CTC decoding, quad ordering and affine crops before the Android integration. The original prompt and test report are retained in `docs/history/android/v2.5.0-dev.5/release/`.
 
 ## OneDrive (v2.6.0)
 
@@ -754,7 +706,7 @@ top frames) alongside the classified failure.
 * The Python interpreter is process-wide and a running Lens call cannot be preempted (only its
   answer can be discarded).
 * Workbooks sharing a cell share a workbook-item identity; documented limitation of `wb:<cell>`.
-* Online results are catalogue records, not shopping listings; no price/stock provider exists.
+* DLsite listings can include a displayed price. Stock is unavailable.
 * The source view is a window (six rows of context, every column the worksheet uses up to a hard bound), not
   a spreadsheet renderer: a location outside it is reached by opening that location, not by scrolling.
 * The health report, analytics and timelines analyse **one workbook** at a time and only what the parser can
@@ -767,9 +719,7 @@ top frames) alongside the classified failure.
   re-matched by position. That is deliberate: a wrong guess is worse than an unmapped field.
 * No database was introduced: the single JSON store keeps backup/migration simple and is adequate
   for the app's data volume; it is not intended for concurrent writers.
-* **OneDrive adds a remote dependency without adding a background one.** There is no scheduler, no worker and
-  no automatic refresh: every remote call traces back to a tap (*From OneDrive* or *Rescan*), which is what
-  keeps the offline path provably independent.
+* **OneDrive has no background sync job.** Opening a linked workbook may check availability. Browsing, rescanning and confirming a record update are separate actions.
 * **The MSAL/sign-in layer cannot be exercised on the desktop JVM.** `MainViewModel`, the MSAL wrapper and the
   Compose screens are covered by inspection and by the pure/session-level tests around them, not by executed
   tests; the instrumented test sources compile but have not been run (no device in this environment).
@@ -777,14 +727,23 @@ top frames) alongside the classified failure.
   see `THIRD_PARTY_NOTICES.md` §1.1. It is a release blocker, not a documentation gap.
 
 
-## Google Drive import (2.7.0-dev.1)
+## Record changes
 
-`GoogleDriveSource` implements read-only `RemoteWorkbookSource` using Drive v3 GET requests. `GoogleDriveFiles` filters listings and preserves opaque next-page tokens even for empty filtered pages. Android `AuthorizationClient` is launched through `MainActivity`; tokens remain in memory, never in UiState or the library. The ViewModel owns immutable `GoogleDriveUi`, coroutine lifetimes, and sequence guards; closing the browser cancels work and clears the token.
+For a declared Excel Table, the writer checks the table column names against the worksheet headers before extending the range into an empty next row. Content below that row is preserved. The form prioritizes matching title, author and circle headers. Supported calculated year and star-rating columns are read-only.
 
-`GoogleDriveSession` uses the existing `SafeWorkbookDownload` and OOXML validator in a separate Google temporary directory, then the existing `WorkbookLibrary.import` path. Newly added entries carry `GOOGLE_DRIVE` / JSON `google_drive`; no remote IDs or account metadata are stored because Google remote refresh is outside scope. Duplicate content keeps its existing origin and identity. Schema-1/local and schema-2/OneDrive reads retain their previous defaults. Existing OneDrive source relinking now explicitly checks the provider before comparing remote IDs.
+Catalogue cards and table rows pass a sheet name and zero-based row to the same editor as the form’s row picker. Before changing text, the writer checks the source digest and original row. The review precedes a local copy, an Android document update or a direct cloud update. `CloudRecordSync` fixes the provider, account and item at form open. `CloudRecordWriter` checks the prior content and entity tag, sends a conditional upload and verifies the returned file contents. A confirmed receipt lets the library replace the saved bytes under the same ID. There is no retry on ambiguous results. Personal Microsoft accounts use a separate AppAuth grant with Files.ReadWrite and User.Read, validated by Graph identity. Concurrent edits during a Graph upload remain a risk. Unchanged columns and unrelated parts remain intact. Modifying formulas, protected content and unsupported cell types is refused.
 
-The Google UI mirrors the existing browser, with independent state, navigation and actions. Local open/rescan paths do not authorize Google and cannot enter OneDrive remote updates: `rescanOpenWorkbook` gates remote work specifically on `WorkbookOrigin.ONEDRIVE`. No background listing or synchronization is added. See `docs/integrations/GOOGLE_DRIVE_SETUP.md` for OAuth setup, platform prerequisites, permission scope and unsupported Drive features.
+## Google Drive import
 
+Home and Saved workbooks offer two explicit routes. Google Picker requests only `drive.file` from Google Play services. The request excludes previously granted scopes. New selections use consent and the picker trigger, with one Excel file accepted. A check authorizes the known ID, rejects a different ID and never lists the account. The marker `picker:file` distinguishes per-file links from legacy account identifiers. Grants live only in memory for the current operation or an explicitly chosen scan session of up to ten minutes. `SelectedDriveFile` checks metadata and reuses a matching saved version, or validates and opens another local copy. Only an explicit update in the record form can send a revised workbook.
+
+**Choose file** on Home and **Google Drive → Open Android Files** use Android’s document picker. Both request persistent read and write access to one Excel document where supported. The document provider controls which permissions it grants. Google Picker uses a separate per-file authorization. AppAuth is used only for personal OneDrive.
+
+`DocumentRecordSync` offers **Review original file update** only for a linked Excel document with persisted read and write access and a provider that reports a writable, complete document. It checks the saved binding, document identity, version and content digest before truncating and rewriting that exact URI. It reads the provider’s bytes back before accepting a new local version. The Storage Access Framework does not offer an atomic conditional replacement. A failed write can leave incomplete data, and a successful readback cannot establish that a remote service has synced it. There is no automatic retry or rollback. Saving a separate copy remains available.
+
+`LocalWorkbookSource` requests persistent read and write access for the chosen URI where supported and can retain read-only access when necessary. `LocalOrigin` records the URI, display location and permission status. Explicit **Check source** and **Rescan** actions read the retained URI and compare the stream’s SHA-256 digest with the saved workbook. If it differs, the user can import the validated file as a separate copy. The existing entry keeps its contents. The offline copy remains usable if the provider is unavailable or the grant is revoked. Unused grants are released when entries are removed or relinked.
+
+Existing `GOOGLE_DRIVE` entries keep their local copies. Re-linking through the Android picker checks byte identity with the saved workbook before binding the new document URI. Cancellation, loss of access or different content leaves the saved workbook intact. A changed workbook can be imported separately.
 
 ## Dev.2 native and diagnostics readiness follow-up
 
@@ -807,17 +766,10 @@ An injected `HttpURLConnection` factory permits deterministic transport-sequence
 `PersonalDownloadAuth` narrowly permits a URL-scoped capability-header retry after 401 on the exact HTTPS personal-content host. `GraphHttp.openStorage` strips Authorization at every explicit redirect and bounds the chain; it never sends the account Graph token to storage. See ONEDRIVE_SETUP.md for the experimental evidence and validation boundary. The previous section's credential-free description refers to Graph credentials and the initial storage request; this follow-up adds the separately scoped URL capability only after rejection. This remains unverified against the owner's live failing download.
 
 
-### Google Drive direct-import refinement (2026-11-13)
+## Workbook source UI architecture
 
-The direct browser is primary again; Android OpenDocument is exposed separately as "Use file picker instead". Direct Google imports persist RemoteOrigin metadata. GoogleDriveSource requests version and md5Checksum and uses a content checksum fingerprint when available, otherwise the version; checks therefore avoid downloading unchanged content. The existing OneDriveUpdateSession is reused with a GOOGLE_DRIVE provider parameter; WorkbookLibrary setRemote/replaceFrom accept that provider while retaining ONEDRIVE defaults for existing callers. MainViewModel dispatches explicit checks/updates to the appropriate source and uses provider-specific wording. No scheduling or remote writes exist.
+For personal OneDrive, BrowserAuthSession resolves a minimal profile after token exchange with existing scopes, keeps tokens in memory, and exposes a generation-guarded SourceAccount. WorkbookLibrary adds optional RemoteOrigin accountKey/accountLabel and LocalOrigin document URI/location/retained-access fields; old entries keep unknown provenance. Library read/modify/write methods are synchronized. Direct account access uses the grants described above.
 
-Google authorization remains only in process memory across closing/reopening the browser. Disconnect and rejected authorization clear it; a new process needs authorization again. Saved metadata contains no token or Google account identifier. Legacy unlinked Google copies can be linked on identical-content reimport; local and OneDrive duplicate identities are preserved. Picker copies remain local and have no cloud update link. Policy revision 2026-11-13.4 documents these changes. Google/MSAL proprietary-dependency replacement remains unresolved.
-
-
-## Current workbook source UI architecture (14 November 2026)
-
-This section supersedes earlier statements above about absent account metadata, automatic duplicate relinking, document grants and scan-only Use it now. BrowserAuthSession resolves a minimal profile after token exchange with existing scopes, keeps tokens in memory, and exposes a generation-guarded SourceAccount. WorkbookLibrary adds optional RemoteOrigin accountKey/accountLabel and LocalOrigin document URI/location/retained-read fields; old entries keep unknown provenance. Library read/modify/write methods are synchronized. No new dependency or OAuth scope is introduced.
-
-MainViewModel tracks openWorkbookId separately from the scanning source. Both import-result actions validate the saved file, select it and open the viewer. Home selection semantics remain unchanged. Source checks use a per-entry job plus global/session generations; account matching gates remote rescan and replacement. Download sessions reject results after a session change and preserve duplicate provenance. Source availability is independent of the saved file, source binding and sign-in state. RemoteState.Deleted requires an affirmative trash/tombstone; Missing/404 stays ambiguous. LocalWorkbookSource retains only selected-document read permission where supported, records a truthful provider/device location, and releases unused grants on replacement/removal.
+MainViewModel tracks openWorkbookId separately from the scanning source. Both import-result actions validate the saved file, select it and open the viewer. On Home, **Choose file** and **Open Android Files** share the selected-document import path. Source checks use a per-entry job plus global/session generations; account matching gates remote rescan and replacement. Download sessions reject results after a session change and preserve duplicate provenance. Source availability is independent of the saved file, source binding and sign-in state. RemoteState.Deleted requires an affirmative trash/tombstone; Missing/404 stays ambiguous. LocalWorkbookSource retains permissions for the selected document where supported, records a truthful provider/device location, and releases unused grants on replacement/removal.
 
 WorkbookSourceInfo is shared by library cards and viewer, with expandable complete labels/locations and explicit legacy-account confirmation/local re-link actions. Opening a saved entry checks only its own source metadata asynchronously; no library-wide sync or remote write occurs. Privacy revision 2026-11-14.1 documents the additional local source metadata. The existing AppAuth publication and device-validation gates remain independent.

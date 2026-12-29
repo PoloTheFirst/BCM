@@ -5,7 +5,7 @@ package com.bookcovermatcher.core.licensing
 /**
  * The licence documents the app ships and shows.
  *
- * Two documents, both copied into `assets/licenses/` from the repository root at build time
+ * Canonical documents copied into `assets/licenses/` from the repository root at build time
  * (`syncLicenseAssets` in `app/build.gradle.kts`), so the APK can never disagree with the source tree:
  *
  * * [GPL] — the canonical GNU GPLv3 text, the licence of all project-owned code;
@@ -33,10 +33,17 @@ enum class LicenseDocuments(
         title = "Third-party notices",
         subtitle = "Components that keep their own licences",
         shortLabel = "Third party",
+    ),
+
+    AUTH(
+        assetPath = "licenses/AUTH_NOTICES.md",
+        title = "Sign-in libraries",
+        subtitle = "AppAuth and Google Play services notices",
+        shortLabel = "Sign-in",
     );
 
     companion object {
         /** The order the dialog shows. */
-        val ordered: List<LicenseDocuments> = listOf(GPL, THIRD_PARTY)
+        val ordered: List<LicenseDocuments> = listOf(GPL, THIRD_PARTY, AUTH)
     }
 }

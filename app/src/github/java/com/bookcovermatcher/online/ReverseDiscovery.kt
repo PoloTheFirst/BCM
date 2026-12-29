@@ -2,6 +2,8 @@
 package com.bookcovermatcher.online
 
 import android.content.Context
+import android.content.Intent
+import com.bookcovermatcher.core.online.reverse.SourceLink
 import com.bookcovermatcher.CandidateLists
 import com.bookcovermatcher.OnlineSearchUi
 import com.bookcovermatcher.ToastKind
@@ -77,7 +79,7 @@ internal class ReverseDiscovery(
 
     @Volatile
     private var reverseCancelled = false
-    private var reverseGeneration = 0L
+    @Volatile private var reverseGeneration = 0L
 
     /** Candidates the last automated reverse-image run produced. */
     private var searchCandidates: List<ReverseCandidateUi> = emptyList()
@@ -145,6 +147,74 @@ internal class ReverseDiscovery(
         onMessage("SauceNAO key removed; SauceNAO will not be queried.", ToastKind.INFO)
     }
 
+    class LensSearch(val jpeg: ByteArray, val revision: Long, val google: Boolean) {
+        var submitted = false
+        var imported = false
+    }
+
+    private val currentLens = MutableStateFlow<LensSearch?>(null)
+    val lens: kotlinx.coroutines.flow.StateFlow<LensSearch?> get() = currentLens
+
+    fun finishLens(search: LensSearch) {
+        currentLens.compareAndSet(search, null)
+    }
+
+    fun current(search: LensSearch): Boolean = currentLens.value === search && reverseAvailable() &&
+        _ui.value.enabled && search.revision == _ui.value.coverRevision && capture() === search.jpeg
+
+    /** Only an explicit tap can grant access. No catalogue, OCR or automatic provider fallback. */
+    override fun shareCover(context: Context, google: Boolean) {
+        if (!reverseAvailable() || !_ui.value.enabled) return
+        val image = capture() ?: return onMessage("Choose a cover first.", ToastKind.INFO)
+        currentLens.value = LensSearch(image, _ui.value.coverRevision, google)
+    }
+
+    fun externalSearch(context: Context, search: LensSearch): Boolean {
+        if (!current(search)) return false
+        val google = search.google
+        return try {
+            val send = CoverShareProvider.shareIntent(context, search.jpeg, google)
+            context.startActivity(if (google) send else Intent.createChooser(send, "Search with this cover"))
+            showLinkForm(true)
+            true
+        } catch (_: RuntimeException) {
+            CoverShareProvider.clear()
+            onMessage(if (google) "Google Lens is unavailable. Try another image search app."
+                else "No app could open this image.", ToastKind.ERR)
+            false
+        }
+    }
+
+    fun showLinkForm(open: Boolean) {
+        _ui.update { it.copy(reverse = it.reverse.copy(linkFormOpen = open)) }
+    }
+
+    fun sourceLink(raw: String, title: String): ReverseCandidateUi? {
+        if (!reverseAvailable() || !_ui.value.enabled) return null
+        val uri = SourceLink.parse(raw) ?: return null
+        val url = uri.toASCIIString()
+        val key = "url:$url"
+        return ReverseCandidateUi(
+            key = key, title = title.trim(), circle = "", author = "",
+            productId = com.bookcovermatcher.core.online.DlsiteResponseParser.workIdOf(url).orEmpty(),
+            evidence = "Source link · ${uri.host}", sourceUrl = url, imageUrl = null,
+            providerCount = 1, decision = CandidateReviews.stateOf(decisions, key),
+            providerIds = listOf("source-link"), manual = true,
+            imageState = DiscoveryImageState.UNAVAILABLE,
+        )
+    }
+
+    fun reportRecordFallback(provider: String) {
+        onMessage("$provider could not verify this work. Fill in the missing fields manually.", ToastKind.INFO)
+    }
+
+    fun addSourceLink(raw: String, title: String): Boolean {
+        val link = sourceLink(raw, title) ?: return false
+        pastedCandidates = (listOf(link) + pastedCandidates).distinctBy { it.key }.take(PASTED_LIMIT)
+        publishCandidates()
+        return true
+    }
+
     /**
      * Starts reverse-image discovery on the captured cover.
      *
@@ -194,10 +264,10 @@ internal class ReverseDiscovery(
             val result = withContext(Dispatchers.IO) {
                 runner.run(
                     request = request,
-                    token = generation,
+                    generation = generation,
                     // Cancellation is cooperative: the runner asks before every provider.
-                    shouldContinue = { token -> !reverseCancelled && token == reverseGeneration && reverseAvailable() },
-                    onRun = { run -> publishReverseRun(run, generation) },
+                    shouldContinue = { request -> !reverseCancelled && request == reverseGeneration && reverseAvailable() },
+                    onRun = { run -> scope.launch(Dispatchers.Main.immediate) { publishReverseRun(run, generation) } },
                 )
             }
             // A newer run (or a cancel) took over: this answer belongs to a request nobody is waiting for.
@@ -208,12 +278,13 @@ internal class ReverseDiscovery(
 
     /** Publishes one provider's row: `SEARCHING` first, then the provider's real answer. */
     private fun publishReverseRun(run: ReverseImageRun, generation: Long) {
-        if (generation != reverseGeneration || !reverseAvailable()) return
+        if (generation != reverseGeneration || !reverseAvailable() || !_ui.value.reverse.running) return
         reverseRuns[run.providerId] = run
         _ui.update { state -> state.copy(reverse = state.reverse.copy(providers = reverseProviderRows())) }
     }
 
     private fun applyReverseResult(result: ReverseImageSearchRunner.Result) {
+        result.runs.forEach { reverseRuns[it.providerId] = it }
         searchCandidates = result.candidates.map { it.toUi(CandidateReviews.stateOf(decisions, it.key)) }
         val note = result.describeStates()
         _ui.update {
@@ -273,8 +344,8 @@ internal class ReverseDiscovery(
     fun importIqdbResult(text: String) {
         if (!reverseAvailable()) return
         val now = System.currentTimeMillis()
-        val pasted = IqdbResultParser.parsePasted(text, now)
-        val hits = pasted.ifEmpty { IqdbResultParser.parsePage(text, now) }
+        val page = if (text.contains("<table", true)) IqdbResultParser.parsePage(text, now) else emptyList()
+        val hits = page.ifEmpty { IqdbResultParser.parsePasted(text, now) }
         if (hits.isEmpty()) {
             onMessage("No IQDB result URL found in that text.", ToastKind.ERR)
             return
@@ -289,7 +360,11 @@ internal class ReverseDiscovery(
         // The aggregator does the dedupe, so a pasted row that matches an existing candidate merges with it
         // instead of standing beside it.
         val candidates = ReverseImageAggregator.merge(listOf(run), limit = PASTED_LIMIT)
-            .map { it.toUi(CandidateReviews.stateOf(decisions, it.key)).copy(manual = true) }
+            .map {
+                // Saved IQDB pages label the host, never the title of the work.
+                it.toUi(CandidateReviews.stateOf(decisions, it.key)).copy(manual = true,
+                    title = if (page.isEmpty()) it.title else "")
+            }
         pastedCandidates = (candidates + pastedCandidates).distinctBy { it.key }
         publishCandidates()
         // Pasted rows are candidates like any other: the same conservative picture loader runs for them, and it can
@@ -432,21 +507,25 @@ internal class ReverseDiscovery(
     /**
      * Drops everything a previous cover produced. Called when the capture changes, the feature is switched
      * off, or the session cache is cleared: a candidate on screen must never belong to a cover the user is no
-     * longer looking at. Manual candidates are the user's own material and survive.
+     * longer looking at. Saved records survive. Unsaved links stay with this cover only.
      */
     override fun reset(note: String?) {
+        currentLens.value = null
         reverseGeneration++
         reverseCancelled = true
         reverseJob?.cancel()
         reverseJob = null
         coverJob?.cancel()
         coverJob = null
+        CoverShareProvider.clear()
         reverseRuns.clear()
+        pastedCandidates = emptyList()
         searchCandidates = emptyList()
         _ui.update {
             it.copy(
                 reverse = it.reverse.copy(
                     running = false,
+                    linkFormOpen = false,
                     candidates = withDecisions(pastedCandidates),
                     providers = reverseProviderRows(),
                     note = note,
@@ -457,6 +536,8 @@ internal class ReverseDiscovery(
 
 
     override fun close() {
+        CoverShareProvider.clear()
+        currentLens.value = null
         reverseGeneration++
         reverseCancelled = true
         reverseJob?.cancel()

@@ -9,7 +9,7 @@ internal class ReverseImageGroup : PlatformGroup(
     id = "bcm.reverse-image-discovery",
     index = 4,
     name = "Reverse Image Discovery",
-    description = "Search a cover with SauceNAO or open IQDB in your browser.",
+    description = "Send a cover to Google Lens, search SauceNAO or review links from IQDB.",
     entries = emptyList(),
     reverseSources = { key -> listOf(SauceNaoReverseImageSource(apiKey = key), IqdbReverseImageSource()) },
 )

@@ -5,9 +5,8 @@ package com.bookcovermatcher.core.online
 /**
  * Which platforms the user selected, and what that selection means for a search.
  *
- * Only **automated** platforms can be selected. Browser-only platforms (Melonbooks, Suruga-ya,
- * DoujinMori, E-Hentai) are always visible, always open their own search page, and are never part of
- * a selection: a card that cannot be searched in the app must not look like one that can.
+ * Only providers with in-app adapters can be selected. A fallback browser link does not
+ * opt its provider into receiving searches.
  *
  * The rules live here, away from Compose and from the controller, so they can be tested as plain
  * Kotlin:
@@ -16,18 +15,17 @@ package com.bookcovermatcher.core.online
  *  * [shortcuts] — every browser-only platform, for the hand-off cards;
  *  * [hasAutomated] — whether a search can run in the app at all.
  *
- * Default: every automated provider is selected; the browser-only ones never are. The selection is
- * persisted by `OnlineSearchPrefs`.
+ * Keep the original three destinations on first use. Newly installed adapters are opt-in.
  */
 object SearchRouting {
 
     /** Selected on a fresh install / when the preference has never been written. */
-    val DEFAULT_SELECTION: Set<String> = ProviderCatalog.SELECTABLE.map { it.id }.toSet()
+    val DEFAULT_SELECTION: Set<String> = ProviderCatalog.SELECTABLE.map { it.id }.intersect(setOf("ol", "gb", "dl"))
 
     /**
      * A safe selection. `null` means "never set" → [DEFAULT_SELECTION]; unknown ids are dropped
      * (a provider removed in a later build must not linger); a browser-only id is dropped even if an
-     * older build stored it (v2.2.2 made Melonbooks browser-only), so a stored selection can never
+     * older build stored it, so a stored selection can never
      * resurrect an in-app search for it. An empty set is kept as empty, because "the user deselected
      * everything" is a real choice that must not silently revert to defaults.
      */

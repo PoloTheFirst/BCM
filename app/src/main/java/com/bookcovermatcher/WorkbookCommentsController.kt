@@ -131,7 +131,11 @@ class WorkbookCommentsController(
     fun open(file: File, sha256: String, displayName: String, importedAt: Long = 0L) {
         // Already open on these bytes: keep the parsed result (and the user's filters) instead of
         // starting a second scan. A different workbook always reloads.
-        if (_ui.value.open && _ui.value.sha256 == sha256 && !_ui.value.loading) return
+        val current = _ui.value
+        if (current.open && source == file && current.sha256 == sha256 && !current.loading && current.error == null) {
+            if (current.workbookName != displayName) _ui.update { it.copy(workbookName = displayName) }
+            return
+        }
         job?.cancel()
         sheetCells.clear()
         clearCellMetadata()

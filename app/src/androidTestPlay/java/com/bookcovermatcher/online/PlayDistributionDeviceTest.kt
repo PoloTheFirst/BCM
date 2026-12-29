@@ -30,7 +30,6 @@ class PlayDistributionDeviceTest {
                 .putString("online_ocr_engine", "python").commit()
             val prefs = OnlineSearchPrefs(context)
             assertTrue(prefs.selectedProviders.isEmpty())
-            assertFalse(prefs.autoSearch)
             assertFalse(prefs.secondarySources)
             assertEquals("rust", prefs.ocrEngine)
             prefs.ocrEngine = "python"
@@ -63,7 +62,6 @@ class PlayDistributionDeviceTest {
                 }
                 assertTrue(controller.ui.value.reverse.providers.isEmpty())
                 controller.search("restored query")
-                controller.setAutoSearch(true)
                 controller.setSecondarySources(true)
                 controller.toggleProvider("dl")
                 assertTrue(controller.ui.value.providers.isEmpty())

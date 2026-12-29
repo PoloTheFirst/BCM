@@ -6,7 +6,7 @@ import com.bookcovermatcher.core.remote.DownloadOutcome
 import com.bookcovermatcher.core.remote.DownloadProgress
 import com.bookcovermatcher.core.remote.RemoteFailure
 import com.bookcovermatcher.core.remote.RemoteItem
-import com.bookcovermatcher.core.remote.RemoteWorkbookSource
+import com.bookcovermatcher.core.remote.RemoteFileSource
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -36,7 +36,7 @@ sealed interface DownloadResult {
  *  2. **Every failure path deletes the temporary file** — cancellation, transport failure, storage
  *     exhaustion, validation failure. A `.part` that outlives a session is a leak, so the deletion is in
  *     `finally`-equivalent paths rather than on the happy path only.
- *  3. **No size limit and no buffering.** The bytes are streamed through [RemoteWorkbookSource.download]
+ *  3. **No size limit and no buffering.** The bytes are streamed through [RemoteFileSource.download]
  *     straight to disk; the only number held in memory is a counter.
  *  4. **The destination is the caller's directory**, so this class never invents a library layout.
  */
@@ -47,7 +47,7 @@ class SafeWorkbookDownload(
 
     suspend fun download(
         item: RemoteItem,
-        source: RemoteWorkbookSource,
+        source: RemoteFileSource,
         onProgress: (DownloadProgress) -> Unit = {},
     ): DownloadResult {
         if (!directory.isDirectory && !directory.mkdirs()) return DownloadResult.Failed(RemoteFailure.NoStorage)

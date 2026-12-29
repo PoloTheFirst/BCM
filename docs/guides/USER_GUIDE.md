@@ -12,13 +12,15 @@
 - [Search](#search)
 - [Wishlist](#wishlist)
 - [More](#more)
+- [Workbook comments & images](#workbook-comments--images)
+- [Google Drive file selection](#google-drive-file-selection)
 - [OneDrive (v2.6.0)](#onedrive-v260)
 - [Three bookmark workflows](#three-bookmark-workflows)
 - [Data and privacy](#data-and-privacy)
 - [Troubleshooting](#troubleshooting)
-- [Workbook source details (dev.2 local update)](#workbook-source-details-dev2-local-update)
+- [Workbook source details](#workbook-source-details)
 - [App Website (v2.7.0)](#app-website-v270)
-- [Plugins (v3.0.0-dev.1)](#plugins-v300-dev1)
+- [Plugins](#plugins)
 
 </details>
 
@@ -46,147 +48,110 @@ Return to your home screen to see the icon. Some launchers take a moment to refr
 
 ## Home
 
-1. **Choose file** (`.xlsx` or `.xlsm`) and enter the cell range that contains the cover pictures.
-   You can also choose an image from the device instead of using the camera.
-2. Frame the book inside the glowing corners. Tap the cover to focus. When the camera is live, tap **Scan Book Cover** to capture it. If the camera is off, tap the same button to start it and wait for **Live**. For hands-free capture, turn on **Auto-scan**. The progress bar and the **Sharp**, **Light**, and **Steady** indicators below the preview show when the cover is ready. Use **Restart camera** to reopen the preview.
-3. **Link & Find Top 5** compares the captured cover with every picture in the selected range.
-4. The comparison is shown on **Search**. Nothing is saved yet.
+**Start with the original.** Tap **Choose file** or **Google Drive → Open Android Files**. Both open the same picker and request the same access to one document. In the side menu choose the Drive account and open your Excel workbook. Look for **Original file linked** before your first scan. If the card says **Copy only**, tap **Switch workbook** and choose a writable file. **Saved** reopens a previous selection. For personal Microsoft accounts, use **OneDrive → Sign in with Microsoft**.
 
-The workbook is only read on the device. Offline matching works in airplane mode.
+Choose a cover, a workbook or both. Taking a photo or picking one leaves it on the device. Reading text and looking up a book are separate actions.
 
-The status line under **Choose image** shows the selected file name, e.g. `book_cover.jpg` or
-`scan_001.png`. A camera capture has no file name, so the line keeps the `No image chosen`
-placeholder.
+* **Camera** opens the preview. Fit all four corners in the frame and tap the cover to focus. Choose **Find edges** for perspective correction when the app detects the cover, or **Full frame** to keep the whole frame. Tap **Scan Book Cover**. Use **Rescan** to replace the cover.
+* For hands-free capture, turn on **Auto-scan** and hold still. Watch **Sharp**, **Light** and **Steady**. After capture, change the cover before scanning the next one. **Restart camera** reopens the preview.
+* **Choose image** opens the photo picker. In **Check cover edges**, choose **Original** → **Use original** to keep the photo. When the app finds corners, **Straighten** previews the corrected image. Use **Adjust** to drag the corners or **Use sliders** to position them, then **Preview crop** → **Use crop**. **Cancel** keeps your previous cover.
+
+In every build, **More → Workspace layout** offers **Scan desk**, **Workbook first** and **Step by step**. Workbook first keeps file actions available on other screens. In Step by step, tap **Continue to workbook** after capture. On Search, tap **Change** to pick another task. Tablets use a side rail or a permanent navigation drawer.
+
+### Add a record to a workbook
+
+1. Under **Choose a workbook** or **Switch workbook**, tap **Choose file** to link a document, **Google Drive** for [Drive options](#google-drive-file-selection) or **Saved** to reopen an imported workbook. Tap **Add record** here or in **Workbook comments & images**.
+2. Choose a visible worksheet. Check the proposed row number. The form shows the Excel column letters and your own headings. Use a header row with at least three named columns, or a recognizable title heading for a narrower sheet. A completely blank worksheet gets starter headings.
+3. Enter the details. Fill the required title when shown. Otherwise enter at least one value. Values are saved as text. Review the cover and the cell where the photo will be attached as a note. Use **Choose photo**, **Change photo** or **Remove cover** as needed.
+4. For a linked workbook, choose **Review original file update** or the button naming the cloud provider, check the proposed row and confirm. To keep a separate workbook instead, tap **Save a separate copy** or **Save a copy and open**. Only the selected sheet receives a row in that copy. If you have edits on another sheet, review the warning before discarding them. BCM verifies the row, saves the new workbook in **Saved workbooks** and selects that copy for matching. The original file and any cloud source stay unchanged. To take the updated file elsewhere, use **Export copy** in the saved workbook viewer.
+
+**Adding a row to an Excel Table**
+
+Use an Excel Table whose column names match the worksheet headers. BCM shows matching **Title**, **Author** and **Circle** fields first. Check the worksheet and proposed row before saving. BCM adds the record to the first empty row across the table columns. It leaves cells farther down the sheet in place.
+
+If there is data directly below the table, **Keep existing cells in place** lists the cell addresses, values and proposed row for your record. BCM can include up to eight consecutive rows with at most 32 plain cells in total. Check **Include these rows in the table** only if all the listed values belong in the catalogue. This approval is required to expand the table across those rows. No cells move, but sorting, filters and table formulas can now include them. If the rows belong elsewhere, make space in Excel first.
+
+The supported calculated year and star-rating fields are read-only. Edit their source values instead. BCM blocks expansion across conflicts such as merged cells, links, notes, formulas or hidden rows. If you cannot add a row, also check for mismatched headers, sheet protection or a signed workbook. If the source changed while you were editing, reopen it and check the destination again.
+
+With a workbook selected, you can also use **Use in record** on a catalogue result or an image source. Review any prefilled title, author, circle and link before saving.
+
+### Update a linked catalogue
+
+**Reopen the same copy.** In **Saved**, use the provider and the pinned label to distinguish identical filenames. Home offers **Open saved copy** for a single pin. With that copy open, enable **Open on launch** to return to it on a fresh start. BCM checks the local copy. Recheck the original if someone else may have edited it. Removing the saved copy also clears its launch setting.
+
+**Complete a long form.** With six or more editable columns, **Unfilled** shows the fields that were blank when you tapped it. Your typing stays visible and the title stays available. **All fields** restores the full form. The field letters show the destination columns, even when the title, author and circle appear first. Calculated columns stay read-only.
+
+**Choose the right copy.** Check the source, saved date and file size in **Saved workbooks**. Give similar copies distinct names and confirm the name again in Review. Google Picker does not provide a folder path.
+
+**If a save cannot be confirmed.** The original might already include your change. BCM stops additional updates from that draft and tries to keep your revised file in **Saved workbooks**. Follow the name in the warning, such as **Recovered revision.xlsm**. This copy has no link to the original. If the warning says the copy could not be saved, choose **Save a separate copy** before closing the form. Open the original through its provider and check the row before trying again. BCM does not retry the upload automatically.
+
+**Check without submitting.** Select the review action and check the filename, row, worksheet and changed values. BCM checks the local workbook in memory. If the proposed change touches a hidden row or column, a protected formula or an ambiguous table, resolve the issue in Excel and reopen the workbook. To stop, choose **Keep editing**, then **Cancel**. After closing the draft, **Clear cover and results** leaves the workbook open.
+
+1. Open one .xlsx or .xlsm file with **Google Drive → Open Android Files**, **OneDrive** or **Google Drive → Google Picker**. In Android Files, use the side menu to choose Drive, OneDrive if listed, or a local folder. Select the actual original. Picking a download links only that download. Export Google Sheets to Excel first.
+2. Tap **Choose image** or scan a cover. Choose **Search with Google Lens** and tap the matching product button. **See all** lists additional matches. With a workbook ready, an exact product link opens the form. BCM uses a selected catalogue when available and otherwise keeps the link for manual entry. Other links remain available through **Use in record**.
+3. Complete the empty fields and check suggested values. **Edit existing** lets you select a row and **Fill empty fields** can copy suggested details into blanks. Compare the row, worksheet, cover and file before saving.
+4. Choose **Review Google Drive update**, **Review OneDrive update** or **Review original file update**. Check the file, worksheet, row and changes. Confirm the **Update** button naming your destination to replace the whole workbook, including its other sheets. **Scan next cover** keeps this workbook active. A direct cloud connection can reuse permission in memory for up to ten minutes. Each update still needs confirmation.
+5. Choose **Save a copy and open** or **Save revised copy** to leave the source untouched. If the update option is missing, the provider may allow only reading or temporary access. Keep the copy and use **Export copy** to pick a new destination.
+
+**Before replacing an original**, keep a backup and close other editors. BCM checks the original before writing and reads it back afterward. Android Files needs persistent read and write permission for that exact document. A provider write is not atomic and an interruption may leave the original incomplete. Check the provider app for remote sync. If the result is uncertain, inspect the original before retrying to avoid duplicating a row. Concurrent cloud edits can also conflict. Personal OneDrive updates support files up to 250 MB.
+
+### Edit an existing record
+
+Choose the path that suits the task.
+
+* **From a row**, open **Workbook comments & images → Catalogue**. Search for a title, then tap **Edit record** on its card or **Edit** in its table row. BCM opens that worksheet and row even when the view includes multiple sheets.
+* **From the form**, tap **Add record → Edit existing**. Choose the worksheet and the existing row. Check the title and row number before changing a field.
+
+Tap **Review changes** to compare the original and revised fields. **Keep editing** returns to the form. **Save revised copy** saves a separate Excel workbook, verifies the edited row and opens the copy. **Export copy** saves the revised workbook to a location you choose. BCM keeps the original workbook, existing notes and cover pictures. Use Excel to change formulas, numeric cells, merged cells and hyperlink targets. Protected and signed files must be edited outside BCM.
 
 ## Search
 
-### The three result lists
-**Search Results** has three tabs and each label carries a live count:
-
-* **Workbook (n)** - the offline comparison: spreadsheet controls, the five match rows and
-  **Save this scan as a session**. The count is the number of workbook matches for the current scan.
-* **Online (n)** - the OCR text (read-only but selectable), the editable query, the active platform cards,
-  the 5-50 result maximum, and the results from the selected platforms. The count is the number of
-  unique, displayable results; failures and placeholders are not counted.
-* **Bookmarks (n)** - the results of the current search that are already in the `Bookmarks`
-  collection, with **Bookmark all platform results** and a shortcut to the full collection.
-
-Switching tabs never cancels a request, clears the session cache or changes saved data, and the three
-lists are never merged: a workbook row is comparison output with no bookmark or remove control, while
-an online record is a catalogue entry with its own actions.
-
 ### Offline comparison
-The five match rows show the workbook cell, source label, cosine and percent. These rows are a
-comparison result, not a shopping list: there is no bookmark or remove button on them.
 
-**Save this scan as a session** opens a folder picker. Choose an existing folder or type a new name.
-One session is saved; it is not five loose items. If no folder exists, create one in the picker
-first - a scan never creates a folder by itself.
+Choose a workbook and a cover on **Home**. Enter the **Cell range** containing the pictures, then tap **Find matches in this workbook**. **Search → Workbook** shows up to five matches with the cell, source, cosine similarity and percentage. This works in airplane mode.
+
+**Save this scan as a session** opens the folder picker. Choose or create a folder to save the comparison as one session. Workbook match rows stay separate from **Bookmarks**.
+
+### Read printed text
+
+Open **Search → Online → Text**. New installs start with PaddleOCR. BCM keeps your saved engine choice when you upgrade. Choose **PaddleOCR** and tap **Read on device** for offline recognition. To use **Chrome Lens**, enable **Use online services** and tap **Send to Google for text**. Set optional language and translation hints under **More → Chrome Lens languages**. Copy only the lines you need. You can choose a line for the editable catalogue query. Reading a cover never submits a search.
+
+### Reverse-image discovery
+
+1. Choose or scan a cover on Home. You can also start from **Search → Online → Image** with **Use online services** enabled.
+2. Tap **Search with Google Lens** to send a re-encoded JPEG of the cover to Google. If prompted on Home, choose **Turn on and search**. Google’s web image search opens inside BCM Plus.
+3. Tap the matching result link to import it. If you have a workbook ready and the link identifies an exact product in an enabled catalogue you selected, BCM can request its details and open the record form. You can tap **Cancel lookup** while it checks. Review suggested values before saving. Nothing is saved to your workbook automatically.
+4. Other links stay in the review list. With a workbook open, choose **Use in record** on a result to bring it into the form. Where offered, **Use without lookup** skips the catalogue request.
+
+**If you use an external app**
+
+Choose **Use Google app** inside the search window or **Choose another image search app** on the Image screen. Results stay in that app until you bring a link back.
+
+- Open the matching page and choose **Share → BCM Plus**. Check the address in **Review shared source**, add a title if useful and tap **Add to review**. Choose **Cancel** to discard it. If online services are off, **Turn on and add** asks you to enable them.
+- Alternatively, copy one HTTPS page link. Return to **Image**, expand **Add a source link from results** if needed and tap **Paste page link**. Check the address and tap **Add to review**. Reviewing a shared or pasted link leaves the page closed.
+
+If Android closes BCM during a search, BCM can recover your cover and reconnect to the unchanged local workbook for up to 20 minutes. Restarting your device ends recovery sooner. The encrypted recovery file stays in private app storage and contains no source links or tokens. BCM removes it on use and cleans up expired files while running or at relaunch.
+
+For a second opinion, use **Set up SauceNAO** with your own key, then **Send cover to SauceNAO**. BCM stores the key using Android Keystore. You can replace or remove it. For **IQDB in browser**, search on the site yourself and paste one result per line, such as `92% https://example.org/works/123`. Each service has its own similarity score. The app keeps those scores separate.
+
+Use **Confirm** or **Reject** to record your judgement. A missing preview does not prevent you from opening or saving the link. Dismissing a candidate removes it from this view and keeps saved items. Use **Bookmark** or **+ Wishlist** to save an individual result.
 
 ### Online search
-Turn on **Use online services** (or use **More**). The first time, the app starts its embedded Python
-runtime and asks whether `chrome-lens-py` is available.
 
-**Read the cover.** The OCR text is read-only, but you can copy it: long-press it, drag to select part
-or all, then use the system **Copy** command and paste it into the query box.
+Open **Search → Online → Catalogue** and enable **Use online services**. You can search without a photo or OCR.
 
-**Choose your platforms.** Import a supported descriptor in **Plugins** and enable its switch. The GitHub panel lists Ordinary Library Fetch (Open Library, Google Books), DLsite Fetch, Doujin Shop Shortcuts (Melonbooks, Suruga-ya, Toranoana), then Explicit Database Shortcuts (nhentai, E-Hentai, Doujin no Mori, MyAnimeList, Doujinshi.info). To use SauceNAO and IQDB in the GitHub edition, enable Reverse Image Discovery. Shortcut cards open the external browser on tap.
+1. Enter a title, ISBN, work ID or supported link. Try `author:A. Kim` for a library lookup, `circle:Blue Archive` for a DLsite circle, or a DLsite RJ, BJ or VJ code for one work. Check the query before sending it.
+2. Under **In-app catalogues**, select the sources to use. **General-book sources** controls Open Library and Google Books together. DLsite has its own switch. Deselecting a source keeps its row available. Disable its plugin to hide the row.
+3. Use **Change** to set a maximum of 5, 10, 20, 30 or 50 results. Tap **Search selected platforms**. BCM sends the query to compatible selected sources. An ISBN goes to the general-book sources. A recognized DLsite link uses only its work ID at DLsite.
+4. Check each provider's status. A skipped or blocked provider could still have the book. Use **Open ↗** to continue in your browser or change the query and submit it again. Results from other providers remain usable.
 
-In **Online**, switch DLsite off to skip it during catalogue searches. Its row stays visible so you can switch it back on. BCM remembers this choice after restart. To hide the row, switch off **Plugins → DLsite Fetch**. If an earlier build already hid the row when you deselected DLsite, enable the plugin once to restore it.
+New installations select Open Library, Google Books and DLsite. Select each extra site you want to receive your searches. Enabling a plugin by itself leaves those extra sites unselected.
 
-Tap a selectable card body to include or exclude it: a selected card turns blue with a soft glow, an
-accent border and a check mark; an unselected one is greyed down but still usable. **Open** on every
-card is a separate target: it opens that platform's own search page with your query and never changes
-the selection. A browser-only card is drawn dimmed with a warm border and a `Browser only` chip; its
-body is not a toggle at all.
+* **Doujin Shop Search** can look up titles and circles on Melonbooks and Toranoana. For a product page, paste its link or try `mb:123456` or `tr:040031349232`. Suruga-ya accepts a product link or an ID such as `sy:501000001`. Use your browser for its keyword search.
+* **Explicit Database Search** can look up manga via MyAnimeList metadata from Jikan, books from Doujinshi.info and public gallery metadata from E-Hentai. Some sites contain explicit adult material. For a manga ID, try `mal:123`.
+* Use a browser link if a site blocks the lookup or leaves fields blank. nhentai and Doujin no Mori are browser-only. Sign-in and age checks happen on the site. Opening a link does not select that site for later searches.
 
-Why a card is browser-only (each measured; see `docs/reference/ONLINE_SEARCH.md` section 2):
-
-* **Melonbooks** - browser-only by product decision; the page answers, the app does not use it.
-* **Suruga-ya** - its `robots.txt` disallows `/search/` (crawl delay 30 s).
-* **Doujin no Mori** - `doujinnomori.com`; its `robots.txt` disallows `/comics/free-search`, the route
-  its own search uses. (The earlier "DoujinMori" entry pointed at the wrong domain and is corrected.)
-* **E-Hentai** / **nhentai** - adult catalogues; their robots/Cloudflare rules block automated access,
-  and the age gate is answered on the site, never by the app.
-* **Doujinshi.info** - answers HTTP 403 to automated requests.
-* **MyAnimeList** - no unauthenticated API; its terms do not permit automated collection.
-* **Toranoana** - `ec.toranoana.jp`; it publishes no documented public API (only its own storefront
-  HTML page, which answers but has no stability contract) and the catalogue is 18+ with the age gate
-  answered on the site. Its `robots.txt` does **not** forbid the search route. **Open** searches
-  `?searchWord=<your query>` in your browser.
-
-**Choose how many results.** `ONLINE RESULTS` offers **5 / 10 / 20 / 30 / 50** (default 5) and
-remembers your choice after a restart. It is a maximum: Open Library tops out at 50, Google Books at
-40 and DLsite at one page of 30, so you may get fewer - the header says how many cards you actually
-have. This does **not** change the offline comparison, which stays at five matches.
-
-1. The captured cover is read with OCR. The query is filled from the title that was read; edit it if
-   needed.
-2. **Search selected platforms** queries the selected platforms the app can search itself:
-   **Open Library**, **Google Books** and **DLsite**. Browser-only cards are never queried; every card
-   shows what it did - results, no match, failed, blocked, still searching, browser-only or not
-   selected.
-3. Result cards show a real cover (or a placeholder), title, provider chip, price for a shop listing,
-   source domain, bookmark state and wishlist state. Tap the card body to expand.
-4. Expanded actions are separate: **Open website**, **Bookmark**, **+ Wishlist**.
-   * **Bookmark** saves the link in `Bookmarks`.
-   * **+ Wishlist** adds only that one item to a folder you choose.
-   * **Bookmark all platform results** saves every *catalogue search* result on screen to `Bookmarks`; it creates no
-  folder. Reverse-image discovery results have their own action, **Bookmark all discovery results**, inside the
-  discovery section.
-   * **Add entire result profile to wishlist** saves the offline top-5 and the online results as one
-     session in the chosen folder.
-5. **Clear session cache** removes temporary results only.
-
-If OCR fails, type a title and search anyway. If one provider is unavailable, the others still return
-results and the panel names the failure on that provider's card. Google Books can answer HTTP 429
-without an API key; this is reported, not hidden.
-### Reverse-image discovery (v2.5.0-dev.4)
-
-Under **C · Reverse-image discovery** the Search tab can look for the *cover itself*, not just the text on it.
-
-1. **SauceNAO is tried first.** It needs your own SauceNAO API key: paste it once and tap **Save key**; the app
-   stores it encrypted with an Android Keystore key. Afterwards it shows only `••••••••ab12`, with **Replace** (enter
-   a new key without losing the working one) and **Remove**. If saving ever fails, the message says *why* — a key the
-   device could not store is reported as a storage problem, not as a bad key. Without a key the row says
-   **NEEDS KEY** and nothing is sent.
-2. **IQDB is manual-only.** IQDB publishes no API and its `robots.txt` disallows its own search routes, so the app
-   does not submit your image to it. Tap **Open ↗** on the IQDB row, search there in your browser, then paste what
-   you found into the **Paste an IQDB result** box — it is always visible, one result per line, e.g.
-   `92% https://danbooru.donmai.us/posts/123`. Those rows are labelled as yours, not as an automated result.
-3. Tap **Search by this cover**. The two rows show their own states as they go — searching, results, nothing found,
-   timed out, rate limited, quota used up, blocked, manual only — and SauceNAO's results appear while IQDB is still
-   being handled. **Cancel** stops the run; nothing else is sent after it.
-4. Each candidate shows what it is, **who found it and with what number** (`SauceNAO 95.1% · IQDB 92%`), and the
-   SauceNAO row also shows the provider's remaining quota. The two numbers are never added together or averaged:
-   they belong to different services.
-5. **Pictures.** Each card has a small picture on the left: SauceNAO's own result thumbnail when it sent one,
-   otherwise the image the result's page declares for itself (Open Graph, then Twitter card, then `image_src`). The
-   app never guesses at "the first picture on the page", never runs a page's JavaScript and never signs in anywhere.
-   When a site declares nothing, refuses the request or serves something unreadable, the box says **no image** (or
-   `loading…` / `not loadable`) and the card stays a normal, bookmarkable result.
-6. **Confirm** or **Reject** records *your* decision for that candidate and remembers it (per wishlist profile).
-   Until you do, the card says **Suggestion — not confirmed by you**. Confirming does not edit the workbook and does
-   not add a wishlist entry — those stay separate, explicit actions.
-7. **Bookmark or wishlist one result.** Each card has **Bookmark** (writes to `Bookmarks` only, tap again to remove)
-   and **+ Wishlist** (opens the same folder picker every other card uses). Once done they read
-   **Bookmarked ✓** / **In wishlist ✓**. Repeating either action never creates a duplicate.
-8. **Removing a card:** every card a provider reported has a **rubbish bin** at its top-right — SauceNAO cards
-   included. Tapping it removes *that card only* from the list on screen (`Dismiss SauceNAO result`,
-   `Dismiss IQDB result`, or `Dismiss discovery result` when both providers reported it, because that is one card).
-   It deletes nothing else: no other card, no saved decision, no bookmark, no wishlist entry, no stored picture. A
-   later search may show the result again.
-9. **Two bulk actions, two scopes.** `Bookmark all platform results` (in the platform section) saves the *catalogue
-   search* results; `Bookmark all discovery results` (under the candidates) saves the *reverse-image* results of this
-   search, SauceNAO and IQDB alike, and reports the counts per provider. Neither one touches the other's results.
-   `Add entire result profile to wishlist` saves the whole profile — offline top-5, platform results **and** the
-   eligible discovery results — as one session in the folder you choose.
-10. **Found a listing yourself?** Use the **Wishlist** tab: it owns bookmarks and manual listings, keeps them apart
-    from online results and prevents duplicates. The Online tab is for searching, not for creating listings.
-
-**General-book sources** — the switch above the search box — turns Open Library and Google Books on or off. Off
-means **not queried at all** (not "searched and empty"), and DLsite, the doujin source, is never affected.
-
+**Bookmark all platform results** and **Bookmark all discovery results** save their own lists. **Add entire result profile to wishlist** saves the comparison and eligible search results together to a folder. **Search → Bookmarks** shows saved results from this search. Open **Wishlist → Bookmarks** for the whole collection.
 
 ## Wishlist
 
@@ -284,7 +249,9 @@ Manual check on a device (no emulator was available for this build):
 
 ## More
 
-* **Use online services** controls online access. In BCM Plus, **Search after reading the cover** controls whether a catalogue search starts automatically after OCR.
+The **Author** page includes bundled badges for Bash, Java, Kotlin and Git. These stay visible offline even before a successful profile refresh. The public profile can refresh when you reconnect.
+
+* **Use online services** starts off on a fresh install. Turning it on still leaves each search or cover submission up to you.
 * In **Chrome Lens languages**, **Language printed on the cover** is the source language. For a Japanese cover, enter `ja`, or leave it blank so Lens detects it. **Translate into** is the requested output language. Enter `en` for English, or leave it blank to keep the text in its original language. The settings apply to Chrome Lens. On-device PaddleOCR reads the cover without these hints or translation.
 * The Author profile README starts expanded. Tap **Collapse** for a shorter preview and **Expand** to restore it.
 * **What runs where** lists which features run on your device and which providers are available in your edition.
@@ -292,12 +259,12 @@ Manual check on a device (no emulator was available for this build):
 
 ## Workbook comments & images
 
-On **Home**, choose a local or saved workbook. Tap the **Workbook comments & images** row below **Spreadsheet & range** to browse notes, worksheets and embedded pictures or export original image files. Reading the saved copy is local. Opening a linked cloud workbook can also check its source availability.
+On **Home**, choose a local or saved workbook. Tap the **Workbook comments & images** row in **Workbook** to browse notes, worksheets and embedded pictures or export original image files. Reading the saved copy is local. Opening a linked cloud workbook can also check its source availability.
 
 * **Comments** lists each commented cell. The marker says what it holds: **T** text only, **▣** one or
   more images, **!** an image reference that could not be resolved. The sheet chips narrow the list; tap
   a row for the author, the full note text and the pictures.
-* **All images** shows every picture stored in the workbook, including the ones no comment uses (marked
+* **Images** shows every picture stored in the workbook, including the ones no comment uses (marked
   *No association found by this previewer*).
 * Tap a thumbnail for a full-screen view. **Export** saves the image's original bytes to a location you
   choose; the workbook itself is never touched.
@@ -462,7 +429,7 @@ that Excel formats as a date is shown as a date (`2018-12-31`, or `2018-12-31 14
 time) instead of the serial number behind it (`43465`), and a cell formatted as a percentage is shown rounded
 to two decimals (`12.35%`) instead of its stored fraction (`0.123456`). A price, a page count, a rating or a
 product number is left alone: the app reads each cell's own format, so a bare number is never turned into a
-date. Your workbook is only read — nothing is written back, and the stored values keep the digits they had.
+date. Changing the date display leaves workbook values untouched.
 
 **Timeline has two meanings.** *Published* and *Acquired*, each reading the column you chose, with their own
 search and year range. There is no *Imported* mode any more.
@@ -547,12 +514,12 @@ last opened and (after the first open) how many sheets, comments and images it h
   media, plus catalogue record/header differences. Values the parser could not establish are shown as
   *unknown* and never as `0`; if one side cannot be read, that side is marked as failed instead of showing
   a comparison of zeros. Identical totals are not presented as proof that the workbooks are the same, and
-  this is not a cell-by-cell diff — the app never writes to either workbook and never runs macros.
+  this is not a cell-by-cell diff — comparison leaves both workbooks unchanged. BCM never runs macros.
 
 ### Worksheet picker, images and catalogue
 
 * On **Home** and the **Search → Workbook** tab, *Saved* uses a workbook you already imported
-  (More → Saved workbooks) as the scan source; *Choose file* keeps the original external selection.
+  (More → Saved workbooks) as the scan source. *Choose file* imports a workbook and requests a link to the original.
 * **Name** sorting in the Images view is natural: `image2.jpg` comes before `image10.jpg`, and the
   association chips (*All* / *Linked* / *Unreferenced* / *Unresolved*) are mutually exclusive.
 * **Sheets** (in the preview header) lists every worksheet with a search box, hidden sheets labelled, so
@@ -565,15 +532,28 @@ last opened and (after the first open) how many sheets, comments and images it h
 * **Catalogue** finds the workbook's own table from its header row and searches all of its columns; each
   record says whether a verified image is linked to it, and **Go to row** opens its worksheet row.
 
+## Google Drive file selection
+
+* **From Home**, tap **Choose file** to open Android Files and save a linked copy where the provider permits access. Check the workbook card for **Original file linked** or **Copy only**.
+* **For both Drive options**, tap **Home → Workbook → Google Drive** or **More → Saved workbooks → Google Drive**. **Import** in Saved workbooks also opens the Android file picker and keeps a copy.
+
+Choose **Google Picker** for a Google account and a single Excel workbook. BCM asks for the `drive.file` permission, which allows modification of selected files. BCM can read that workbook and update it after your confirmation. Use **Rescan** or **Source details → Check source with Google Picker** to check the same file again. Google may ask you to choose the account. A changed workbook opens as a separate saved copy. An unchanged copy can open without downloading it again.
+
+Google Picker may show all file types. Search by file name, select one .xlsx or .xlsm workbook and tap **Insert**. If Google closes or reports code 8, tap **Retry Google Picker**. A retry of an existing link still checks that exact file. You can also choose **Open Android Files** and select Drive in the side menu.
+
+Choose **Open Android Files** to use the system file picker without signing in to Google through BCM. Open the side menu, choose **Drive** and select an .xlsx or .xlsm workbook. If Drive is missing, sign in to the Drive app first. A file selected from Downloads links to that download. Android can retain permission to read that document and, if the provider allows it, to update it after review. **Source details → Check source** and **Rescan** compare the original bytes, even if the file size is unchanged. Use **Import and open new version** to open a changed workbook separately. If permission expires, re-link the original.
+
+Both methods keep a local copy for offline use. BCM does not run a background sync. The Android provider may sync independently. A confirmed update can also reach Drive through a writable Android Files link. The document provider controls when it syncs. Identical content from a different cloud file keeps a separate source link. The account-wide Drive browser has been retired. You can still reopen older saved copies.
+
+**Reconnecting an older Drive import.** Your saved workbook stays on the device. Open **Source details**, choose the re-link action and select the original file through **Drive** in the Android picker. BCM checks that its contents are byte-for-byte identical to the saved copy before changing the link. A matching filename alone is insufficient. If the file has changed, import it separately to keep both versions.
+
 ## OneDrive (v2.6.0)
 
-Saved workbooks can also come from your own OneDrive. The important rule first: **OneDrive is only used
-when you ask for it.** The app never syncs in the background, never refreshes a workbook when you open it
-and never writes anything back to OneDrive. An imported workbook is a normal saved workbook that lives on
+The personal OneDrive browser uses read access. If sign-in is unavailable, choose **Open Android Files** and select OneDrive from the side menu if it appears. Opening a saved copy can check its source. You can confirm an upload in the record form. An imported workbook is a normal saved workbook that lives on
 the device, and it opens with no connection at all.
 
 Only **personal Microsoft accounts** can sign in. Work or school accounts are not supported, and the app
-asks for read-only access (`Files.Read`, `User.Read`) — there is no delete, rename or upload anywhere in it.
+asks for `Files.Read` and `User.Read` to browse. Updating a record requests a separate `Files.ReadWrite` and `User.Read` grant. This permission can cover your other files. BCM checks the importing account and sends the update only to the selected file.
 
 ### 1. Import a workbook you already have on the device
 
@@ -617,7 +597,7 @@ workbook was saved and offers:
 * **Done** — closes the panel; the workbook is in *Saved workbooks* either way.
 
 A file that is not a genuine OOXML workbook is rejected, and the rejected bytes are deleted. If the same
-workbook is already saved, the app says *Already saved as "…"* and does not duplicate it.
+workbook is already saved with the same link and bytes, the app reuses that entry. Different cloud items keep separate links.
 
 ### 5. Open a saved workbook offline
 
@@ -626,8 +606,7 @@ copy. Airplane mode, a signed-out account and a deleted remote file all make no 
 
 ### 6. Rescan a workbook that came from a file
 
-On the workbook screen, **Rescan** re-reads the same bytes from disk. No connection is needed and nothing
-remote is contacted.
+For an unlinked local copy, **Rescan** reads the saved workbook from disk. For a [linked picker import](#google-drive-file-selection), it also checks the original for changes.
 
 ### 7. Rescan a workbook that came from OneDrive
 
@@ -717,49 +696,42 @@ and you can import it again later.
 
 ## Data and privacy
 
-Everything is stored locally in the app's private storage. Offline matching sends nothing. With
-GitHub online search enabled, selecting Google Lens sends it the cover JPEG. Catalogue searches
-send the query to the selected providers. DLsite participates only after you import and enable it. The eight browser-only cards
-(Melonbooks, Suruga-ya, Doujin no Mori, E-Hentai, Doujinshi.info, MyAnimeList, nhentai, Toranoana) are
-never contacted by the app - their search pages open in your browser. No account, analytics or ads. The
-app refuses non-HTTPS links.
+Offline matching, workbook editing and PaddleOCR run locally. Chrome Lens sends the selected cover to Google when you request text recognition. Opening a linked workbook can check its cloud source. Saving a copy stays local. A confirmed source update writes the whole workbook to the chosen provider.
+
+In Plus, **Search with Google Lens** sends the cover to Google. External image search shares it with the app you choose. Catalogue searches send your query to selected, compatible providers. Opening a shortcut passes the address to your browser. Reviewing online results can load thumbnails or page metadata. Keep private images and search terms out of services you do not want to share them with.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 |---|---|
-| "chrome-lens-py could not be loaded" | The embedded Python runtime failed; see `adb logcat -s OnlineSearch:V python.stderr:V`. Offline matching still works. |
-| Online search is off after restart | The switch is persisted; open **More** and turn it on. The Search panel reflects the same preference. |
-| No workbook images | Check the range and that pictures are anchored or stored as cell notes in the first sheet. |
-| Google Books 429 | Shared networks without an API key are throttled; Open Library and DLsite results still appear. |
-| A card says "Browser only" | Expected for Melonbooks, Suruga-ya, Doujin no Mori, E-Hentai, Doujinshi.info, MyAnimeList and nhentai. Tap **Open** to search there in your browser; the card cannot be selected. |
+| Text recognition fails | Check the cover edges and lighting. For Chrome Lens, check the connection and **Use online services**, or use PaddleOCR offline. |
+| No workbook images | Check the cell range and that pictures are anchored or stored as cell notes in the worksheet you are matching. |
+| Cannot add a record | Check for a visible worksheet with named headings or use a blank worksheet. Check that the original is still available and unchanged. |
+| Google Books 429 | The service is limiting requests. Try Open Library or retry later. |
+| A shortcut opens the browser | These providers handle the search on their own site. Copy the result link back to BCM to review it. |
+| I asked for 50 results and got fewer | The limit applies after duplicates are removed. Google Books returns up to 40 and DLsite uses the first page only. |
+| DLsite shows no results | Verify that DLsite Fetch and DLsite are enabled, try the work ID or Japanese title and check the provider status. Use **Open ↗** if access is blocked. |
 | I cannot find the batch actions | They appear only when the list has items. Use **Select folders / Select bookmarks / Select sessions / Select items / Select results**, or long-press any row. **Done** exits. |
 | A batch says "n skipped" | Those items were already in the destination, or they are read-only comparison rows. Nothing was overwritten. |
 | A batch says "failed" | The write did not happen; the list is re-read from storage, so what you see is what was saved. Try again. |
-| I asked for 50 results and got fewer | That is the maximum, not a guarantee - Google Books stops at 40 and DLsite lists one page. The header says how many cards you actually have. |
-| DLsite shows no results | Try a Japanese title; DLsite is searched on its first page only. Multi-word titles work as one phrase (the app sends them the way DLsite's own form does) - fixed in 2.2.3. |
 | I cannot find the rename pencil on a profile | Open the folder that holds it: the pencil sits next to the bin on each result-profile row, exactly like folders. |
 | Bookmarking a profile result did nothing | If the row already says **★ Bookmarked**, the work is already in `Bookmarks`; tapping again removes only the bookmark, never the profile entry. |
 | Bookmark link will not save | Only `https://` URLs with a host are accepted. |
 
-## Workbook source details (dev.2 local update)
+## Workbook source details
 
-Saved workbook cards and the open viewer show the importing account, link status and last known location at the upper right. Tap **Source details** for the full label/path and **Check source**. Opening a workbook may check its source asynchronously; its saved copy opens independently. A failed check, signed-out session, changed account or permission denial does not mean the original was deleted. A missing/inaccessible result cannot always distinguish deletion from lost access.
+On a saved workbook card or in the viewer, tap **Source details** for the location, link status and account information when available. **Check source** tests access and compares file contents for linked picker imports. Opening a saved entry can also check its source while the local copy opens independently. A failed check could mean lost permission, a signed-out account or a moved file.
 
-**Use it now** in either cloud-import result opens that exact saved workbook, including an already-saved result, and selects it for scanning. Back returns to Saved Workbooks. Home's Saved selector still only selects a scanning source. Each cloud-import button shows its active account separately from the account recorded on older workbook copies.
+For picker imports, **Re-link original file** lets you choose a byte-identical document if access is lost. Some providers supply only a label or temporary access. Removing the saved entry releases any document permission the app no longer needs. See [Google Drive file selection](#google-drive-file-selection) for older Drive links.
 
-For older cloud copies, sign in to the account originally used and choose **Confirm source account** in Source details. Confirm only when this is the original account; the app checks access before saving the association. Signing into another account does not change existing links. Alternatively, **Choose source file to re-link** opens the relevant cloud browser and verifies identical content before changing the link. For a local copy with no location or lost access, choose **Re-link original file** and select an unchanged copy. This checks matching bytes and retains read access where supported; it never overwrites the saved workbook or original. Some document providers do not expose a full device path or persistent read access. Remove the saved entry to remove its source metadata and release unused document grants.
+For OneDrive, **Use it now** opens the imported workbook, including an already-saved result, and selects it for scanning. The OneDrive button shows the current account separately from the account associated with an older copy. Signing in to another account leaves existing links in place. For an older copy without a recorded account, sign in to the original account and choose **Confirm source account** in **Source details**. BCM verifies access before saving that association. **Choose source file to re-link** opens the OneDrive browser and checks for identical contents.
 
 ## App Website (v2.7.0)
 
 In More > Author, choose **App Website** below **Visit GitHub Profile** to open https://blog.p2nd.online/apps/bookcover-matcher/ in your browser. The profile action still opens the author’s GitHub page. No GitHub sign-in is needed to use the app-website link.
 
-## Plugins (v3.0.0-dev.1)
+## Plugins
 
-Open **Plugins**, the puzzle-piece tab to the right of **More**. In the explicit edition the marketplace and five groups start enabled on a fresh install. Turn off a group to hide its actions immediately. Turn off the marketplace to pause all its groups together. Inactive rows show the switch choices BCM will restore when the marketplace is enabled again.
+In BCM Plus, **Plugins** sits next to **More**. The **Plugin Marketplace** and its five groups start enabled on a fresh install. The marketplace switch pauses all groups while keeping their individual choices. Group switches control which tools appear under **Search → Online**. Online access has a separate switch.
 
-Use **Remove** on a group to remove it. With the marketplace enabled, choose **Restore** to add it again from the APK. If you removed the marketplace itself, import its descriptor from **Documents → BookCoverMatcher → Plugins**. To set up that folder, open **Documents** in Android Files, create **BookCoverMatcher**, open it, and create **Plugins** inside. See the [plugin guide](BUNDLED_PLUGINS.md) for group ordering and standalone builds.
-
-In the Play edition, enable **Use online services**, then choose **Chrome Lens** under **OCR engine** to read cover text through Google. Choose **PaddleOCR** for on-device recognition. Both choices are built in. Reverse Image Discovery is available in the GitHub plugin build.
-
-In expanded Online catalogue results, **Open website ↗** stays together as the actions wrap on small screens. **Wishlisted** shows that the result belongs to a wishlist profile. Tap it to choose a profile again. **Bookmarked** tracks the separate bookmark collection.
+Use the bin and confirm **Remove** to remove a group. Restore the marketplace first if necessary, then restore the group and turn it on. Restoring a bundled plugin works offline. **Import plugin** accepts supported descriptors. See the [plugin guide](BUNDLED_PLUGINS.md) for group ordering and standalone builds.

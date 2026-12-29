@@ -121,7 +121,7 @@ class OnlineSearchRefinementTest {
         val imageOnly = OnlineQuery(imageReference = "/covers/x.png")
         assertTrue(ProviderCapabilities.eligible(setOf("ol", "gb", "dl"), imageOnly).isEmpty())
         assertTrue(ProviderCapabilities.eligible(setOf("ol"), OnlineQuery()).isEmpty())
-        assertEquals(listOf("ol", "gb", "dl"), ProviderCapabilities.ALL.map { it.providerId })
+        assertEquals(listOf("ol", "gb", "dl", "mb", "sy", "tr", "eh", "mal", "di"), ProviderCapabilities.ALL.map { it.providerId })
     }
 
     // ---- matching -----------------------------------------------------------------------------

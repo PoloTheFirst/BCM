@@ -10,11 +10,29 @@
   <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/platform.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/platform.svg"><img src="https://img.shields.io/badge/Android-fff1dc?style=flat&amp;labelColor=80435c" alt="Android"></picture></a>
 </p>
 
-<p align="center">Unreleased source · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
+<p align="center">Unreleased 3.0.0 · dev.11 preview · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
 <p align="center">Pronounce BCM <strong>/ˈbek.əm/</strong>, like Beckham in British English.</p>
 
 ## Features
+
+### Try the development build
+
+Open **Google Drive → Google Picker**, select one Excel workbook and tap **Insert**. For OneDrive, choose **OneDrive**. **Choose file** opens Android Files. Check the source above the workbook name in **Saved**, especially if two copies share a name. With one pinned copy, tap **Open saved copy** on Home. Turn on **Open on launch** to use that copy next time.
+
+Tap **Choose image** to check the corners of a photo or **Camera** to capture a new cover. Use **Add record** for a new row or **Edit existing** for an existing one. On long forms, **Unfilled** keeps blank fields together. Review checks the proposed change against the local workbook. Choose **Keep editing** to return without updating the original. **Clear cover and results** keeps the workbook active.
+
+If BCM cannot confirm an update, check the original for the proposed row before trying again. Look in **Saved workbooks** for the copy named in the warning. If BCM could not keep a copy, save one before closing the form.
+
+If an Excel Table has data directly below it, check the listed cells before selecting **Include these rows in the table**. BCM can include up to eight rows and 32 plain cells, then add your record in the first empty row without moving existing cells.
+
+Tap **Search with Google Lens** and choose the matching product. **See all** lists additional matches. With a workbook open, an exact product link opens a draft. Only selected catalogues can supply additional details. Other links stay in the results for **Use in record**. Check the fields before confirming any update.
+
+If you choose **Use Google app** or **Choose another image search app**, open the matching page and choose **Share → BCM Plus** or copy its HTTPS link and tap **Paste page link**. Check the address and tap **Add to review**, then **Use in record**. Use **Search → Online → Catalogue** to look up a title, ISBN or DLsite work ID. **Text** runs OCR only when you request it.
+
+Select individual sources in **Doujin Shop Search** and **Explicit Database Search** for in-app metadata. Use a product link or `sy:501000001` for Suruga-ya. Browser fallbacks remain available for restricted sites and incomplete results.
+
+Compare **Scan desk**, **Workbook first** and **Step by step** under **More → Workspace layout** in every build. **More → Author** includes offline badges. [Walk through the new controls](docs/guides/USER_GUIDE.md#home)
 
 <table>
 
@@ -57,7 +75,7 @@ Check which plugins ship with Plus and which online lookups you want to use.
 
 ## Editions
 
-[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.9](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9)
+[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.11](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.11)
 
 The two editions use the same Android app ID. Back up your data before switching. A v3 preview may have a higher version code than the stable APK.
 
@@ -79,6 +97,8 @@ If Android rejects an update, keep the installed app and its data. Check the sig
 <summary>Development prereleases</summary>
 
 ### Development prereleases
+
+**v3.0.0-dev.11** adds linked Excel updates, per-file Google Picker and optional in-app Lens results in Plus. [Review the preview and its limitations](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.11).
 
 **v3.0.0-dev.9** applies the selected accent to both editions’ book icons. Both APKs use Android build **2999909**. [Preview downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9) · [Build history](docs/reference/RELEASE_INDEX.md)
 

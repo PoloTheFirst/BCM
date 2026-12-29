@@ -19,7 +19,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * The registry: eleven providers, three of which the app queries in-app and eight of which are
+ * The registry: eleven providers, nine with in-app lookups and two with
  * browser-only shortcuts that can never be selected. Each browser-only entry carries the measured
  * reason it is not queried.
  */
@@ -41,10 +41,10 @@ class ProviderCatalogTest {
     }
 
     @Test fun onlyTheInAppProvidersAreAutomatedAndSelectable() {
-        assertEquals(listOf("ol", "gb", "dl"), ProviderCatalog.AUTOMATED.map { it.id })
-        assertEquals(listOf("ol", "gb", "dl"), ProviderCatalog.SELECTABLE.map { it.id })
+        assertEquals(listOf("ol", "gb", "dl", "mb", "sy", "tr", "eh", "mal", "di"), ProviderCatalog.AUTOMATED.map { it.id })
+        assertEquals(listOf("ol", "gb", "dl", "mb", "sy", "tr", "eh", "mal", "di"), ProviderCatalog.SELECTABLE.map { it.id })
         assertEquals(
-            listOf("mb", "sy", "tr", "nh", "eh", "dm", "mal", "di"),
+            listOf("nh", "dm"),
             ProviderCatalog.BROWSER_ONLY.map { it.id },
         )
 
@@ -53,14 +53,14 @@ class ProviderCatalogTest {
         assertEquals(ProviderAccess.AUTOMATED, requireNotNull(ProviderCatalog.byId("ol")).access)
         assertEquals(ProviderAccess.AUTOMATED, requireNotNull(ProviderCatalog.byId("gb")).access)
         assertEquals(ProviderAccess.AUTOMATED, requireNotNull(ProviderCatalog.byId("dl")).access)
-        assertEquals(ProviderAccess.BROWSER_ONLY, requireNotNull(ProviderCatalog.byId("mb")).access)
-        assertEquals(ProviderAccess.BROWSER_ONLY, requireNotNull(ProviderCatalog.byId("sy")).access)
+        assertEquals(ProviderAccess.AUTOMATED, requireNotNull(ProviderCatalog.byId("mb")).access)
+        assertEquals(ProviderAccess.AUTOMATED, requireNotNull(ProviderCatalog.byId("sy")).access)
         assertEquals(ProviderAccess.BROWSER_ONLY, requireNotNull(ProviderCatalog.byId("dm")).access)
-        assertEquals(ProviderAccess.BROWSER_ONLY, requireNotNull(ProviderCatalog.byId("eh")).access)
-        assertEquals(ProviderAccess.BROWSER_ONLY, requireNotNull(ProviderCatalog.byId("di")).access)
-        assertEquals(ProviderAccess.BROWSER_ONLY, requireNotNull(ProviderCatalog.byId("mal")).access)
+        assertEquals(ProviderAccess.AUTOMATED, requireNotNull(ProviderCatalog.byId("eh")).access)
+        assertEquals(ProviderAccess.AUTOMATED, requireNotNull(ProviderCatalog.byId("di")).access)
+        assertEquals(ProviderAccess.AUTOMATED, requireNotNull(ProviderCatalog.byId("mal")).access)
         assertEquals(ProviderAccess.BROWSER_ONLY, requireNotNull(ProviderCatalog.byId("nh")).access)
-        assertEquals(ProviderAccess.BROWSER_ONLY, requireNotNull(ProviderCatalog.byId("tr")).access)
+        assertEquals(ProviderAccess.AUTOMATED, requireNotNull(ProviderCatalog.byId("tr")).access)
     }
 
     @Test fun everyPlatformHasItsOwnSearchAndLandingLink() {
@@ -92,7 +92,7 @@ class ProviderCatalogTest {
         assertEquals("https://doujinnomori.com/", spec.searchUrl("   "))
     }
 
-    @Test fun theThreeNewProvidersAreBrowserShortcutsWithEncodedQueries() {
+    @Test fun fallbackLinksPreserveEachSitesQueryTemplate() {
         assertEquals(
             "https://www.doujinshi.info/works?query=the%20hobbit",
             requireNotNull(ProviderCatalog.byId("di")).searchUrl("the hobbit"),

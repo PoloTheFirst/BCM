@@ -23,7 +23,7 @@ package com.bookcovermatcher.core.online.reverse
  *     untouched, because every run is recorded separately and only successful runs are merged.
  *  6. **Cancellation is cooperative and honest.** [shouldContinue] is checked *before* every provider; when
  *     it says stop, the remaining providers are recorded as [ReverseImageState.CANCELLED] and never
- *     queried. The result carries the token the caller supplied, which is how a stale answer is dropped.
+ *     queried. The result carries the generation the caller supplied, which is how a stale answer is dropped.
  */
 class ReverseImageSearchRunner(
     private val sources: List<ReverseImageSource>,
@@ -32,8 +32,8 @@ class ReverseImageSearchRunner(
 
     /** What one run of the whole pipeline produced. */
     class Result(
-        /** The generation/token the caller supplied: a caller drops a result whose token is no longer current. */
-        val token: Long,
+        /** The generation the caller supplied: a caller drops a result whose generation is no longer current. */
+        val generation: Long,
         /** One entry per provider, in the order they were tried. */
         val runs: List<ReverseImageRun>,
         /** Merged candidates from the providers that genuinely answered. */
@@ -77,21 +77,21 @@ class ReverseImageSearchRunner(
     }
 
     /**
-     * @param shouldContinue asked before every provider with the caller's token; returning false stops the
+     * @param shouldContinue asked before every provider with the caller's generation; returning false stops the
      *        pipeline and records the remaining providers as cancelled
      * @param onRun progress callback: fires when a provider starts ([ReverseImageState.SEARCHING]) and again
      *        with its final state, so already-received results can be shown immediately
      */
     fun run(
         request: ReverseImageRequest,
-        token: Long = 0L,
+        generation: Long = 0L,
         shouldContinue: (Long) -> Boolean = { true },
         onRun: (ReverseImageRun) -> Unit = {},
     ): Result {
         val ordered = sources.sortedBy { it.priority }
         val runs = ArrayList<ReverseImageRun>(ordered.size)
         for (source in ordered) {
-            if (!shouldContinue(token)) {
+            if (!shouldContinue(generation)) {
                 val cancelled = cancelledRun(source)
                 runs += cancelled
                 onRun(cancelled)
@@ -151,7 +151,7 @@ class ReverseImageSearchRunner(
             runs += finished
             onRun(finished)
         }
-        return Result(token, runs, ReverseImageAggregator.merge(runs))
+        return Result(generation, runs, ReverseImageAggregator.merge(runs))
     }
 
     private fun runOf(

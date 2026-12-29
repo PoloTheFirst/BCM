@@ -8,6 +8,10 @@ import com.bookcovermatcher.online.OnlineSearchController
 
 @Suppress("UNUSED_PARAMETER")
 @Composable
+internal fun SharedSourceReview(vm: com.bookcovermatcher.MainViewModel, text: String, dismiss: () -> Unit) = Unit
+
+@Suppress("UNUSED_PARAMETER")
+@Composable
 fun ReverseImageSection(
     ui: OnlineSearchUi,
     controller: OnlineSearchController,
@@ -17,4 +21,11 @@ fun ReverseImageSection(
     onToggleBookmark: (ReverseCandidateUi) -> Unit = {},
     onAddToWishlist: (ReverseCandidateUi) -> Unit = {},
     onBookmarkAllDiscovery: () -> Unit = {},
+    hasCover: Boolean = false,
+    onRecord: ((ReverseCandidateUi) -> Unit)? = null,
+    onCatalogue: (String) -> Unit = {},
 ) = Unit
+
+@Suppress("UNUSED_PARAMETER")
+@Composable
+internal fun LensSearchHost(vm: com.bookcovermatcher.MainViewModel) = Unit

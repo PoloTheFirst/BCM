@@ -15,27 +15,36 @@ class BrowserAuthActivity : ComponentActivity() {
         val session = BrowserAuthSessions.find(intent.getStringExtra("provider"))
         val ticket = intent.getStringExtra("attempt")
         if (session != null && ticket != null) {
-            session.complete(ticket, result.data?.let(AuthorizationResponse::fromIntent),
-                result.data?.let(AuthorizationException::fromIntent), applicationContext)
+            // AppAuth supplies an explicit error for user cancellation and for missing browsers.
+            // A malformed result, or an OK-only payload on a cancelled activity, is not a grant.
+            try {
+                val error = result.data?.let(AuthorizationException::fromIntent)
+                val response = if (result.resultCode == RESULT_OK && error == null)
+                    result.data?.let(AuthorizationResponse::fromIntent) else null
+                session.complete(ticket, response, error, applicationContext)
+            } catch (_: Exception) {
+                session.complete(ticket, null, null, applicationContext)
+            }
         }
         // The session owns the separate service used for the token exchange.
         finish()
     }
     override fun onDestroy() {
-        service.dispose()
+        if (::service.isInitialized) service.dispose()
         super.onDestroy()
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        service = AuthorizationService(applicationContext)
         val session = BrowserAuthSessions.find(intent.getStringExtra("provider"))
-        if (session == null || session.attempt != intent.getStringExtra("attempt")) { finish(); return }
+        val ticket = intent.getStringExtra("attempt")
+        if (session == null || ticket == null || session.attempt != ticket) { finish(); return }
         if (savedInstanceState == null) {
-            val request = session.request()
-            if (request == null) { finish(); return }
-            try { launcher.launch(service.getAuthorizationRequestIntent(request)) }
-            catch (_: Exception) {
-                session.complete(session.attempt!!, null, null, applicationContext)
+            try {
+                val request = requireNotNull(session.pendingRequest(ticket))
+                service = AuthorizationService(applicationContext)
+                launcher.launch(service.getAuthorizationRequestIntent(request))
+            } catch (_: Exception) {
+                session.complete(ticket, null, AuthorizationException.GeneralErrors.PROGRAM_CANCELED_AUTH_FLOW, applicationContext)
                 finish()
             }
         }

@@ -44,7 +44,9 @@ class DlsiteSource(
         return try {
             val page = http.getHtml(DlsiteResponseParser.searchUrl(trimmed), acceptLanguage = "ja")
             val items = try {
-                DlsiteResponseParser.parse(page.body, capped)
+                parseListing(page.body, trimmed, capped)
+            } catch (_: DlsiteResponseParser.AccessGate) {
+                return ProductSearchOutcome.Failed(OnlineFailure.BLOCKED, "Open DLsite in your browser.")
             } catch (e: Exception) {
                 throw ProductSourceException(
                     OnlineFailure.BAD_RESPONSE,
@@ -60,6 +62,12 @@ class DlsiteSource(
     }
 
     companion object {
+        /** An ID lookup is exact. Scan the single fetched page before applying the display limit. */
+        internal fun parseListing(html: String, query: String, limit: Int) =
+            if (DlsiteResponseParser.isWorkId(query)) {
+                DlsiteResponseParser.parse(html, MAX_LIMIT).filter { it.id == query }.take(limit)
+            } else DlsiteResponseParser.parse(html, limit)
+
         /** DLsite lists 30 works per page and paged URLs are disallowed by its robots file. */
         const val MAX_LIMIT = 30
     }

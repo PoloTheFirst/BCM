@@ -17,14 +17,7 @@ import com.bookcovermatcher.data.OnlineSearchPrefs
  *
  * ### Aliases and unknown values
  *
- * An unknown or empty stored value resolves to [DEFAULT] (Chrome Lens), which is also the value a
- * fresh install gets. That is deliberate and safe, not a silent engine switch: Chrome Lens is the
- * engine the app shipped with, the UI always shows which engine is selected, and no value is ever
- * rewritten merely by reading it.
- *
- * `"paddle"`/`"paddleocr"` are accepted as aliases for the native engine because this feature is
- * named PaddleOCR in the UI; `"python"`/`"chrome_lens"`/`"lens"` all mean Chrome Lens, so a
- * preference written by an older or newer build still resolves to the engine it named.
+ * New and unknown preferences resolve to on-device reading. Saved choices remain explicit.
  */
 enum class OcrEngineChoice(
     /** The value stored in `OnlineSearchPrefs.ocrEngine`. */
@@ -42,14 +35,15 @@ enum class OcrEngineChoice(
 
     companion object {
         /** Existing installations and new installations both start here. */
-        val DEFAULT: OcrEngineChoice = CHROME_LENS
+        val DEFAULT: OcrEngineChoice = PADDLE_OCR
 
         /** Every choice, in the order the selector shows them (default first). */
-        val ALL: List<OcrEngineChoice> = entries.toList()
+        val ALL: List<OcrEngineChoice> = listOf(PADDLE_OCR, CHROME_LENS)
 
         /** Resolves a stored value; see the class documentation for the alias rules. */
         fun fromId(id: String?): OcrEngineChoice = when (id?.trim()?.lowercase()) {
             "rust", "paddle", "paddleocr", "paddle_ocr", "ppocr" -> PADDLE_OCR
+            "python", "chrome_lens", "lens" -> CHROME_LENS
             else -> DEFAULT
         }
     }

@@ -39,8 +39,26 @@ object ProviderLinks {
             throw UnsafeLinkException("${spec.name} has no verified public search page in this build.")
         }
         val trimmed = query.trim()
-        val raw = if (trimmed.isEmpty()) landing else template.replace(Q, encode(trimmed, spec.queryForm))
+        if (trimmed.isEmpty()) return validate(landing, spec)
+        val lookup = CatalogueLookup(trimmed)
+        val raw = lookup.browserItem(spec)
+            ?: template.replace(Q, encode(lookup.browserTerms(trimmed), spec.queryForm))
         return validate(raw, spec)
+    }
+
+    /** Recheck the current query when tapped. A homepage is only offered for a valid shortcut. */
+    fun canOpen(spec: ProviderSpec, query: String, candidate: String): Boolean {
+        if (!spec.hasLink) return false
+        val link = runCatching { searchUrl(spec, query) }.getOrNull() ?: return false
+        if (candidate == link) return true
+        if (spec.shortcutGroup == null || copyTerms(query) == null) return false
+        return runCatching { searchUrl(spec, "") }.getOrNull() == candidate
+    }
+
+    /** Only offer copying for ordinary text. Product links can contain private query parameters. */
+    fun copyTerms(query: String): String? {
+        val lookup = CatalogueLookup(query)
+        return lookup.browserTerms(query.trim()).takeUnless { it.isBlank() || lookup.address || lookup.scoped }
     }
 
     /** Percent-encodes [query] as UTF-8, with `%20` instead of `+` (the default form). */
@@ -69,7 +87,7 @@ object ProviderLinks {
         val uri = try {
             URI(url)
         } catch (e: Exception) {
-            throw UnsafeLinkException("'$url' is not a valid link for ${spec.name}.")
+            throw UnsafeLinkException("Invalid link for ${spec.name}.")
         }
         if (!uri.scheme.equals("https", ignoreCase = true)) {
             throw UnsafeLinkException("${spec.name} links must use https.")

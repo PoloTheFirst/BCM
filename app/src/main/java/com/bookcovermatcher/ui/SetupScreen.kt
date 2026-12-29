@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -41,24 +40,9 @@ import com.bookcovermatcher.ui.theme.Palette
 @Composable
 fun SetupScreen(model: ModelUi, onImport: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                stringResource(R.string.app_name),
-                color = Palette.Text,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            Text(
-                "Scan a cover · embed it · find it inside your spreadsheet",
-                modifier = Modifier.padding(top = 4.dp),
-                color = Palette.Muted,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-            )
-        }
-        Spacer(Modifier.height(18.dp))
-
         Panel("Set up the image model") {
+            Text("Only workbook comparison needs this model. You can still scan, read text and add records.", color = Palette.Muted)
+            Spacer(Modifier.height(12.dp))
             when (model) {
                 is ModelUi.Checking -> Working("Checking the image model…", null)
                 is ModelUi.Installing -> Working(model.label, model.progress)
@@ -113,7 +97,7 @@ private fun Instructions(error: String?, onImport: () -> Unit) {
                 .fillMaxWidth()
                 .padding(vertical = 12.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color.Black.copy(alpha = 0.35f))
+                .background(Palette.Navy950)
                 .padding(12.dp),
             color = Palette.Accent,
             fontFamily = FontFamily.Monospace,

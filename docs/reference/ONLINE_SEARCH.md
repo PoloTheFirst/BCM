@@ -1,6 +1,6 @@
 <p align="center"><img src="../../branding/bookcovermatcher-plus.svg" width="44" height="44" alt="BCM Plus open book"></p>
 
-<h1 align="center">Online search, OCR and bookmarks — implementation notes (v2.4.0)</h1>
+<h1 align="center">Cover text, search and bookmarks</h1>
 
 <p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../ARCHITECTURE.md">Architecture</a> · <a href="../FILE_INDEX.md">Files</a></p>
 
@@ -22,49 +22,50 @@
 
 </details>
 
-The 2.7.0 GitHub edition gates catalogue queries and grouped shortcuts behind [manually imported plugins](../guides/BUNDLED_PLUGINS.md). The following implementation notes describe v2.4.0. It deliberately separates four
-capabilities that are easy to confuse:
-
-| Capability | Implementation | Output |
-|---|---|---|
-| **OCR** | `chrome-lens-py` 3.8.2 inside Chaquopy, through `lens_bridge.py` | Recognised text, language, translation, glyph heights |
-| **Text-based provider search** | `OpenLibraryBooksSource` + `GoogleBooksSource` + `DlsiteSource` | Structured records/listing with a real detail URL |
-| **Visual image search** | **Not implemented** | No service, no credentials, no claim |
-| **Catalog lookup** | Open Library and Google Books are catalogues; DLsite is a shop | A price only where the shop prints one |
-
-OCR + text search is **not** visual cover matching. The UI labels catalogue results `Text match`
-and the code never sets `MatchType.VISUAL`.
-
----
+See the [user guide](../guides/USER_GUIDE.md#search) for screen-by-screen instructions.
 
 ## 1. Request flow
 
-```
-Camera / gallery
-  → PixelImage
-  → AndroidImageCodec.encodeJpeg(OCR_MAX_EDGE)
-  → OnlineSearchController.onCapture
-      → SessionCache (SHA-256 of the JPEG)
-      → ChromeLensPyBridge.recognise
-          → PythonRuntime (Chaquopy, Python 3.12)
-          → lens_bridge.ocr_image
-          → chrome_lens_py.LensAPI.process_image(output_format="blocks")
-          → flat envelope {ok, text, block_heights, detected_language, translated_text, …}
-      → OcrText
-  → OcrQueryExtractor.suggest (title/author)
-  → OpenLibraryBooksSource.search + GoogleBooksSource.search + DlsiteSource.search
-      (concurrent on Dispatchers.IO, 20 s deadline each)
-  → OnlineAggregator.merge (provider key → dedupe → bookmarked promotion → limit)
-  → CatalogueUi.Found
-  → ProductResultCard → Bookmark / + Wishlist / Open website
-```
+Workbook links use separate permissions from online search. Google Picker uses `drive.file`. Older Drive links can be reopened through Android Files. Personal OneDrive uses browser authorization and asks separately for write access. A writable Android Files link can update just its selected document after review. Provider writes are not atomic and remote sync is provider-controlled. If an Excel Table would include existing cells, [review the rows](../guides/USER_GUIDE.md#add-a-record-to-a-workbook) and approve their inclusion before [updating the catalogue](../guides/USER_GUIDE.md#update-a-linked-catalogue).
 
-If OCR fails, the query field remains editable; **Search catalogues** works without OCR. That is a
-deliberate separation: the catalogue step does not require the Python bridge.
+For [Google Picker on Android](https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker), enable both Google Picker API and Google Drive API in the project containing the Android OAuth client for the installed package and signing certificate. Code 8 can have several causes. Optional file filters can leave Insert unresponsive. BCM omits them on every attempt. It validates a single selection, then checks Excel metadata and workbook contents before import. Rescans and writes stay bound to the existing file ID. No additional scope is requested.
 
----
+OneDrive import and update verification share the same download code. The two verification reads compare the exact byte count and SHA-256. The app follows storage redirects without the Graph token. Recovery can retry reads, never a file replacement. The importer and editor use the same worksheet relationship parser, including prefixed XML and absolute package paths.
+
+`OnlineSearchController.onCapture` stores a JPEG for the current cover. A changed cover cancels the previous job, invalidates the session, resets discovery and clears the OCR, query and catalogue state. Capturing, choosing a photo and enabling online access never start recognition or submit a query.
+
+**Search → Online → Text** exposes two explicit actions. **Read on device** runs PaddleOCR (PP-OCRv6 Medium) through `RustOcrTextSource`. **Send to Google for text** uses Chrome Lens through `ChromeLensPyBridge` and `lens_bridge.py` after the user enables online services. Fresh installs default to PaddleOCR and online services off. Existing engine choices are retained. The recognized lines remain available to copy. The controller does not infer a title or launch a follow-up search.
+
+**Search → Online → Image** is provided by Reverse Image Discovery. **Search with Google Lens** opens Google web image search inside BCM Plus. `LensSearchHost` uses a WebView to submit the re-encoded cover JPEG to `https://lens.google.com/v3/upload`. Tapping a valid HTTPS result imports the link into review. If the same workbook is ready and the link identifies an exact product, BCM can query its enabled, selected catalogue and open the record form. Other links stay in review. Importing a result never saves a record.
+
+**Use Google app** targets the Google app with Android `ACTION_SEND`. **Choose another image search app** uses the Android chooser. `CoverShareProvider` grants read-only access to the JPEG for up to five minutes. Results stay in the recipient app until the user shares or pastes a link.
+
+`LensReturnStore` can preserve the cover JPEG and a reference to the local workbook in encrypted app-private storage. It stores no source links or tokens. Recovery requires the same device boot, less than 20 minutes elapsed and, if present, the same unchanged workbook. BCM removes the file when consumed and cleans up expired files while running or on relaunch.
+
+For external results, Android can send one `text/plain` page to `MainActivity` from Lens or a browser. The same review dialog handles a new launch and a running app. `SourceLink` accepts one HTTPS destination and rejects ambiguous text, credentials and nonstandard ports. **Paste page link** reads clipboard text only on a tap. **Add to review** adds a local candidate without loading the URL or starting OCR. Users can cancel, open the page themselves or choose **Use in record**.
+
+**Send cover to SauceNAO** is a separate upload using the user's configured key. **IQDB in browser** lets the user submit an image there and paste the result back. The review list keeps provider scores and the user's decisions separate. Confirming a candidate does not modify a workbook. **Use in record** brings explicit metadata to the form. For a recognized product URL the selected adapter receives the item identifier or canonical product route. An E-Hentai gallery lookup includes the link token. Tracking parameters, form fields and cover images stay out of this request. **Use without lookup** skips the request and retains the current details.
+
+**Search → Online → Catalogue** accepts typed input without a cover. The user can choose a recognized line, edit it and tap **Search selected platforms**. The bundled marketplace and five groups start enabled on a fresh Plus install. The parent switch pauses its groups and preserves their choices. The online switch separately controls network access.
+
+`OnlineSearchController.search` intersects active groups with the selected in-app platforms and the general-book preference. `CatalogueLookup.requestFor` then checks each provider's capabilities before any request.
+
+| Input | Eligible destination |
+|---|---|
+| Title | Selected title providers. Suruga-ya needs a product link or ID. |
+| ISBN | Open Library and Google Books |
+| `author:` | Open Library, Google Books and E-Hentai |
+| `circle:` | DLsite, Melonbooks, Toranoana and E-Hentai |
+| RJ/BJ/VJ code or recognized DLsite product URL | DLsite receives the work ID |
+| `mb:123`, `sy:501000001`, `tr:040031349232`, `mal:123` or a supported product URL | Only the selected provider for that product |
+| nhentai or Doujin no Mori | Browser fallback only |
+| Unrecognized URL | No catalogue request |
+
+The controller distinguishes skipped, empty, blocked, rate-limited and failed requests. Successful providers can still supply results. A partial failure stays visible and the next explicit submission retries the search. Browser-only sources remain links. A blocked response never triggers attempts to get around the site's restrictions.
 
 ## 2. Providers
+
+The endpoint notes below include earlier access tests. Their dated HTTP responses describe those observations only. The current app reports the outcome of each user request. Google Books searches across languages without an English-only filter.
 
 ### Open Library Books API
 * Endpoint: `https://openlibrary.org/search.json`
@@ -105,135 +106,36 @@ deliberate separation: the catalogue step does not require the Python bridge.
   disallows the paged result URLs (`/fsr/=/*/per_page/*/page/`), which the adapter never requests.
 * A 401/403/451 becomes `OnlineFailure.BLOCKED` — never a retry with a disguised client.
 
-### Melonbooks - browser-only by product decision
-* Search page: `https://www.melonbooks.co.jp/search/search.php?mode=search&name=<percent-encoded query>`
-* Access evidence (2026-10-23, app user agent, no cookies):
-  * `GET /robots.txt` -> **HTTP 404** (RFC 9309: no rules published);
-  * `GET /search/search.php?mode=search&name=...` -> **HTTP 200**, UTF-8, ~588 KB, 100 products.
-* **The app does not query it.** This is an explicit product decision recorded in the v2.2.2 patch: the
-  card stays, its `Open` link stays, and it can never enter the selected set. The adapter
-  (`MelonbooksSource`) and parser (`MelonbooksResponseParser`) remain in the tree, unregistered and
-  covered by offline fixture tests only.
+### Doujin Shop Search
 
-### Suruga-ya - robots.txt disallows /search/
-Its `robots.txt` is readable and excludes the endpoint:
+The optional shop adapters issue one bounded public HTML request without following redirects. They return printed fields only. Product pages must identify the requested item through a canonical or Open Graph URL. Failure to verify the page leaves the browser option available.
 
-```
-HTTP 200  https://www.suruga-ya.jp/robots.txt
-User-agent: *
-Crawl-delay: 30
-Disallow: /search/      (...plus /core/, /mypage/, several facet parameters)
-```
+| Shop | In-app lookup | Result fields when available |
+|---|---|---|
+| Melonbooks | `www.melonbooks.co.jp` public search or `mb:` product ID | Title, product number, circle or artist credits, price, cover and source link |
+| Suruga-ya | `www.suruga-ya.jp/product/detail/` plus the item ID. Allow 30 seconds between requests. Use the browser for keyword searches. | Title, item number, price, cover and source link |
+| Toranoana | `ec.toranoana.jp` public catalogue or product link | Title, item ID, cover and source link |
 
-The search page itself answers, but the shop's own rules exclude `/search/`. The app does not exploit
-the missing trailing slash: it marks Suruga-ya `BROWSER_ONLY`, sends it **no** request and offers its
-`Open` link. It is never counted as an answered provider, whatever the selection state.
+Public shop responses can vary by region. The search adapters do not log in or accept an age check. A not-found page can contain unrelated recommendations, so the Toranoana parser requires a results section and rejects an access-error page.
 
-### Doujin no Mori - browser-only (robots disallows the search route)
-* The provider was previously recorded here as "DoujinMori" at `doujinmori.com` / `doujin-mori.com`;
-  those domains do not exist. The intended site is `https://doujinnomori.com/`, which answers.
-* Verified search route (user-supplied, then measured here):
-  `https://doujinnomori.com/comics/free-search?keyword=<percent-encoded query>` -> HTTP 200,
-  server-rendered (the HTML already contains the work links and images).
-* `robots.txt` (HTTP 200) says `User-agent:*` / `Disallow:/comics/free-search`. That is exactly the
-  route the search uses, so **the app does not query it**, even though the page would be parseable.
-* The card keeps its `Open` link for that URL (query percent-encoded by `ProviderLinks`), opens in the
-  user browser, and can never be selected. The site own "show adult content" preference is a
-  user-facing setting the user changes there; the app sets no cookie and bypasses nothing.
-* The provider id stays `dm`; it has never been selectable, so no saved selection can contain it, and
-  `SearchRouting.sanitize` drops it on read. No migration is needed.
+### Explicit Database Search
 
-### Doujinshi.info - browser-only (HTTP 403 to automated clients)
-* Search route: `https://www.doujinshi.info/works?query=<percent-encoded query>`.
-* `robots.txt` (HTTP 200) is permissive (`User-agent: *` / `Allow: /`, content signal `search=yes`),
-  but every page request from this client answers **HTTP 403** (the site bot protection), including
-  the home page and the search page. Nothing can be read reliably, so no adapter exists.
-* Browser-only card: the `Open` link carries the query, and the user solves whatever the site asks for
-  (including its own "show adult content" control) in the browser.
+These adapters are individually selectable. A provider can return a partial record. Check the original listing before saving.
 
-### MyAnimeList - browser-only (no unauthenticated API)
-* The URL in the request, `https://myanimelist.net/topmanga`, answers **HTTP 404** - it is not a
-  search endpoint. The site manga search is
-  `https://myanimelist.net/manga.php?q=<percent-encoded query>&cat=manga` (HTTP 200).
-* `robots.txt` disallows several paths (`/includes/`, `/comments.php`, `/mymessages.php`, ...) and the
-  site terms do not permit automated collection; there is no unauthenticated public API (the
-  documented API needs a registered client and OAuth). The app therefore does not scrape it.
-* Browser-only card: the `Open` link goes to that manga search. A ranking page is never used as a
-  stand-in for query results.
+| Site | Request and result |
+|---|---|
+| MyAnimeList | A manga title or `mal:` ID goes to Jikan at `api.jikan.moe`. Records can include authors, year, a thumbnail from `cdn.myanimelist.net` and a MyAnimeList link. |
+| Doujinshi.info | Send a title or book identifier to `api.doujinshi.info`. Records can include creator credits, pages and a cover from `cdn.doujinshi.info`. |
+| E-Hentai | Public text searches use `e-hentai.org`. A selected gallery link or matching gallery ID and token pairs go to `api.e-hentai.org` for metadata, up to 25 at a time. The adapter does not download gallery images. |
+| nhentai and Doujin no Mori | Browser only. BCM has no in-app adapter for these sites. |
 
-### nhentai - browser-only (HTTP 403, adult catalogue)
-* Home, `/robots.txt` and `/search/?q=<query>` all answer **HTTP 403** (Cloudflare) to this client, so
-  the query URL cannot be verified from here and nothing can be parsed. The catalogue is adult
-  content, which the app does not store or display.
-* Browser-only card: `https://nhentai.net/search/?q=<percent-encoded query>` opens in the user
-  browser, where the site own age gate applies. The app sends no request, sets no cookie and keeps
-  no adult fixture in the test suite.
-### E-Hentai - browser-only (adult catalogue, age gate)
-* Search page answers: `GET https://e-hentai.org/?f_search=<query>` -> HTTP 200, and the HTML contains
-  gallery rows.
-* `robots.txt` (HTTP 200) disallows `/s/`, `/codegen.php`, `/archiver.php`, `/favorites.php`,
-  `/gallerypopups.php`, `/report.php` and `/stats.php`. `/s/` is where the images live and
-  `/codegen.php` is the challenge endpoint, so automated image access is off limits by the site's own
-  rules.
-* The catalogue is adult content behind the site's own age acknowledgement. The app therefore does not
-  parse, store or display those results: the card opens the site's own search page in the browser, where
-  the user answers the age gate. The app sets no cookie, bypasses no age gate, and the test suite
-  contains no adult fixture.
-
-### Toranoana - browser-only (no documented API; 18+ catalogue)
-* Search page: `https://ec.toranoana.jp/tora_r/ec/app/catalog/list?searchWord=<percent-encoded query>`
-  (a blank query opens the storefront, `https://ec.toranoana.jp/tora_r/ec/`).
-* **Diagnostics (2026-10-25, app user agent, no cookies)** - the route is *not* robots-disallowed:
-  * `GET /robots.txt` -> **HTTP 200**, `text/plain`, 283 bytes, `Last-Modified: 2024-05-31`, served by
-    nginx: a genuine robots file, not an error or challenge page, and **no redirect**. Rules:
-    `User-agent: *` with `Disallow: /api/`, `/app/`, `/ec/app/`, `/cms/`, `/cems/`, `/log/`, `/pc/`;
-    no `Crawl-delay`. None of those prefixes matches `/tora_r/ec/app/catalog/list`, so no rule covers
-    the search route.
-  * `GET /tora_r/ec/app/catalog/list?searchWord=<japanese>` -> **200**, `text/html;charset=UTF-8`, no
-    redirect (final URL equals the requested URL), ~790 KB, **50 server-rendered `catalog-item`
-    blocks**; the response also issues session cookies (`APP-ID`, `TSESSIONID`, ...), none of which the
-    app stores.
-  * Same route with `Blue%20Archive` and with `Blue+Archive` -> **200** both ways (~709 KB, 50 blocks),
-    so the ordinary query-string form `%20` is kept.
-  * `GET /` and `GET /tora_r/ec/` -> **200**; `?searchWord=` with an empty value -> **200** but 5.4 MB
-    of the whole catalogue, which is why a blank query opens the landing page.
-* **The app still queries nothing here**, for reasons unrelated to robots:
-  * there is **no documented public API**; the only route is an undocumented HTML page of the web
-    storefront - no versioning, no stability contract, session cookies on every response, and a 5.4 MB
-    unpaginated catalogue when the parameter is empty. A browser page is not a supported API, so the
-    app does not scrape it;
-  * the catalogue is doujinshi/adult material behind the site's own age acknowledgement, and the app
-    keeps age-gated adult catalogues browser-only (the E-Hentai/nhentai policy), so the gate is
-    answered on the site.
-* Result: the card is `BROWSER_ONLY`, its id (`tr`) can never be selected, and it never contributes to
-  the online result count. A single-product metadata lookup is **not** implemented (deferred): it would
-  mean fetching storefront pages programmatically for the same reasons, and the app has no product-URL
-  enrichment entry point.
+Opening a fallback hands the site address and any included query or item ID to the browser. Access checks remain with the site.
 
 ### Platform selection and the result maximum
-* `SearchRouting` owns the rules: `DEFAULT_SELECTION` = the three automated ids, `sanitize` drops
-  unknown **and browser-only** ids, `toggle` refuses a non-selectable id, `automated` returns the
-  selected in-app providers, `shortcuts` returns every browser-only card, `key` is the cache key.
-  Selection is persisted in `bookcover_online` -> `online_providers`; unset means the default, an
-  empty set stays empty.
-* `SearchLimits` owns the count (options 5/10/20/30/50, default 5, validated on read, `forProvider`).
-  Persisted as `online_limit`. The **offline** comparison keeps `Config.TOP_MATCHES = 5`.
-* The controller reads query + selection + limit, queries **only selected automated** platforms with
-  `min(limit, adapter.maxResults)`, merges/deduplicates, then applies `limit`. With no automated
-  platform selected it issues no request and reports `CatalogueUi.BrowserOnly`, naming the shortcuts.
-* The cache entry stores query, limit and selection key; a hit requires all three, so a five-result
-  answer can never satisfy a twenty-result request. Changing either cancels an in-flight search.
-* Every card link comes from `ProviderLinks` (validated https + own host, the platform's own query form
-  — `%20`, or `+` for DLsite — landing page for a blank query) and is independent of the selection.
-  A `ProviderSpec` with no configured page is refused by `ProviderLinks` instead of producing a dead
-  button (unit-tested); every shipped card does have a verified page.
-* **The links follow the query field, not the last search** (v2.2.4): `OnlineSearchController.setQuery`
-  rebuilds every row's `searchUrl` through `List<ProviderStatusUi>.withQuery(text)` on each edit, so a
-  browser-only card can be opened with freshly typed text without a dummy in-app search, and a search
-  that completes late re-applies the *current* text instead of reverting the links. Editing launches
-  nothing: a search still starts only from the Search button (`applyResults` never writes `query`).
 
----
+`SearchRouting` selects Open Library, Google Books and DLsite by default where installed. Six additional adapters require a separate selection. Browser-only IDs stay out of the stored selection. `ProviderLinks` builds a separate HTTPS destination for each platform. The link tracks the current text even before submission. Browser shortcuts are grouped into doujin shops and explicit databases. Opening one does not change the selected catalogues.
+
+`SearchLimits` offers 5, 10, 20, 30 or 50 results, with 5 as the default. Source caps are 50 for Open Library and Melonbooks, 40 for Google Books, 30 for DLsite, 25 for Jikan and E-Hentai, 24 for Toranoana and Doujinshi.info, and one for Suruga-ya. Exact work-ID lookups filter DLsite listings by ID before truncating. The final maximum is applied after merging and ranking. Workbook comparison independently uses `Config.TOP_MATCHES = 5`.
 
 ## 3. Identity and de-duplication
 
@@ -246,30 +148,11 @@ the missing trailing slash: it marks Suruga-ya `BROWSER_ONLY`, sends it **no** r
 3. Workbook matches use `wb:<cell>`; two workbooks that share a cell therefore share an identity
    (documented limitation).
 
-Editions/works with different URLs or titles are **not** merged by title. A DLsite listing and a
-library record of a similar title are two results, not one. Shop listings rank as
-`RANK_MARKETPLACE`, catalogue records as `RANK_CATALOGUE`; bookmarked items are promoted first. The
-merged list is the displayed list, so "N results" always equals the number of cards.
-
----
+Different providers keep distinct identities even when titles match. `CatalogueLookup.rank` de-duplicates with `OnlineAggregator.merge`, scores exact work IDs and ISBNs first, then compares the requested title, circle and author fields. Equal scores favor marketplace listings and preserve the provider order within a rank. Only the top results up to the chosen maximum are displayed.
 
 ## 4. Toggle, cancellation and cache
 
-* Preference store: `bookcover_online` (`OnlineSearchPrefs`). `enabled` defaults to **false**.
-* `OnlineSearchController` owns its state. `MainViewModel` mirrors it into `UiState`; this mirror
-  is the fix for the release-blocking bug where the panel rendered the default off state forever.
-* Disabling:
-  * hides results immediately (`CatalogueUi.Idle`, OCR idle);
-  * cancels the Kotlin `Job`;
-  * `SessionCache.invalidate()` bumps a generation, so a late Kotlin callback is dropped;
-  * does not start new requests;
-  * never touches saved folders/sessions/items/bookmarks.
-* A Python Lens call already running cannot be preempted. Its token becomes stale and its result is
-  discarded.
-* Cache key: SHA-256 of the cover JPEG; entries are in memory only. A different cover invalidates
-  the previous results. `Clear online session cache` removes cache entries only.
-
----
+`OnlineSearchPrefs` persists the online switch, engine, selected providers and display limit. `MainViewModel` mirrors controller state into `UiState`. The in-memory session uses the cover fingerprint and a generation token to reject stale responses. Catalogue reuse additionally checks the query, selection key and limit. A running Python call can finish after cancellation, but its stale response is discarded. **Clear online session cache** leaves saved sessions and bookmarks intact.
 
 ## 5. OCR bridge contract
 
@@ -279,12 +162,7 @@ converts the Java `byte[]`/`jarray` with the buffer protocol. Failures are stabl
 (`bad_input`, `image`, `network`, `rate_limit`, `auth`, `timeout`, `api`, `internal`), not string
 matching.
 
-A Lens text block can contain a newline. `_flatten` collapses each block to one line so that
-`block_heights` stays aligned with `text.splitlines()`; `OcrQueryExtractor` then pairs each height
-with its source line **before** filtering noise, so an imprint line cannot shift the geometry onto
-the wrong title candidate.
-
----
+A Lens text block can contain newlines. `_flatten` collapses each block to one line to keep `block_heights` aligned with `text.splitlines()`. The current UI leaves line selection to the user.
 
 ## 6. Bookmarks and wishlist sessions (online side)
 
@@ -313,6 +191,12 @@ Schema details and the full migration rules are in `README.md` §3.
 
 ## 7. Verification (actual, not planned)
 
+A current public smoke check returned the requested Suruga-ya item `501000001` through the Kotlin adapter. Toranoana returned an error page and the Melonbooks connection failed during TLS negotiation on the test network. Offline fixtures exercise extraction, destination checks and rejection of unrelated recommendations.
+
+The earlier measurements and version-specific implementation notes below describe their respective builds. The current provider inventory and routing rules are in sections 1 and 2.
+
+> Sections 7–12 retain historical v2.x test evidence, service observations and previous UI labels. Use sections 1–6 for the current implementation and the user guide for current controls.
+
 | Item | Command / environment | Result |
 |---|---|---|
 | JVM suite | `.\gradlew.bat testDebugUnitTest` | 470 tests, 0 failures (4 live checks skipped by design) — measured 2026-10-30 |
@@ -331,24 +215,13 @@ Google Books returned HTTP 429 from the development network without a key; this 
 `RATE_LIMITED` and is not hidden. A configured API key/billing is a deployment decision the app does
 not make for the user.
 
-### Not verified
-* Visual search (not implemented).
+### Earlier verification limits
+* Visual search was absent in v2.4.0. See the current [request flow](#1-request-flow) for image discovery.
 * OCR on a physical phone with a real camera (emulator OCR used a bundled image).
 * Online result cards driven through the UI end-to-end (controller and sources are covered by
   device tests; card interactions were visually smoke-tested only indirectly).
 * Google Books with an API key.
-* **Suruga-ya as an in-app search** - deliberately not implemented (its `robots.txt` disallows
-  `/search/`); only its generated browser link is verified.
-* **Melonbooks as an in-app search** - not implemented in this build; its adapter and parser exist but
-  are not registered. Only DLsite runs live among the Japanese shops.
-* **Doujin no Mori as an in-app search** - not implemented: its `robots.txt` disallows the search route.
-* **Doujinshi.info / nhentai** - not implemented: both answer HTTP 403 to automated clients.
-* **MyAnimeList** - not implemented: no unauthenticated API and terms forbid scraping.
-* **E-Hentai** - browser-only: adult content behind the site age gate, `/s/` disallowed by robots.
-* **Toranoana** - browser-only: `robots.txt` disallows `/api/`, `/app/` and `/ec/app/` (where its
-  search runs) and the catalogue is 18+; only its generated browser link is verified.
-* **Toranoana product-URL lookup** - not implemented (deferred): it would fetch product pages on the
-  same disallowed paths, and there is no product-URL enrichment entry point in the app.
+* Earlier builds exercised these shops and databases through browser links. See [current providers](#2-providers) for in-app support and transport limits.
 * **DLsite on a device** - the live checks ran on the desktop JVM through the same adapter.
 * **Compose UI interaction** (card toggle, glow/dim, link independence) — no Compose UI-test
   dependency and no emulator/device was available; the state transitions those clicks drive are
@@ -358,7 +231,7 @@ not make for the user.
 
 ## 8. Configuration and costs
 
-* No account, key or login is required for OCR or any of the three automated providers.
+* The nine in-app catalogue adapters do not require the reader to supply API keys. Providers may limit access.
 * `chrome-lens-py` uses Google's public Lens `crupload` endpoint and its own built-in key; Google may
   rate-limit it. The app reports `RATE_LIMITED`/`AUTH` honestly.
 * Google Books may require a key and billing for high volume; the app does not ship one.
@@ -366,12 +239,8 @@ not make for the user.
   more than 50.
 * DLsite's `robots.txt` asks for a 10-second crawl delay and disallows the paged result URLs. The app
   makes one first-page request per user action, never retries and never paginates.
-* Melonbooks publishes no `robots.txt` (HTTP 404); its search page answers, but this build keeps it
-  browser-only by product decision and sends it no request at all.
-* Suruga-ya's `robots.txt` disallows `/search/`. The app sends it no request; its browser link is
-  generated locally from the query.
-* Toranoana's `robots.txt` disallows `/api/`, `/app/` and `/ec/app/`, so the app sends it no request
-  either; only the browser link is built locally from the query. Nothing is cached for it.
+* Suruga-ya keyword searches stay in the browser. Only direct product lookups use the adapter. Shop requests do not bypass consent, access gates or rate limits.
+
 * To add a provider, implement `ProductSearchDataSource`, add a `ProviderSpec` to `ProviderCatalog`
   and register the source in `OnlineSearchController`; do not claim it in the UI until it is
   implemented and tested. A provider that cannot be queried belongs in `ProviderCatalog` as

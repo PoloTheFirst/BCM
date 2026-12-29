@@ -32,6 +32,7 @@ object DiscoveryDrafts {
                 when (id) {
                     ReverseImageProviders.SAUCE_NAO_ID -> "SauceNAO"
                     ReverseImageProviders.IQDB_ID -> "IQDB"
+                    "source-link" -> "Source link"
                     else -> null
                 }
             }

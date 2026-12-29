@@ -13,6 +13,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -71,14 +78,16 @@ import com.bookcovermatcher.ui.theme.Palette
 /**
  * Offline preview of the legacy comments (notes) stored in the staged `.xlsx`/`.xlsm` workbook.
  *
- * Read-only by construction: it lists what the scanner found, shows the original media bytes and can
- * copy one image out through the Storage Access Framework. Nothing here contacts the network, runs a
- * macro or writes to the workbook.
+ * The source stays read-only. Add record creates a separate workbook in the local library.
+ * Export uses the Storage Access Framework and never runs macros.
  */
 @Composable
 fun WorkbookCommentsScreen(ui: UiState, vm: MainViewModel) {
     val state = ui.comments
     val controller = vm.comments
+    val googlePicker = LocalGooglePicker.current
+    val linked = ui.savedWorkbooks.firstOrNull { it.id == ui.openWorkbookId }
+        ?.takeIf { com.bookcovermatcher.data.googledrive.SelectedDriveFile.isPickerLink(it) }
     BackHandler { vm.closeWorkbookComments() }
 
     var pendingExport by remember { mutableStateOf<String?>(null) }
@@ -98,63 +107,76 @@ fun WorkbookCommentsScreen(ui: UiState, vm: MainViewModel) {
     }
 
     Box(Modifier.fillMaxSize().background(Palette.Navy800)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            CommentsHeader(state, vm::closeWorkbookComments, vm::rescanOpenWorkbook)
-            ui.savedWorkbooks.firstOrNull { it.id == ui.openWorkbookId }?.let {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) { WorkbookSourceInfo(it, ui, vm) }
-            }
-            // Two lines per directory entry: the name on top, its count underneath. The count is a
-            // separate Text, so opening or reloading a spreadsheet cannot push it out of the entry, and a
-            // zero is still shown (`0 errors`) instead of disappearing.
-            SegmentedTabRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                SegmentedTab(
-                    "Comments",
-                    state.section == CommentsSection.COMMENTS,
-                    Modifier.weight(1f),
-                    count = state.comments.size.toString(),
-                ) {
-                    controller.showSection(CommentsSection.COMMENTS)
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Let the controls scroll off screen on short windows. Bound the panels so the nested
+            // lazy lists always have their own finite viewport, including when the keyboard opens.
+            val panelHeight = maxHeight.coerceAtLeast(440.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                CommentsHeader(state, vm::closeWorkbookComments) {
+                    if (linked != null) googlePicker(linked)
+                    else vm.rescanOpenWorkbook()
                 }
-                SegmentedTab(
-                    "Images",
-                    state.section == CommentsSection.MEDIA,
-                    Modifier.weight(1f),
-                    count = state.allImages.size.toString(),
-                ) {
-                    controller.showSection(CommentsSection.MEDIA)
+                WorkbookRecordActions(ui, vm)
+                ui.savedWorkbooks.firstOrNull { it.id == ui.openWorkbookId }?.let {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) { WorkbookSourceInfo(it, ui, vm, compact = true) }
                 }
-                SegmentedTab(
-                    "Catalogue",
-                    state.section == CommentsSection.CATALOGUE,
-                    Modifier.weight(1f),
-                    count = state.tables.sumOf { it.records.size }.toString(),
-                ) {
-                    controller.showSection(CommentsSection.CATALOGUE)
+                // Two lines per directory entry: the name on top, its count underneath. The count is a
+                // separate Text, so opening or reloading a spreadsheet cannot push it out of the entry, and a
+                // zero is still shown (`0 errors`) instead of disappearing.
+                SegmentedTabRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    SegmentedTab(
+                        "Comments",
+                        state.section == CommentsSection.COMMENTS,
+                        Modifier.weight(1f),
+                        count = state.comments.size.toString(),
+                    ) {
+                        controller.showSection(CommentsSection.COMMENTS)
+                    }
+                    SegmentedTab(
+                        "Images",
+                        state.section == CommentsSection.MEDIA,
+                        Modifier.weight(1f),
+                        count = state.allImages.size.toString(),
+                    ) {
+                        controller.showSection(CommentsSection.MEDIA)
+                    }
+                    SegmentedTab(
+                        "Catalogue",
+                        state.section == CommentsSection.CATALOGUE,
+                        Modifier.weight(1f),
+                        count = state.tables.sumOf { it.records.size }.toString(),
+                    ) {
+                        controller.showSection(CommentsSection.CATALOGUE)
+                    }
+                    SegmentedTab(
+                        "Insights",
+                        state.section == CommentsSection.INSIGHTS,
+                        Modifier.weight(1f),
+                        count = state.insightCountLabel,
+                    ) {
+                        controller.showSection(CommentsSection.INSIGHTS)
+                    }
                 }
-                SegmentedTab(
-                    "Insights",
-                    state.section == CommentsSection.INSIGHTS,
-                    Modifier.weight(1f),
-                    count = state.insightCountLabel,
-                ) {
-                    controller.showSection(CommentsSection.INSIGHTS)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
 
-            when {
-                state.loading -> Centered("Reading the workbook\u2026")
-                state.error != null -> Centered(state.error)
-                state.section == CommentsSection.COMMENTS -> CommentList(state, controller, ::export)
-                state.section == CommentsSection.MEDIA -> MediaBrowser(
-                    state,
-                    controller,
-                    Modifier.fillMaxSize(),
-                    onOpen = { path -> controller.openViewer(path) },
-                    onExportSelected = { exportTreeLauncher.launch(null) },
-                )
-                state.section == CommentsSection.INSIGHTS -> InsightsPanel(state, controller, Modifier.fillMaxSize())
-                else -> CatalogueBrowser(state, controller, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxWidth().height(panelHeight)) {
+                    when {
+                        state.loading -> Centered("Reading the workbook\u2026")
+                        state.error != null -> Centered(state.error)
+                        state.section == CommentsSection.COMMENTS -> CommentList(state, controller, ::export)
+                        state.section == CommentsSection.MEDIA -> MediaBrowser(
+                            state,
+                            controller,
+                            Modifier.fillMaxSize(),
+                            onOpen = { path -> controller.openViewer(path) },
+                            onExportSelected = { exportTreeLauncher.launch(null) },
+                        )
+                        state.section == CommentsSection.INSIGHTS -> InsightsPanel(state, controller, Modifier.fillMaxSize())
+                        else -> CatalogueBrowser(state, controller, Modifier.fillMaxSize()) { sheet, row ->
+                            vm.openRecordEditor(editSheet = sheet, editRow = row)
+                        }
+                    }
+                }
             }
         }
 
@@ -203,26 +225,28 @@ fun WorkbookCommentsScreen(ui: UiState, vm: MainViewModel) {
         // before any download, and the progress of the replacement itself.
         RemoteUpdateDialogs(ui, vm)
         OneDriveBrowserDialog(ui, vm)
-        GoogleDriveBrowserDialog(ui, vm)
     }
 }
 
 @Composable
 private fun CommentsHeader(state: WorkbookCommentsUi, onClose: () -> Unit, onRescan: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
-        Text("Workbook comments", color = Palette.Muted, style = MaterialTheme.typography.labelLarge)
-        Text(state.workbookName + if (state.model?.fromCache == true) " · cached" else "",
-            color = Palette.Text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-            GradientButton(onClick = onRescan, colors = Palette.NavyGradient, contentColor = Palette.Text,
-                modifier = Modifier.widthIn(min = 96.dp), minHeight = 48.dp) {
-                Text("Rescan", color = Palette.Text, fontSize = 11.sp)
-            }
-            Spacer(Modifier.width(6.dp))
-            GradientButton(onClick = onClose, colors = Palette.GreyGradient, contentColor = Palette.Text,
-                modifier = Modifier.widthIn(min = 96.dp), minHeight = 48.dp) {
-                Text("Back", color = Palette.Text, fontSize = 11.sp)
-            }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Palette.Text)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+            Text("Workbook comments", color = Palette.Muted, style = MaterialTheme.typography.labelLarge)
+            Text(
+                state.workbookName + if (state.model?.fromCache == true) " · cached" else "",
+                color = Palette.Text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onRescan) {
+            Icon(Icons.Filled.Refresh, contentDescription = "Rescan", tint = Palette.Text)
         }
     }
 }

@@ -200,13 +200,13 @@ class ReverseImageRunnerTest {
 
         val result = ReverseImageSearchRunner(listOf(sauceNao)).run(
             request = request,
-            token = 4L,
+            generation = 4L,
             shouldContinue = { false },
         )
 
         assertEquals(0, sauceNao.calls)
         assertEquals(ReverseImageState.CANCELLED, result.runs.single().state)
-        assertEquals(4L, result.token)
+        assertEquals(4L, result.generation)
         assertTrue(result.candidates.isEmpty())
     }
 
@@ -247,7 +247,7 @@ class ReverseImageRunnerTest {
     }
 
     @Test
-    fun `a stale token is dropped by the caller, and the result carries the token it ran with`() {
+    fun `a stale generation is dropped by the caller, and the result carries the generation it ran with`() {
         val sauceNao = FakeSource(
             ReverseImageProviders.SAUCE_NAO_ID,
             "SauceNAO",
@@ -256,12 +256,12 @@ class ReverseImageRunnerTest {
         )
         val runner = ReverseImageSearchRunner(listOf(sauceNao))
 
-        val stale = runner.run(request = request, token = 1L, shouldContinue = { it == 2L })
-        assertEquals(1L, stale.token)
+        val stale = runner.run(request = request, generation = 1L, shouldContinue = { it == 2L })
+        assertEquals(1L, stale.generation)
         assertEquals(ReverseImageState.CANCELLED, stale.runs.single().state)
 
-        val current = runner.run(request = request, token = 2L, shouldContinue = { it == 2L })
-        assertEquals(2L, current.token)
+        val current = runner.run(request = request, generation = 2L, shouldContinue = { it == 2L })
+        assertEquals(2L, current.generation)
         assertEquals(ReverseImageState.NO_RESULTS, current.runs.single().state)
     }
 

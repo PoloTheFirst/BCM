@@ -48,6 +48,11 @@ class ProviderSpec(
     val landingUrl: String?,
     /** How this platform encodes a space in its own search URL. */
     val queryForm: QueryForm = QueryForm.PERCENT_20,
+    /** Optional provider-owned browser shortcuts. No capability to make network calls. */
+    val shortcutGroup: String? = null,
+    val itemTemplate: String? = null,
+    val itemPath: Regex? = null,
+    val itemParameter: String? = null,
 ) {
     /** Only automated providers can be selected for an in-app search. */
     val selectable: Boolean get() = access == ProviderAccess.AUTOMATED

@@ -35,9 +35,19 @@ object ProviderCapabilities {
         tier = ProviderTier.PRIMARY_DOUJIN,
     )
 
-    /** Every capability of this build, in catalogue order. */
-    val ALL: List<ProviderCapability> = listOf(OPEN_LIBRARY, GOOGLE_BOOKS, DLSITE)
-        .filter { ProviderCatalog.byId(it.providerId) != null }
+    private fun primary(id: String, size: Int, text: String, vararg fields: SearchField) =
+        ProviderCapability(id, fields.toSet(), size, text, ProviderTier.PRIMARY_DOUJIN)
+
+    /** Keep optional plugin capabilities in the same order as the installed catalogue. */
+    val ALL: List<ProviderCapability> = listOf(
+        OPEN_LIBRARY, GOOGLE_BOOKS, DLSITE,
+        primary("mb", 50, "Melonbooks titles, circles and product links.", SearchField.TITLE, SearchField.CIRCLE, SearchField.CODE),
+        primary("sy", 1, "Suruga-ya product link or sy:501000001.", SearchField.CODE),
+        primary("tr", 24, "Toranoana titles, circles and product links.", SearchField.TITLE, SearchField.CIRCLE, SearchField.CODE),
+        primary("mal", 25, "Manga titles and IDs via the public Jikan API.", SearchField.TITLE, SearchField.CODE),
+        primary("di", 24, "Doujinshi.info book titles and links.", SearchField.TITLE),
+        primary("eh", 25, "Public E-Hentai titles and gallery links.", SearchField.TITLE, SearchField.CIRCLE, SearchField.AUTHOR),
+    ).associateBy { it.providerId }.let { capabilities -> ProviderCatalog.AUTOMATED.mapNotNull { capabilities[it.id] } }
 
     /** The capability of [providerId], or null when this build does not query that provider. */
     fun of(providerId: String): ProviderCapability? =

@@ -60,8 +60,7 @@ class SwitchingOcrTextSource(
     private val lock = Any()
     private var active: Pair<String, OcrTextSource>? = null
 
-    private fun delegate(): OcrTextSource {
-        val wanted = current()
+    internal fun delegate(wanted: String = current()): OcrTextSource {
         synchronized(lock) {
             val existing = active
             if (existing != null && existing.first == wanted) return existing.second

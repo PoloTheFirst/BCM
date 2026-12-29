@@ -239,6 +239,9 @@ class DlsitePluginDeviceTest {
             select(original)
             assertEquals(0, original.calls.get())
             withContext(Dispatchers.Main) { controller.onCapture(byteArrayOf(1, 2, 3)) }
+            assertTrue(controller.ui.value.catalogue is CatalogueUi.Idle)
+            assertEquals(0, original.calls.get())
+            search("Example Catalogue")
             val mixed = awaitFound(2).catalogue as CatalogueUi.Found
             assertEquals(1, original.calls.get())
             search(mixed.query)

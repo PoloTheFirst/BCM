@@ -83,6 +83,21 @@ internal class PluginManager(
         }
     }
 
+    /** A removed parent cannot restore itself through its own child catalogue. Verify the local
+     * descriptor first, then use the normal import path so the user's paused choices survive. */
+    suspend fun restoreMarketplace(): String = withContext(worker) {
+        val parent = catalogue?.parent ?: return@withContext "No marketplace in this edition."
+        val verify = catalogue.bundled[parent] ?: return@withContext "Choose the marketplace setup file."
+        try {
+            verify()
+            importDescriptor(parent)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            "Could not restore the marketplace. Import its setup file or retry."
+        }
+    }
+
     private fun isChild(id: String) = catalogue?.fetch?.containsKey(id) == true
     private fun parentActive() = entries[catalogue?.parent]?.let { row(it).status == PluginStatus.ENABLED } == true
 
@@ -194,7 +209,10 @@ internal class PluginManager(
             catch (_: Exception) {
                 lock.withLock {
                     currentCoroutineContext().ensureActive()
-                    set(entry, PluginStatus.FAILED, message = "Download failed. Check your connection and retry.")
+                    val message = if (catalogue?.bundled?.containsKey(id(entry)) == true) {
+                        "Could not restore this plugin from the app. Retry or import its setup file."
+                    } else "Download failed. Check your connection and retry."
+                    set(entry, PluginStatus.FAILED, message = message)
                 }
             }
         }

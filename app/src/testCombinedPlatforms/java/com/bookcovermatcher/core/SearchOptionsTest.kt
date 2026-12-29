@@ -58,7 +58,7 @@ class SearchLimitsTest {
  */
 class SearchRoutingTest {
 
-    @Test fun onlyTheInAppProvidersAreSelectedByDefault() {
+    @Test fun newlyIntegratedSitesRequireExplicitSelection() {
         assertEquals(setOf("ol", "gb", "dl"), SearchRouting.DEFAULT_SELECTION)
         assertEquals(SearchRouting.DEFAULT_SELECTION, SearchRouting.sanitize(null))
     }
@@ -83,46 +83,35 @@ class SearchRoutingTest {
         assertEquals(setOf("ol"), SearchRouting.toggle(setOf("ol"), "twitter"))
     }
 
-    @Test fun melonbooksAndSurugaYaCanNeverBeSelected() {
-        // Stored selections from an older build are cleaned on read, not trusted.
-        assertEquals(emptySet<String>(), SearchRouting.sanitize(listOf("mb")))
-        assertEquals(setOf("ol"), SearchRouting.sanitize(listOf("ol", "mb", "sy")))
-        // A tap on either card cannot change the selection.
-        assertEquals(setOf("ol"), SearchRouting.toggle(setOf("ol"), "mb"))
-        assertEquals(setOf("ol"), SearchRouting.toggle(setOf("ol"), "sy"))
-        assertEquals(emptySet<String>(), SearchRouting.toggle(emptySet(), "mb"))
-        // And neither counts as an in-app provider.
-        assertTrue(SearchRouting.automated(setOf("mb")).isEmpty())
-        assertTrue(SearchRouting.automated(setOf("sy")).isEmpty())
-        assertFalse(SearchRouting.hasAutomated(setOf("mb", "sy")))
-    }
-
-    @Test fun theNewProvidersAreShortcutsOnly() {
-        assertEquals(setOf("ol"), SearchRouting.sanitize(listOf("ol", "dm", "eh", "di", "mal", "nh", "tr")))
-        listOf("dm", "eh", "di", "mal", "nh", "tr").forEach { id ->
-            assertEquals("$id must never be selectable", setOf("ol"), SearchRouting.toggle(setOf("ol"), id))
+    @Test fun allSixNewSourcesAreIndividuallySelectableAndRetainFallbackLinks() {
+        val newIds = listOf("mb", "sy", "tr", "eh", "mal", "di")
+        assertEquals(newIds.toSet(), SearchRouting.sanitize(newIds + listOf("dm", "nh", "unknown")))
+        assertEquals(newIds, SearchRouting.automated(newIds.reversed().toSet()).map { it.id })
+        for (id in newIds) {
+            val selection = SearchRouting.toggle(emptySet(), id)
+            assertEquals(setOf(id), selection)
+            assertTrue(SearchRouting.hasAutomated(selection))
+            assertEquals(id, SearchRouting.automated(selection).single().id)
+            assertTrue(SearchRouting.toggle(selection, id).isEmpty())
+            assertTrue(requireNotNull(ProviderCatalog.byId(id)).hasLink)
+            assertFalse(SearchRouting.shortcuts().any { it.id == id })
         }
-        assertTrue(SearchRouting.automated(setOf("dm", "eh", "di", "mal", "nh", "tr")).isEmpty())
-        assertFalse(SearchRouting.hasAutomated(setOf("di", "mal", "nh", "tr")))
-        assertEquals(
-            listOf("mb", "sy", "tr", "nh", "eh", "dm", "mal", "di"),
-            SearchRouting.shortcuts().map { it.id },
-        )
     }
 
-    @Test fun toranoanaIsAShortcutOnlyAndNeverEnablesAnInAppSearch() {
-        // v2.2.4: Toranoana is browser-only - no documented public API, and an 18+ catalogue.
-        val toranoana = requireNotNull(ProviderCatalog.byId("tr"))
+    @Test fun browserOnlySourcesCannotBeResurrectedByStoredSelections() {
+        assertEquals(listOf("nh", "dm"), SearchRouting.shortcuts().map { it.id })
+        assertEquals(setOf("ol"), SearchRouting.sanitize(listOf("ol", "dm", "nh")))
+        for (id in listOf("dm", "nh")) {
+            assertEquals(setOf("ol"), SearchRouting.toggle(setOf("ol"), id))
+            assertTrue(SearchRouting.automated(setOf(id)).isEmpty())
+        }
+    }
 
-        assertFalse("Toranoana must never be selectable", toranoana.selectable)
-        assertEquals(emptySet<String>(), SearchRouting.sanitize(listOf("tr")))
-        assertEquals(setOf("ol"), SearchRouting.toggle(setOf("ol"), "tr"))
-        assertTrue(SearchRouting.automated(setOf("tr")).isEmpty())
-        assertFalse("a shortcut must not enable an in-app search", SearchRouting.hasAutomated(setOf("tr")))
-        // It stays a visible card with its own verified link.
-        assertTrue(SearchRouting.shortcuts().any { it.id == "tr" })
-        assertTrue(toranoana.hasLink)
-        assertTrue(toranoana.searchUrl("Blue Archive").startsWith("https://ec.toranoana.jp/"))
+    @Test fun toranoanaKeepsItsAllAgesBrowserFallback() {
+        val toranoana = requireNotNull(ProviderCatalog.byId("tr"))
+        assertTrue(toranoana.selectable)
+        assertEquals("https://ec.toranoana.jp/tora/ec/app/catalog/list?searchWord=Blue%20Archive",
+            toranoana.searchUrl("Blue Archive"))
     }
 
     @Test fun onlySelectedPlatformsAreRoutedToInAppSearch() {
@@ -132,8 +121,8 @@ class SearchRoutingTest {
     }
 
     @Test fun aBrowserOnlyShortcutNeverEnablesASearch() {
-        assertTrue(SearchRouting.automated(setOf("sy")).isEmpty())
-        assertFalse("a shortcut must not enable an in-app search", SearchRouting.hasAutomated(setOf("sy", "mb")))
+        assertTrue(SearchRouting.automated(setOf("nh")).isEmpty())
+        assertFalse("a shortcut must not enable an in-app search", SearchRouting.hasAutomated(setOf("dm", "nh")))
         assertTrue(SearchRouting.hasAutomated(setOf("ol")))
     }
 
@@ -142,9 +131,9 @@ class SearchRoutingTest {
         assertTrue(SearchRouting.key(setOf("ol")) != SearchRouting.key(setOf("ol", "gb")))
     }
 
-    @Test fun theRegistryDeclaresElevenPlatformsOfWhichThreeAreSelectable() {
+    @Test fun theRegistryDeclaresElevenPlatformsOfWhichNineAreSelectable() {
         assertEquals(11, ProviderCatalog.ALL.size)
-        assertEquals(3, ProviderCatalog.SELECTABLE.size)
-        assertEquals(8, ProviderCatalog.BROWSER_ONLY.size)
+        assertEquals(9, ProviderCatalog.SELECTABLE.size)
+        assertEquals(2, ProviderCatalog.BROWSER_ONLY.size)
     }
 }

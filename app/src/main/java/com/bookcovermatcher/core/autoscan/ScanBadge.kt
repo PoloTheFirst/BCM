@@ -2,7 +2,7 @@
 
 package com.bookcovermatcher.core.autoscan
 
-/** The camera badge texts of v1 (`setBadge(...)` calls in `js/auto-scan.js`), unchanged. */
+/** Shutter state shown below the cover. */
 object ScanBadge {
     const val AUTO_ON = "Auto-scan on"
     const val AUTO_ARMED = "Auto-scan armed"
@@ -10,6 +10,8 @@ object ScanBadge {
     const val TAP_TO_START = "Tap Scan to start"
 
     fun text(t: ScanTick): String = when (t.phase) {
+        ScanPhase.FIND_EDGES -> "Show all four corners"
+        ScanPhase.PAUSED -> "Next cover in ${t.remainingSeconds} s"
         ScanPhase.HOLD_STILL -> "Hold still…"
         ScanPhase.TOO_DARK -> "Too dark"
         ScanPhase.TOO_BRIGHT -> "Too bright"

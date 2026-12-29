@@ -4,7 +4,7 @@
 
 <p align="center"><a href="../../README.md">BCM Plus</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
 
-> **Local AppAuth prototype (2026-11-13):** Google and Microsoft sign-in now use AppAuth browser authorization with PKCE, with memory-only refresh sessions. The prior GIS/MSAL setup and verification evidence below are historical. Direct cloud browsing remains; Google has no dedicated document-picker fallback. Live authorization is pending portal configuration and testing. Publication is blocked; local release APK builds are allowed for testing. Follow [APP_AUTH_PROTOTYPE.md](APP_AUTH_PROTOTYPE.md) for the current setup and limitations.
+> See [current sign-in setup](APP_AUTH_PROTOTYPE.md) for Microsoft AppAuth with PKCE and native Google Picker. The registration notes below describe earlier builds.
 
 Reviewed 2026-11-13 for local 225 / 2.7.0-dev.2.
 

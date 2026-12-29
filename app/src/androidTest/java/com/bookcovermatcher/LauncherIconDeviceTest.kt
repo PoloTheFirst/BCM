@@ -7,7 +7,6 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.os.Build
 import androidx.core.graphics.ColorUtils
@@ -54,15 +53,19 @@ class LauncherIconDeviceTest {
         return pixels
     }
 
-    @Test fun sophieLauncherKeepsTheOriginalDayAndNightArtwork() {
+    @Test fun sophieLauncherUsesTheWhiteAndPlumPlusMasters() {
         val previous = prefs.palette
         try {
             select(PalettePreferences())
             val info = onlyLauncher("Sophie")
-            for ((mode, tile) in listOf(day to "#FAF5EF", night to "#80435C")) {
+            val page = app.getColor(R.color.bcm_logo_page)
+            val gilt = app.getColor(R.color.bcm_logo_gilt)
+            val tiles = listOf(day to R.color.bcm_logo_tile_light, night to R.color.bcm_logo_tile_dark)
+            for ((mode, resource) in tiles) {
+                val tile = app.getColor(resource)
                 val pixels = pixels(info, mode)
-                assertTrue("Missing $tile launcher background", pixels.count { it == Color.parseColor(tile) } > 1000)
-                val page = Color.parseColor(if (mode == day) "#FEDBE2" else "#FDB1CB")
+                assertTrue("Missing $tile launcher background", pixels.count { it == tile } > 1000)
+                assertTrue("Missing flat gilt edge", pixels.count { it == gilt } > 25)
                 assertTrue("Missing matching book foreground", pixels.count { it == page } > 150)
             }
         } finally {

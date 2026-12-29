@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<lint>
+    <!-- Only loaded for the Microsoft native redirect msal{clientId}://auth.
+         The literal empty path rejects / and /unexpected. Omitting android:path
+         accepts any path. MsalDependencyDeviceTest exercises Android resolution.
+         Keep every other AppLinkUrlError fatal, including empty scheme or host. -->
+    <issue id="AppLinkUrlError">
+        <ignore regexp="^`?android:path`? cannot be empty$" />
+    </issue>
+</lint>

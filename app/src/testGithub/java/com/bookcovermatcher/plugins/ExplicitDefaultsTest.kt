@@ -85,6 +85,26 @@ class ExplicitDefaultsTest {
         } finally { owner.cancel() }
     }
 
+    @Test fun restoringTheParentVerifiesTheBundleAndRespectsPreviousGroupChoices() = runBlocking {
+        val owner = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val settings = Settings()
+        try {
+            val manager = start(owner, settings) { error("No network") }
+            manager.toggle(library, false)!!.join()
+            manager.remove(parent).join()
+            assertTrue(manager.restoreMarketplace().startsWith("Imported"))
+            assertEquals(PluginStatus.DISABLED, manager.rows.value.single { it.descriptor.id == parent }.status)
+            manager.toggle(parent, true)!!.join()
+            assertEquals(PluginStatus.DISABLED, manager.rows.value.single { it.descriptor.id == library }.status)
+            assertEquals(PluginStatus.ENABLED, manager.rows.value.single { it.descriptor.id == dlsite }.status)
+            manager.remove(parent).join()
+            val invalid = PluginCatalogue(parent, emptyMap(), mapOf(parent to { error("Bad descriptor") }))
+            val broken = PluginManager(editionPlugins, settings, owner, Dispatchers.Unconfined, catalogue = invalid)
+            assertTrue(broken.restoreMarketplace().contains("Could not restore"))
+            assertFalse(parent in broken.imported.value)
+        } finally { owner.cancel() }
+    }
+
     @Test fun legacyEmptyPartialAndUnsetSelectionsAreDistinct() {
         assertTrue(initialPluginSelection(dlsite, null))
         assertFalse(initialPluginSelection(dlsite, emptySet()))

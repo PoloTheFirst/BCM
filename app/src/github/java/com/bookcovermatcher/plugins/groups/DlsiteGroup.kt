@@ -9,7 +9,7 @@ internal class DlsiteGroup : PlatformGroup(
     id = "bcm.dlsite",
     index = 1,
     name = "DLsite Fetch",
-    description = "A search sends your query to the DLsite books catalogue. Results may include mature listings.",
+    description = "Find a title, circle or work ID. Listings may include mature content.",
     entries = listOf(
         ProviderSpec(
             id = DlsiteResponseParser.PROVIDER_ID,
@@ -21,6 +21,7 @@ internal class DlsiteGroup : PlatformGroup(
             landingUrl = "https://www.dlsite.com/books/",
             // Measured 2026-10-23: `keyword/Blue%20Archive` -> 403, `keyword/Blue+Archive` -> 200 (30 works).
             queryForm = QueryForm.PLUS,
+            itemPath = DlsiteResponseParser.ITEM_PATH,
         ),
     ),
     createSources = { listOf(DlsiteSource()) },

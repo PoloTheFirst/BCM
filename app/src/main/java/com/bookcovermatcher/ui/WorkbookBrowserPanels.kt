@@ -570,7 +570,12 @@ private fun decodeThumbnail(bytes: ByteArray, maxEdge: Int): android.graphics.Bi
  * workbook's own order, with one shared horizontal scroll so the header travels with its values.
  */
 @Composable
-fun CatalogueBrowser(state: WorkbookCommentsUi, controller: WorkbookCommentsController, modifier: Modifier = Modifier) {
+fun CatalogueBrowser(
+    state: WorkbookCommentsUi,
+    controller: WorkbookCommentsController,
+    modifier: Modifier = Modifier,
+    edit: (String, Int) -> Unit,
+) {
     Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         SheetSelector(state, controller)
         Spacer(Modifier.height(6.dp))
@@ -584,8 +589,7 @@ fun CatalogueBrowser(state: WorkbookCommentsUi, controller: WorkbookCommentsCont
         }
         if (state.tables.isEmpty()) {
             EmptyNote(
-                "No worksheet here looks like a catalogue table (a header row with at least three columns " +
-                    "and rows under it). Nothing is guessed.",
+                "Use a Title heading or at least three named columns with records below.",
             )
             return@Column
         }
@@ -639,8 +643,8 @@ fun CatalogueBrowser(state: WorkbookCommentsUi, controller: WorkbookCommentsCont
         }
         Spacer(Modifier.height(4.dp))
         when (state.catalogueView) {
-            CatalogueView.CARDS -> RecordCards(records, state, controller)
-            CatalogueView.TABLE -> WorksheetTables(tables, records, onCellClick = { table, record, field ->
+            CatalogueView.CARDS -> RecordCards(records, state, controller, edit)
+            CatalogueView.TABLE -> WorksheetTables(tables, records, edit, onCellClick = { table, record, field ->
                 controller.peekCell(table.sheetName, record, field)
             }) { table, record ->
                 controller.openSource(
@@ -658,6 +662,7 @@ private fun RecordCards(
     records: List<CatalogueRow>,
     state: WorkbookCommentsUi,
     controller: WorkbookCommentsController,
+    edit: (String, Int) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize()) {
         items(records.size) { index ->
@@ -693,11 +698,16 @@ private fun RecordCards(
                     fontSize = 9.sp,
                 )
                 // The record's row is a verified location; the app labels it as a row, not a cell.
-                SmallAction("Go to row") {
-                    controller.openSource(
-                        "${table.sheetName} row ${record.row + 1}",
-                        SourceLocations.ofRecord(table, record, state.sheets),
-                    )
+                Row(Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        edit(table.sheetName, record.row)
+                    }, modifier = Modifier.weight(1f)) { Text("Edit record") }
+                    androidx.compose.material3.TextButton(onClick = {
+                        controller.openSource(
+                            "${table.sheetName} row ${record.row + 1}",
+                            SourceLocations.ofRecord(table, record, state.sheets),
+                        )
+                    }, modifier = Modifier.weight(1f)) { Text("Go to row") }
                 }
             }
         }
@@ -708,7 +718,7 @@ private fun RecordCards(
 private val TABLE_CELL_WIDTH = 104.dp
 
 /** Width of the frozen row-number column, so it stays visible while the cells scroll sideways. */
-private val TABLE_ROW_LABEL_WIDTH = 40.dp
+private val TABLE_ROW_LABEL_WIDTH = 56.dp
 
 /**
  * Every column of every worksheet in scope, in the workbook's own order.
@@ -722,6 +732,7 @@ private val TABLE_ROW_LABEL_WIDTH = 40.dp
 private fun WorksheetTables(
     tables: List<CatalogueTable>,
     records: List<CatalogueRow>,
+    edit: (String, Int) -> Unit,
     onCellClick: (CatalogueTable, CatalogueRecord, CatalogueField) -> Unit,
     onGoToRow: (CatalogueTable, CatalogueRecord) -> Unit,
 ) {
@@ -741,6 +752,7 @@ private fun WorksheetTables(
                     horizontal = horizontal,
                     onCellClick = { field -> onCellClick(table, record, field) },
                     onClick = { onGoToRow(table, record) },
+                    onEdit = { edit(table.sheetName, record.row) },
                 )
             }
             if (rows.isEmpty()) {
@@ -830,17 +842,18 @@ private fun TableDataRow(
     horizontal: ScrollState,
     onCellClick: (CatalogueField) -> Unit,
     onClick: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier.width(TABLE_ROW_LABEL_WIDTH)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 3.dp, vertical = 4.dp),
-        ) {
-            Text(
-                "${record.row + 1}",
-                color = Palette.Accent, fontSize = 8.5.sp, fontWeight = FontWeight.Bold,
-            )
+        Column(Modifier.width(TABLE_ROW_LABEL_WIDTH), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.material3.TextButton(
+                onClick = onClick,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp),
+            ) { Text("${record.row + 1}") }
+            androidx.compose.material3.TextButton(
+                onClick = onEdit,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp),
+            ) { Text("Edit") }
         }
         Row(Modifier.horizontalScroll(horizontal)) {
             // One cell per column of the table, in the table's own order: values are aligned with

@@ -61,41 +61,93 @@ internal fun PluginsScreen(manager: PluginManager, onOpenUrl: (String) -> Unit) 
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Plugins", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-        Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Import plugin") }
-        EditionImportHelp(onOpenUrl)
+        val marketplace = manager.catalogue
+        val canRestore = marketplace != null && marketplace.parent in marketplace.bundled &&
+            marketplace.parent !in imported
+        if (canRestore) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Column(Modifier.padding(WorkspaceSpacing.card), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        PluginIllustration(PluginArt.MARKET, Modifier.size(50.dp))
+                        Text("Plugin Marketplace", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text("Restore from this app, then turn it on to resume your saved groups.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = { scope.launch { message = manager.restoreMarketplace() } }) {
+                        Text("Restore offline")
+                    }
+                }
+            }
+        }
         message?.let {
             Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium)
         }
         for (row in rows) key(row.descriptor.id) {
-            PluginSwitchCard(row, manager)
+            val caption = if (row.descriptor.id == marketplace?.parent) {
+                val groups = registry.filter { it.descriptor.id in imported && it.descriptor.id in marketplace.fetch }
+                val active = groups.count { it.status == PluginStatus.ENABLED }
+                if (row.status == PluginStatus.ENABLED) "$active of ${groups.size} plugins on"
+                else "Turn on to use your installed plugins."
+            } else row.descriptor.description
+            PluginSwitchCard(row, manager, caption)
             EditionPluginPanel(row, registry, imported, manager)
             row.card?.let { card ->
                 Panel(card.title) { Text(card.body, style = MaterialTheme.typography.bodyMedium) }
             }
         }
-        if (rows.isEmpty()) PluginEmptyState(
+        if (rows.isEmpty() && !canRestore) PluginEmptyState(
             "No imported plugins",
             "Choose a .bcmplugin file to add a plugin supported by this edition.",
         )
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        FilledTonalButton(modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), onClick = {
+            try { picker.launch(arrayOf("*/*")) }
+            catch (_: android.content.ActivityNotFoundException) { message = "No document picker is available." }
+        }) { Text("Import plugin") }
+        EditionImportHelp(onOpenUrl)
     }
 }
 
 @Composable
-internal fun PluginSwitchCard(row: PluginRow, manager: PluginManager) {
+internal fun PluginSwitchCard(row: PluginRow, manager: PluginManager, caption: String) {
     val id = row.descriptor.id
     val paused = row.status == PluginStatus.PAUSED
+    var removing by rememberSaveable(id) { mutableStateOf(false) }
+    if (removing) {
+        AlertDialog(
+            onDismissRequest = { removing = false },
+            title = { Text("Remove ${row.descriptor.name}?") },
+            text = {
+                Text(when {
+                    id == manager.catalogue?.parent -> "All groups will pause. Their settings and your records will stay on this device."
+                    manager.catalogue?.bundled?.containsKey(id) == true -> "You can restore this group offline. Your saved records will stay on this device."
+                    else -> "You will need the setup file to import this plugin again."
+                })
+            },
+            confirmButton = { TextButton(onClick = { removing = false; manager.remove(id) }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancel") } },
+        )
+    }
     PluginSettingRow(
         name = row.descriptor.name,
+        art = PluginArt.forId(id),
+        caption = caption,
+        grouped = manager.catalogue?.fetch?.containsKey(id) == true,
         summary = row.descriptor.description,
         checked = row.status == PluginStatus.ENABLED || (paused && row.rememberedOn),
         enabled = row.status in setOf(PluginStatus.DISABLED, PluginStatus.ENABLED, PluginStatus.FAILED),
         status = when (row.status) {
             PluginStatus.ENABLING -> "Enabling…"
             PluginStatus.DISABLING -> "Disabling…"
+            PluginStatus.PAUSED -> if (row.rememberedOn) "Paused · resumes on" else "Paused · stays off"
             else -> row.message
         },
         onToggle = { manager.toggle(id, it) },
-        onRemove = { manager.remove(id) },
+        onRemove = { removing = true },
     )
 }

@@ -147,7 +147,8 @@ object IqdbResultParser {
             val url = urlPattern.find(line)?.groupValues?.get(1) ?: continue
             val similarityText = percentPattern.find(line)?.groupValues?.get(1)
             val similarity = similarityText?.toDoubleOrNull()
-            val title = line.substringBefore(url).trim().trim('-', ':', '\u2013', '\u2014')
+            val title = line.substringBefore(url).replace(percentPattern, "")
+                .replace(Regex("(?i)\\bsimilarity\\b"), "").trim().trim('-', ':', '\u2013', '\u2014')
             val metadata = LinkedHashMap<String, String>()
             metadata["submitted"] = "pasted by the user"
             if (similarityText != null) metadata["similarity"] = "$similarityText%"

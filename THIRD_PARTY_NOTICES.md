@@ -1,8 +1,22 @@
 # Third-party notices — BookCoverMatcher
 
-## Current authentication implementation — v2.7.0
+## Development preview · Google Picker
 
-This supersedes the Google/MSAL runtime dependency descriptions below for the current implementation. Historical release notices remain as evidence for those releases. The direct dependencies on MSAL and Google Play services auth have been removed. The resolved releaseRuntimeClasspath no longer contains com.microsoft.identity, com.google.android.gms or display-mask coordinates.
+Google Picker uses `com.google.android.gms:play-services-auth:22.0.0` with auth-api-phone 18.0.2, auth-base 18.0.10, base 18.5.0, basement 18.9.0, fido 20.0.1 and tasks 18.2.0. The [Android SDK terms](https://developer.android.com/studio/terms) apply to Google SDK components. The seven Play services archives supply their own [open-source notices](https://developers.google.com/android/guides/opensource). BCM bundles those notices in **More → Open-source licences → Sign-in**. Google Picker requests per-file access only.
+
+Personal OneDrive uses [AppAuth for Android 0.11.1](https://github.com/openid/AppAuth-Android/tree/0.11.1) from the OpenID Foundation under [Apache License 2.0](https://github.com/openid/AppAuth-Android/blob/0.11.1/LICENSE). The complete licence is in the same Sign-in document. The preview no longer includes the old MSAL or display-mask dependencies.
+
+When redistributing, retain the original licence terms, copyright and attribution notices, identify changed files and provide the corresponding BCM source and build instructions for the distributed binary. The SDK retains its own terms. Review permission to combine and distribute it with this GPL project separately. This inventory grants no extra permissions.
+
+## Development preview services
+
+Android Files uses the Android Storage Access Framework. Google Picker uses the Drive `drive.file` scope. The account-wide Drive browser has been retired. Document providers handle their own account connections and synchronization.
+
+BCM Plus can request public shop metadata from Melonbooks, Toranoana and Suruga-ya. It also uses [Jikan](https://docs.api.jikan.moe/) for MyAnimeList metadata, the [Doujinshi.info API](https://doujinshi-info.github.io/documentation/) and the [E-Hentai metadata API](https://ehwiki.org/wiki/API). These are external services. Their content and thumbnails retain their respective owners’ rights. Google Lens and other image-search apps handle shared covers outside BCM Plus. See [Privacy Policy](PRIVACY_POLICY.md) for the data each action can send.
+
+## Historical authentication implementation — v2.7.0
+
+This section describes the historical v2.7.0 authentication build. The development preview uses the Google Picker dependency listed above. Historical release notices remain as evidence for those releases. The direct dependencies on MSAL and Google Play services auth have been removed. The resolved releaseRuntimeClasspath no longer contains com.microsoft.identity, com.google.android.gms or display-mask coordinates.
 
 `net.openid:appauth:0.11.1` is provided by the OpenID Foundation under Apache License 2.0. Source and licence: https://github.com/openid/AppAuth-Android/tree/0.11.1 and https://github.com/openid/AppAuth-Android/blob/0.11.1/LICENSE. Its published POM declares androidx.browser:browser:1.3.0, androidx.appcompat:appcompat:1.3.0 and androidx.annotation:annotation:1.2.0; AndroidX components use Apache License 2.0. Resolved AndroidX versions may be raised by this app's existing dependencies. Existing project notices still apply to other components.
 
@@ -28,7 +42,7 @@ cannot grant licences for.
 | PaddleOCR PP-OCRv6 medium recogniser `rec.onnx` | revision `50c7eac…` | Apache-2.0 | `assets/ocr/ppocrv6/rec.onnx` | **Verified** |
 | PaddleOCR recognition dictionary `ppocrv6_dict.txt` | 18,708 entries, git blob `270082aa…` | Apache-2.0 | `native/ocr/assets/ppocrv6_dict.txt` + APK asset | **Verified** |
 | OpenCLIP code (`open_clip_torch`) | 3.3.0 | MIT | **Build time only** — `tools/export_openclip_onnx.py`; not shipped | **Verified** |
-| OpenCLIP weights `ViT-B-32` / `laion2b_s34b_b79k`, quantised here to int8 ONNX | upstream repo `laion/CLIP-ViT-B-32-laion2B-s34B-b79K` @ `1a25a446`; our file sha256 `d0ee5e32…`, 96,919,211 B | **MIT** (declared by LAION: `cardData.license = "mit"`, and the model card shows "License: mit") | `assets/models/openclip_image.onnx` inside the APK | **Verified.** MIT allows redistribution and derivative works, so the int8 conversion is distributable - but the weights are **MIT, not GPL**: keep the LAION attribution and ship this notice with the APK (both are done). The LAION-2B *dataset* has its own terms; only the weights' declared licence is relied on. Conversion: `tools/export_openclip_onnx.py` (open_clip 3.3.0, torch 2.14.1), image tower only, 224x224 input, 512-d output, no calibration data. |
+| OpenCLIP weights `ViT-B-32` / `laion2b_s34b_b79k`, quantised here to int8 ONNX | [LAION model card](https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K/tree/1a25a446) at `1a25a446`; our file sha256 `d0ee5e32…`, 96,919,211 B | **MIT** (declared by LAION: `cardData.license = "mit"`, and the model card shows "License: mit") | `assets/models/openclip_image.onnx` inside the APK | **Verified.** MIT allows redistribution and derivative works, so the int8 conversion is distributable - but the weights are **MIT, not GPL**: keep the LAION attribution and ship this notice with the APK (both are done). The LAION-2B *dataset* has its own terms; only the weights' declared licence is relied on. Conversion: `tools/export_openclip_onnx.py` (open_clip 3.3.0, torch 2.14.1), image tower only, 224x224 input, 512-d output, no calibration data. |
 | `chrome-lens-py` | 3.8.2 | MIT | Python wheel inside the APK (Chaquopy) | **Verified** (PyPI metadata: "MIT License") |
 | `protobuf` (Python) | 6.33.6 | BSD-3-Clause | Python wheel inside the APK | **Verified** (PyPI metadata) |
 | Chaquopy (Gradle plugin + runtime) | 17.1.0 | MIT | Build plugin + runtime in the APK | **Unresolved (minor).** The published POM carries no licence block, so MIT rests on Chaquopy's own documentation; confirm against the version you redistribute. |

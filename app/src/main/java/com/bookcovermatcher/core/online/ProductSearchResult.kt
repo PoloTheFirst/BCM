@@ -42,6 +42,8 @@ class ProductSearchResult(
      * a listing has no "author" and no "publisher", so it must not claim either.
      */
     val isMarketplace: Boolean = false,
+    /** Only explicitly typed, validated ISBNs. A provider's product or volume ID is separate. */
+    val isbns: List<String> = emptyList(),
 ) {
     val authorLine: String
         get() = when {

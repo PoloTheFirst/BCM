@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +55,11 @@ import com.bookcovermatcher.ReverseCandidateUi
 import com.bookcovermatcher.ReverseImageProviderUi
 import com.bookcovermatcher.core.online.reverse.DiscoveryImageState
 import com.bookcovermatcher.core.online.reverse.ReverseImageState
+import com.bookcovermatcher.core.online.reverse.SourceLink
+import com.bookcovermatcher.online.DiscoveryRecord
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.bookcovermatcher.online.ReverseDiscovery
 import com.bookcovermatcher.online.OnlineSearchController
 import com.bookcovermatcher.ui.components.ButtonLabel
@@ -61,17 +67,21 @@ import com.bookcovermatcher.ui.components.FieldLabel
 import com.bookcovermatcher.ui.components.GradientButton
 import com.bookcovermatcher.ui.theme.Palette
 
-/**
- * Reverse-image discovery: the two providers, their states, and the candidates to review.
- *
- * The section exists to keep four things visibly separate, because conflating them is the whole failure mode
- * this feature is guarded against:
- *
- *  1. **SauceNAO is tried first**, IQDB second — the rows say so, in that order, with each provider's own state.
- *  2. **IQDB is manual-only** in this build, and the row says exactly that instead of pretending to search.
- *  3. **A candidate is a suggestion** until the user confirms or rejects it; each row shows that decision.
- *  4. **Provider scores are attributed**, never merged into one number.
- */
+@Composable
+internal fun ImageSearchActions(enabled: Boolean, send: (google: Boolean) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        androidx.compose.material3.Button(
+            onClick = { send(true) }, enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text("Search with Google Lens", textAlign = TextAlign.Center) }
+        androidx.compose.material3.OutlinedButton(
+            onClick = { send(false) }, enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text("Choose another image search app", textAlign = TextAlign.Center) }
+    }
+}
+
+/** An image goes to only the destination tapped by the reader. */
 @Composable
 fun ReverseImageSection(
     ui: OnlineSearchUi,
@@ -82,43 +92,96 @@ fun ReverseImageSection(
     onToggleBookmark: (ReverseCandidateUi) -> Unit = {},
     onAddToWishlist: (ReverseCandidateUi) -> Unit = {},
     onBookmarkAllDiscovery: () -> Unit = {},
+    hasCover: Boolean = false,
+    onRecord: ((ReverseCandidateUi) -> Unit)? = null,
+    onCatalogue: (String) -> Unit = {},
 ) {
     val discovery = controller.discovery ?: return
     if (!discovery.reverseAvailable()) return
     val reverse = ui.reverse
-    FieldLabel("C \u00B7 Reverse-image discovery (SauceNAO first, IQDB second)")
-
-    reverse.providers.forEach { provider ->
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var editKey by remember { mutableStateOf(false) }
+    val paste = reverse.linkFormOpen
+    var iqdb by remember(ui.coverRevision) { mutableStateOf(false) }
+    // After a share, keep the action for the returned page above the fold.
+    val returned = reverse.candidates.firstOrNull { it.manual && it.decision != CandidateDecision.REJECTED }
+    if (returned != null && onRecord != null) {
+        androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(WorkspaceSpacing.card), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
+                Text("Source ready", style = MaterialTheme.typography.titleMedium)
+                Text(returned.title.ifBlank { returned.sourceUrl.orEmpty() }, maxLines = 3,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                UseRecordAction(returned, controller, discovery, ui, onRecord)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+    Text("Find the source", style = MaterialTheme.typography.titleLarge)
+    Text(if (hasCover) "Google Lens receives the cover. Tap a matching page to import it. Selected catalogues can fill the form."
+        else "Choose a cover to search for matching pages, or add a link below.",
+        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(vertical = 12.dp))
+    ImageSearchActions(hasCover) { google ->
+        if (controller.discovery === discovery && controller.ui.value.coverRevision == ui.coverRevision) {
+            discovery.shareCover(context, google)
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Text("Using another app? Share a product page to BCM Plus or paste its link below.",
+        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+    TextButton(onClick = { discovery.showLinkForm(!paste) }, modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp)) {
+        Text(if (paste) "Close link form" else "Add a source link from results")
+    }
+    if (paste) {
+        var link by remember(ui.coverRevision) { mutableStateOf("") }
+        var title by remember(ui.coverRevision) { mutableStateOf("") }
+        var invalid by remember(ui.coverRevision) { mutableStateOf(false) }
+        androidx.compose.material3.FilledTonalButton(onClick = {
+            // Access only actual clipboard text after a tap. Never resolve a clipboard URI.
+            val pasted = runCatching {
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
+                clip?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.text?.takeIf { it.length <= 8192 }
+                    ?.let { SourceLink.fromShare(it.toString()) }
+            }.getOrNull()
+            invalid = pasted == null
+            if (pasted != null) link = pasted
+        }, modifier = Modifier.padding(vertical = 10.dp).fillMaxWidth().heightIn(min = 48.dp)) { Text("Paste page link") }
+        OutlinedTextField(link, { link = it.take(2049); invalid = false }, Modifier.fillMaxWidth(),
+            singleLine = true, label = { Text("Source page URL") }, isError = invalid,
+            supportingText = { Text(if (invalid) "Enter one complete HTTPS link." else "Paste the page you found in the image search.") })
+        OutlinedTextField(title, { title = it.take(300) }, Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            label = { Text("Title (optional)") }, singleLine = true)
+        val candidate = discovery.sourceLink(link, title)
+        if (candidate != null && onRecord != null) {
+            UseRecordAction(candidate, controller, discovery, ui, onRecord)
+        }
+        TextButton(onClick = {
+            invalid = !discovery.addSourceLink(link, title)
+            if (!invalid) discovery.showLinkForm(false)
+        }) { Text("Add to review") }
+    }
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 10.dp))
+    Text("More image sources", style = MaterialTheme.typography.titleMedium)
+    if (reverse.running) SmallAction("Cancel", Palette.Danger, discovery::cancelReverseSearch)
+    else if (reverse.sauceNaoConfigured) {
+        androidx.compose.material3.FilledTonalButton(
+            onClick = discovery::runReverseSearch, enabled = hasCover,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text("Send cover to SauceNAO") }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { editKey = !editKey }) {
+            Text(if (reverse.sauceNaoConfigured) "Manage SauceNAO key" else "Set up SauceNAO")
+        }
+        TextButton(onClick = { iqdb = !iqdb }) { Text("IQDB in browser") }
+    }
+    if (editKey) SauceNaoKeyBlock(reverse.sauceNaoKeyHint, discovery)
+    reverse.providers.filter { if (it.manualOnly) iqdb else reverse.sauceNaoConfigured || editKey }.forEach { provider ->
         ReverseProviderRow(provider) { url -> if (discovery.reverseAvailable()) onOpenUrl(url) }
         Spacer(Modifier.height(6.dp))
     }
-
-    SauceNaoKeyBlock(reverse.sauceNaoKeyHint, discovery)
-    Spacer(Modifier.height(10.dp))
-
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (reverse.running) {
-            SmallAction("Cancel", Palette.Danger, discovery::cancelReverseSearch)
-        } else {
-            GradientButton(
-                onClick = discovery::runReverseSearch,
-                colors = Palette.AccentGradient,
-                contentColor = Palette.OnAccent2,
-                modifier = Modifier.weight(1f),
-                minHeight = 42.dp,
-            ) { ButtonLabel("Search by this cover", Palette.OnAccent2, 12.5f) }
-        }
-    }
-    Text(
-        "SauceNAO searches the image itself. IQDB is manual-only, so its row opens its own page instead.",
-        color = Palette.Muted,
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(top = 6.dp),
-    )
+    if (iqdb) IqdbPasteBlock(discovery)
+    if (reverse.sauceNaoConfigured) ResultLimitPicker(ui.resultLimit, controller::setResultLimit)
 
     reverse.note?.let {
         Text(it, color = Palette.Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
@@ -149,6 +212,13 @@ fun ReverseImageSection(
                 onToggleBookmark = { if (discovery.reverseAvailable()) onToggleBookmark(candidate) },
                 onAddToWishlist = { if (discovery.reverseAvailable()) onAddToWishlist(candidate) },
             )
+            if (onRecord != null && candidate.key != returned?.key) UseRecordAction(candidate, controller, discovery, ui, onRecord)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val lookup = candidate.productId.ifBlank { candidate.sourceUrl.orEmpty() }
+                if (lookup.isNotBlank() && ui.providers.isNotEmpty()) {
+                    TextButton(onClick = { onCatalogue(lookup) }) { Text("Check in catalogue") }
+                }
+            }
             Spacer(Modifier.height(8.dp))
         }
         // Discovery-scoped bulk action. Deliberately placed here, under the candidates it acts on, and not beside the
@@ -164,7 +234,7 @@ fun ReverseImageSection(
             border = BorderStroke(1.dp, Palette.Accent2),
         ) { ButtonLabel("Bookmark all discovery results", Palette.Accent2, 12.5f) }
         Text(
-            "Bookmarks the $eligible discovery result(s) above (SauceNAO and IQDB). Platform search results are " +
+            "Bookmarks the $eligible discovery result(s) above. Platform search results are " +
                 "not touched by this action.",
             color = Palette.Muted,
             style = MaterialTheme.typography.bodySmall,
@@ -172,8 +242,7 @@ fun ReverseImageSection(
         )
     }
 
-    Spacer(Modifier.height(10.dp))
-    IqdbPasteBlock(discovery)
+
 }
 
 @Composable
@@ -279,7 +348,87 @@ private fun SauceNaoKeyBlock(hint: String?, discovery: ReverseDiscovery) {
     )
 }
 
-/** One candidate: what it is, who found it, its picture, and what the user decided. */
+/** A tap sends only an exact product query to its selected catalogue. The manual option stays local. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UseRecordAction(
+    candidate: ReverseCandidateUi,
+    controller: OnlineSearchController,
+    discovery: ReverseDiscovery,
+    ui: OnlineSearchUi,
+    onRecord: (ReverseCandidateUi) -> Unit,
+) {
+    val record = DiscoveryRecord.prepare(candidate) ?: return
+    val match = DiscoveryRecord.request(record)?.takeIf { target ->
+        ui.enabled && ui.providers.any { it.id == target.providerId && !it.manual }
+    }
+    val request = match?.takeIf { it.providerId in ui.selectedProviders }
+    if (match != null && request == null) {
+        Text("Select ${match.providerName} to look up this link and include the site in future searches.",
+            style = MaterialTheme.typography.bodyMedium)
+        androidx.compose.material3.OutlinedButton(
+            onClick = {
+                if (match.providerId !in controller.ui.value.selectedProviders)
+                    controller.toggleProvider(match.providerId)
+            },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).heightIn(min = 52.dp),
+        ) { Text("Select ${match.providerName}") }
+    }
+    // Revoke pending work on a different cover, edited details, decision or source. Thumbnails may
+    // finish independently and are never part of a record.
+    val draft = record.copy(imageBytes = null, imageSource = null, imageState = DiscoveryImageState.NOT_REQUESTED)
+    // Keep the exact action from the tap. Using the latest callback here would let a
+    // lookup started on one workbook open the form for a different workbook.
+    var pending by remember(discovery, ui.coverRevision, draft, request) {
+        mutableStateOf<((ReverseCandidateUi) -> Unit)?>(null)
+    }
+    fun current() = controller.discovery === discovery && discovery.reverseAvailable() &&
+        controller.ui.value.coverRevision == ui.coverRevision
+    if (request != null) {
+        val work = request.productId ?: "this book"
+        Text(if (pending != null) "Checking $work on ${request.providerName}…"
+            else "Checks $work on ${request.providerName} to fill missing details.",
+            style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        androidx.compose.material3.Button(onClick = {
+            if (current()) {
+                if (request != null) pending = onRecord else onRecord(record)
+            }
+        }, enabled = pending == null, modifier = Modifier.heightIn(min = 52.dp)) { Text("Use in record") }
+        if (request != null) TextButton(onClick = {
+            pending = null
+            if (current()) onRecord(record)
+        }, modifier = Modifier.heightIn(min = 52.dp)) { Text("Use without lookup") }
+    }
+    val deliver = pending
+    if (deliver != null && request != null) LaunchedEffect(discovery, ui.coverRevision, draft, request, deliver) {
+        val source = controller.selectedRecordSource(request.providerId)
+        if (source == null || !current()) {
+            pending = null
+            return@LaunchedEffect
+        }
+        val enriched = try {
+            withContext(Dispatchers.IO) {
+                DiscoveryRecord.enrich(record, source.search(request.query, 1))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        if (pending !== deliver) return@LaunchedEffect
+        pending = null
+        if (!current() || source !== controller.selectedRecordSource(request.providerId)) return@LaunchedEffect
+        if (enriched == null) discovery.reportRecordFallback(request.providerName)
+        deliver(enriched ?: record)
+    }
+}
+
+/** The selected source, its evidence and the user's decision. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CandidateCard(
@@ -305,7 +454,7 @@ private fun CandidateCard(
             CandidateThumbnail(candidate)
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(
-                    candidate.title.ifBlank { "(no title sent by the provider)" },
+                    candidate.title.ifBlank { candidate.sourceUrl ?: "No title provided" },
                     color = Palette.Text,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -371,7 +520,7 @@ private fun CandidateCard(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
-            candidate.sourceUrl?.let { url -> SmallAction("Open \u2197", Palette.Accent) { onOpenUrl(url) } }
+            candidate.sourceUrl?.let { url -> SmallAction("Open source ↗", Palette.Accent) { onOpenUrl(url) } }
         }
 
         // Per-card collection actions, mirroring the platform result cards. A bookmark writes to `Bookmarks` only;

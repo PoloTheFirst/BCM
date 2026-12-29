@@ -79,38 +79,40 @@ class WorkbookSourceBindingTest {
         assertEquals("Permission denied", WorkbookSourceStatus.failure(RemoteFailure.PermissionDenied))
     }
 
-    @Test fun googleImportBindsAccountAndDuplicateCannotStealIt() = runBlocking {
+    @Test fun pickerImportBindsByFileIdAndKeepsIndependentCopies() = runBlocking {
         source.content = bytes()
-        var current = account
-        val session = GoogleDriveSession(source, network, library, downloader, account = { current })
+        val session = GoogleDriveSession(source, network, library, downloader)
         val first = session.importItem(item) as GoogleDriveImportOutcome.Imported
-        current = SourceAccount("google:another", "Another")
-        val duplicate = session.importItem(item.copy(id = "different-file")) as GoogleDriveImportOutcome.Imported
+        val duplicate = session.importItem(item) as GoogleDriveImportOutcome.Imported
+        val different = session.importItem(item.copy(id = "different-file")) as GoogleDriveImportOutcome.Imported
         assertTrue(duplicate.alreadySaved)
         assertEquals(first.workbookId, duplicate.workbookId)
-        assertEquals(account.key, library.byId(first.workbookId)!!.remote!!.accountKey)
+        assertNotEquals(first.workbookId, different.workbookId)
+        assertEquals(SelectedDriveFile.GRANT_KEY, library.byId(first.workbookId)!!.remote!!.accountKey)
         assertEquals(item.id, library.byId(first.workbookId)!!.remote!!.itemId)
+        assertEquals("different-file", library.byId(different.workbookId)!!.remote!!.itemId)
     }
 
-    @Test fun explicitRelinkRequiresSameContentAndNeverAddsAnotherWorkbook() = runBlocking {
+    @Test fun openingASavedLegacyAccountFileRequiresANewSelection() = runBlocking {
         val entry = local()
-        val linked = library.setRemote(entry.id, RemoteOrigin("old-id"), WorkbookOrigin.GOOGLE_DRIVE)!!
-        val session = GoogleDriveSession(source, network, library, downloader, account = { account })
-        source.content = bytes() + byteArrayOf(1)
-        assertTrue(session.importItem(item, relinkId = entry.id) is GoogleDriveImportOutcome.Failed)
-        assertEquals(linked.remote, library.byId(entry.id)!!.remote)
+        val linked = library.setRemote(entry.id, RemoteOrigin(item.id, accountKey = account.key),
+            WorkbookOrigin.GOOGLE_DRIVE)!!
+        val session = GoogleDriveSession(source, network, library, downloader)
+        val picker = SelectedDriveFile(source, session, library)
+        assertEquals(GoogleDriveImportOutcome.Failed(RemoteFailure.BadRequest), picker.open(item.id, linked))
+        assertTrue(source.probeRequests.isEmpty())
         source.content = bytes()
-        assertTrue(session.importItem(item, relinkId = entry.id) is GoogleDriveImportOutcome.Imported)
-        assertEquals(account.key, library.byId(entry.id)!!.remote!!.accountKey)
-        assertEquals(item.id, library.byId(entry.id)!!.remote!!.itemId)
-        assertEquals(1, library.list().size)
+        source.probeResult = RemoteResult.Ok(RemoteState.Present(item))
+        val imported = picker.open(item.id) as GoogleDriveImportOutcome.Imported
+        assertNotEquals(entry.id, imported.workbookId)
+        assertEquals(linked, library.byId(entry.id))
+        assertTrue(SelectedDriveFile.isPickerLink(library.byId(imported.workbookId)!!))
+        assertTrue(source.listingRequests.isEmpty())
     }
 
-    @Test fun accountSwitchDuringDownloadDiscardsBothProviderResults() = runBlocking {
+    @Test fun accountSwitchDuringOneDriveDownloadDiscardsResult() = runBlocking {
         source.content = bytes()
         var generation = 1L
-        val google = GoogleDriveSession(source, network, library, downloader, account = { account }, generation = { generation })
-        assertEquals(GoogleDriveImportOutcome.Cancelled, google.importItem(item) { generation++ })
         val microsoft = OneDriveSession(source, network, library, downloader, account = { account }, generation = { generation })
         assertEquals(OneDriveImportOutcome.Cancelled, microsoft.importItem(item) { generation++ })
         assertTrue(library.list().isEmpty())

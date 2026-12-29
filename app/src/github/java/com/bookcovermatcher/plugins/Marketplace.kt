@@ -50,12 +50,12 @@ internal val marketplaceEntries = listOf(
         "Search Open Library and Google Books."),
     MarketplaceEntry("DLsite Fetch", "dlsite", "e4794a5005a489f944bb1cb70eea645301671015",
         "Search the DLsite books catalogue. Results may include mature listings."),
-    MarketplaceEntry("Doujin Shop Shortcuts", "doujin-shop", "835dfcbe44ad8a59f7db95be022d751a432622f4",
-        "Open Melonbooks, Suruga-ya and Toranoana in your browser. Some listings are for adults."),
-    MarketplaceEntry("Explicit Database Shortcuts", "explicit-database", "36f47ba18d483d767a893b5decac6531c8b51058",
-        "Includes links to explicit adult sites. Opens nhentai, E-Hentai, Doujin no Mori, MyAnimeList or Doujinshi.info in your browser."),
+    MarketplaceEntry("Doujin Shop Search", "doujin-shop", "835dfcbe44ad8a59f7db95be022d751a432622f4",
+        "Search Melonbooks and Toranoana or look up a Suruga-ya product link. Some listings are for adults."),
+    MarketplaceEntry("Explicit Database Search", "explicit-database", "36f47ba18d483d767a893b5decac6531c8b51058",
+        "Search public E-Hentai, MyAnimeList and Doujinshi.info listings. Includes adult content. Two more sites open in the browser."),
     MarketplaceEntry("Reverse Image Discovery", "reverse-image-discovery", "50a8dce34aaddf1f7dbb31a6f65a38baa8e90654",
-        "Search a cover with SauceNAO or open IQDB in your browser."),
+        "Send a cover to Google Lens, search SauceNAO or review links from IQDB."),
 )
 
 internal val editionCatalogue = PluginCatalogue(marketplace.id, marketplaceEntries.associate { entry ->

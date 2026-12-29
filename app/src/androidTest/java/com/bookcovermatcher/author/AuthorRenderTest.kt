@@ -27,6 +27,25 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AuthorRenderTest {
 
+    @Test fun offlineProfileArtworkRendersFromTheTargetApk() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val names = listOf("banner.webp", "polothefirst.svg", "badge-bash.svg") +
+            listOf("version", "feature", "platform").flatMap { listOf("$it-dark.svg", "$it-light.svg") }
+        for (name in names) {
+            val bytes = assets.open("author/$name").use { it.readBytes() }
+            val bitmap = requireNotNull(AuthorImageDecoder.decode(bytes, density = 2f)) { name }.bitmap
+            val colors = mutableSetOf<Int>()
+            for (y in 0 until bitmap.height step 2) {
+                for (x in 0 until bitmap.width step 2) {
+                    val pixel = bitmap.getPixel(x, y)
+                    if ((pixel ushr 24) == 255) colors.add(pixel)
+                }
+                if (colors.size > 8) break
+            }
+            assertTrue("$name must contain visible artwork", colors.size > 1)
+        }
+    }
+
     /** Detects a root that already carries a viewBox, so the canvas is not scaled twice. */
     private val VIEW_BOX = Regex("<svg\\b[^>]*viewBox", RegexOption.IGNORE_CASE)
 

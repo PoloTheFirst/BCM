@@ -50,6 +50,13 @@ internal class Parser(private val source: String) {
                     i++
                 }
 
+                PROFILE_HEADING.matches(trimmed) -> {
+                    flush()
+                    val heading = PROFILE_HEADING.matchEntire(trimmed)!!
+                    out += MdBlock.Heading(1, Inline.parse(heading.groupValues[1]))
+                    i++
+                }
+
                 HEADING.find(line) != null -> {
                     flush()
                     val match = HEADING.find(line)!!
@@ -197,36 +204,40 @@ internal class Parser(private val source: String) {
         }
         val html = run.toString()
 
-        val pictures = IMG_TAG.findAll(html).mapNotNull { tag -> attributes(tag.value) }.toList()
-        val sources = SOURCE_TAG.findAll(html).mapNotNull { tag -> attributes(tag.value) }.toList()
-
-        val darkSource = sources.firstOrNull { source ->
-            source["media"]?.contains("dark", ignoreCase = true) == true
-        }
-        val alt = pictures.firstOrNull()?.get("alt").orEmpty().ifBlank { "contribution graph" }
-
-        if (darkSource != null) {
-            val src = darkSource["srcset"] ?: darkSource["src"]
-            val first = src?.substringBefore(',')?.trim()?.substringBefore(' ')
-            if (!first.isNullOrBlank()) out += MdBlock.Image(alt = alt, url = first)
-            return i
-        }
-
-        pictures.forEach { image ->
-            val src = image["src"] ?: image["srcset"] ?: return@forEach
-            if (src.isBlank()) return@forEach
-            out += MdBlock.Image(alt = image["alt"].orEmpty().ifBlank { "image" }, url = src)
-        }
-        if (pictures.isEmpty()) {
-            sources.forEach { source ->
-                val src = source["srcset"] ?: return@forEach
-                val first = src.substringBefore(',').trim().substringBefore(' ')
-                if (first.isBlank()) return@forEach
-                out += MdBlock.Image(alt = alt, url = first)
+        // A single HTML run may hold several linked <picture>s and plain <img>s.
+        // A source belongs only to its own picture, even when they share a line.
+        val initialSize = out.size
+        var preferred: String? = null
+        var fallback: String? = null
+        var inPicture = false
+        for (match in IMAGE_TAG.findAll(html)) {
+            val tag = match.value
+            when (match.groupValues[1].lowercase()) {
+                "picture", "/picture" -> {
+                    if (inPicture) (preferred ?: fallback)?.let { out += MdBlock.Image("image", it) }
+                    inPicture = !tag.startsWith("</")
+                    preferred = null
+                    fallback = null
+                }
+                "source" -> {
+                    val source = attributes(tag) ?: continue
+                    if (!inPicture) continue
+                    val src = (source["srcset"] ?: source["src"])?.substringBefore(',')
+                        ?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() } ?: continue
+                    if (fallback == null) fallback = src
+                    if (source["media"]?.contains("dark", ignoreCase = true) == true) preferred = src
+                }
+                "img" -> {
+                    val image = attributes(tag) ?: continue
+                    val src = preferred ?: image["src"] ?: image["srcset"] ?: continue
+                    if (src.isNotBlank()) out += MdBlock.Image(image["alt"].orEmpty().ifBlank { "image" }, src)
+                    preferred = null
+                    fallback = null
+                }
             }
         }
 
-        if (pictures.isEmpty() && sources.isEmpty() && EMBED.containsMatchIn(html)) {
+        if (out.size == initialSize && EMBED.containsMatchIn(html)) {
             val alts = ALT.findAll(html)
                 .map { it.groupValues[1].trim() }
                 .filter { it.isNotEmpty() }
@@ -292,6 +303,7 @@ internal class Parser(private val source: String) {
     }
 
     private companion object {
+        val PROFILE_HEADING = Regex("<h1[^>]*>([^<]+)</h1>", RegexOption.IGNORE_CASE)
         val HEADING = Regex("^ {0,3}(#{1,6})\\s+(.*)$")
         val HORIZONTAL_RULE = Regex("^ {0,3}([-*_])(?:\\s*\\1){2,}\\s*$")
         val BULLET = Regex("^(\\s*)([-*+])\\s+(.*)$")
@@ -299,8 +311,7 @@ internal class Parser(private val source: String) {
         val STANDALONE_IMAGE = Regex("^!\\[([^\\]]*)\\]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)$")
         val ALT = Regex("alt\\s*=\\s*\"([^\"]*)\"", RegexOption.IGNORE_CASE)
         val EMBED = Regex("<\\s*(img|picture|iframe|video|svg|audio)\\b", RegexOption.IGNORE_CASE)
-        val IMG_TAG = Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE)
-        val SOURCE_TAG = Regex("<source\\b[^>]*>", RegexOption.IGNORE_CASE)
+        val IMAGE_TAG = Regex("<(/?picture|img|source)\\b[^>]*>", RegexOption.IGNORE_CASE)
         val ATTRIBUTE = Regex("([A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(\"([^\"]*)\"|'([^']*)')")
     }
 }

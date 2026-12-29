@@ -32,7 +32,7 @@ class GoogleBooksSource(
         if (trimmed.isEmpty()) return ProductSearchOutcome.Empty(trimmed)
         val capped = limit.coerceIn(1, MAX_LIMIT)
         return try {
-            val response = http.getJson(buildUrl(trimmed, capped), acceptLanguage = "en")
+            val response = http.getJson(buildUrl(trimmed, capped))
             val parsed = try {
                 GoogleBooksResponseParser.parse(response.body, capped)
             } catch (e: Exception) {
@@ -50,9 +50,9 @@ class GoogleBooksSource(
         }
     }
 
-    private fun buildUrl(query: String, limit: Int): String =
+    internal fun buildUrl(query: String, limit: Int): String =
         "$ENDPOINT?q=" + URLEncoder.encode(query, "UTF-8") +
-            "&maxResults=$limit&printType=books&langRestrict=en"
+            "&maxResults=$limit&printType=books"
 
     companion object {
         const val ENDPOINT = "https://www.googleapis.com/books/v1/volumes"

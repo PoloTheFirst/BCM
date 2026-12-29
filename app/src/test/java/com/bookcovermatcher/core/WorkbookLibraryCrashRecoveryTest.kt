@@ -231,10 +231,7 @@ class WorkbookLibraryCrashRecoveryTest {
 
     // ---- 7. the index describes a file that is not there --------------------------------------
 
-    @Test fun anEntryWhoseFileIsMissingIsListedAndCannotBeRepairedByReImporting() {
-        // KNOWN LIMITATION, pinned deliberately (see the Phase 7 report §24.10). The entry is listed, the
-        // copy is missing, `useSavedWorkbook` says so — and re-importing the same file answers
-        // `AlreadySaved` without putting the bytes back, so the UI cannot repair it either.
+    @Test fun exactReimportRestoresMissingCopyWithoutChangingItsIdentity() {
         val entry = seed()
         assertTrue(target(entry).delete())
 
@@ -245,8 +242,9 @@ class WorkbookLibraryCrashRecoveryTest {
 
         assertTrue("… and re-import recognises the bytes it already knows", reimported is ImportResult.AlreadySaved)
         assertEquals(entry.id, (reimported as ImportResult.AlreadySaved).workbook.id)
-        assertFalse("but the file is still missing", library.fileOf(entry).isFile)
-        assertEquals("so the entry cannot be opened until that is fixed", 1, library.list().size)
+        assertArrayEquals(oldBytes(), library.fileOf(entry).readBytes())
+        assertEquals(entry, library.list().single())
+        assertFalse(File(dir, "import.tmp").exists())
     }
 
     @Test fun anEntryWhoseFileIsMissingDoesNotBlockADifferentFile() {
@@ -306,5 +304,85 @@ class WorkbookLibraryCrashRecoveryTest {
         assertArrayEquals("and it must be unchanged", before, backupOf(entry).readBytes())
         assertFalse(stagingOf(entry).exists())
     }
-}
 
+    @Test fun interruptedSwapDoesNotLetAnUnrelatedThirdVersionOverwriteTheLastBackup() {
+        val entry = seed()
+        val original = target(entry).readBytes()
+        val pending = newBytes()
+        backupOf(entry).writeBytes(original)
+        target(entry).writeBytes(pending)
+        val restarted = WorkbookLibrary(dir)
+        assertTrue(restarted.replaceFrom(entry.id, download(TestWorkbooks.xlsxBytes("third")), origin()) is ReplaceResult.Rejected)
+        assertArrayEquals(original, backupOf(entry).readBytes())
+        assertArrayEquals(pending, target(entry).readBytes())
+        assertEquals(entry, restarted.byId(entry.id))
+        assertFalse(stagingOf(entry).exists())
+    }
+
+    @Test fun exactRetryOfInterruptedSwapKeepsBothCopiesUntilIndexCommitSucceeds() {
+        val entry = seed()
+        val original = target(entry).readBytes()
+        val pending = newBytes()
+        backupOf(entry).writeBytes(original)
+        target(entry).writeBytes(pending)
+        val barrier = File(dir, "library.json.tmp").also { assertTrue(it.mkdir()) }
+        assertTrue(library.replaceFrom(entry.id, download(pending), origin()) is ReplaceResult.Rejected)
+        assertArrayEquals(original, backupOf(entry).readBytes())
+        assertArrayEquals(pending, target(entry).readBytes())
+        assertEquals(entry, library.byId(entry.id))
+        if (barrier.exists()) assertTrue(barrier.delete())
+        val recovered = WorkbookLibrary(dir).replaceFrom(entry.id, download(pending), origin()) as ReplaceResult.Replaced
+        assertEquals(sha(pending), recovered.workbook.sha256)
+        assertEquals(recovered.workbook, library.byId(entry.id))
+        assertFalse(backupOf(entry).exists())
+        assertArrayEquals(pending, target(entry).readBytes())
+    }
+
+    @Test fun aMissingCopyCannotPassAsUnchangedJustBecauseItsMetadataMatches() {
+        val entry = seed()
+        val original = target(entry).readBytes()
+        assertTrue(target(entry).delete())
+        assertTrue(library.replaceFrom(entry.id, download(original), origin()) is ReplaceResult.Replaced)
+        assertArrayEquals(original, target(entry).readBytes())
+    }
+
+    @Test fun backupIndexSurvivesInterruptionAndPreservesAllPreviousEntries() {
+        val entry = seed()
+        val index = File(dir, "library.json")
+        val old = File(dir, "library.json.old")
+        assertTrue(index.renameTo(old))
+        val restarted = WorkbookLibrary(dir)
+        assertEquals(entry, restarted.byId(entry.id))
+        assertTrue(old.isFile)
+        val next = restarted.import(newBytes().inputStream(), "Next.xlsx") as ImportResult.Added
+        assertEquals(setOf(entry.id, next.workbook.id), WorkbookLibrary(dir).list().map { it.id }.toSet())
+        assertTrue(index.isFile)
+        assertFalse(old.exists())
+    }
+
+    @Test fun receiptForAnotherRevisionCannotInstallDifferentBytes() {
+        val entry = seed()
+        val original = target(entry).readBytes()
+        val before = File(dir, "library.json").readBytes()
+        val result = library.replaceFrom(entry.id, download(), origin(), expectedSha = sha(original))
+        assertTrue(result is ReplaceResult.Rejected)
+        assertArrayEquals(before, File(dir, "library.json").readBytes())
+        assertArrayEquals(original, target(entry).readBytes())
+        assertFalse(backupOf(entry).exists())
+        assertFalse(stagingOf(entry).exists())
+        val valid = newBytes()
+        assertTrue(library.replaceFrom(entry.id, download(valid), origin(), expectedSha = sha(valid)) is ReplaceResult.Replaced)
+        assertArrayEquals(valid, target(entry).readBytes())
+    }
+
+    @Test fun recoveryMustMatchTheReviewedBytesBeforeAnEntryIsCreated() {
+        val entry = seed()
+        val initial = files()
+        val original = target(entry).readBytes()
+        val rejected = library.saveRecordCopy(newBytes().inputStream(), "Recovered.xlsx", expectedSha = entry.sha256)
+        assertTrue(rejected is ImportResult.Rejected)
+        assertEquals(initial, files())
+        assertEquals(listOf(entry), library.list())
+        assertArrayEquals(original, target(entry).readBytes())
+    }
+}

@@ -2,6 +2,7 @@
 
 package com.bookcovermatcher.core.online.reverse
 
+import com.bookcovermatcher.core.online.DlsiteResponseParser
 import com.bookcovermatcher.core.online.OnlineQuery
 import com.bookcovermatcher.core.wishlist.MiniJson
 
@@ -100,8 +101,6 @@ class SauceNaoResponse(
  */
 object SauceNaoResponseParser {
 
-    private val RJ = Regex("(?i)\\bRJ[\\s_-]?(\\d{6,8})\\b")
-
     fun parse(
         json: String,
         searchedAtMillis: Long,
@@ -166,7 +165,8 @@ object SauceNaoResponseParser {
         val indexName = text(header?.get("index_name"))
 
         val extUrls = (data?.get("ext_urls") as? List<*>)?.map { text(it) }.orEmpty()
-        val sourceUrl = extUrls.firstOrNull { it.startsWith("https://", true) }
+        val official = extUrls.firstOrNull { DlsiteResponseParser.workIdOf(it) != null }
+        val sourceUrl = official ?: extUrls.firstOrNull { SourceLink.parse(it) != null }
             ?: extUrls.firstOrNull { it.startsWith("http://", true) }
             ?: extUrls.firstOrNull { it.isNotBlank() }
 
@@ -181,11 +181,9 @@ object SauceNaoResponseParser {
             text(data?.get("author_name")),
             text(data?.get("member_name")),
         )
-        // A product code is extracted from what the provider actually sent; nothing is assumed about a
-        // `dlsite_id`-style key existing in the response.
-        val scannedForCode = listOfNotNull(title, sourceUrl, text(data?.get("dlsite_id")).takeIf { it.isNotBlank() })
-            .joinToString(" ")
-        val productId = RJ.find(scannedForCode)?.let { OnlineQuery.normalizeCode(it.value) }.orEmpty()
+        // A title or a third-party query string can mention an unrelated product.
+        val productId = official?.let(DlsiteResponseParser::workIdOf)
+            ?: OnlineQuery.normalizeCode(text(data?.get("dlsite_id"))).takeIf(DlsiteResponseParser::isWorkId).orEmpty()
 
         val metadata = LinkedHashMap<String, String>()
         indexName.takeIf { it.isNotBlank() }?.let { metadata["index"] = it }

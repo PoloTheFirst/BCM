@@ -28,8 +28,20 @@ class ProviderTierTest {
         assertTrue(ProviderCapabilities.isSecondary("ol"))
         assertTrue(ProviderCapabilities.isSecondary("GB"))
         assertFalse(ProviderCapabilities.isSecondary("unknown"))
-        assertEquals(listOf("dl"), ProviderCapabilities.primaryProviders().map { it.id })
+        assertEquals(listOf("dl", "mb", "sy", "tr", "eh", "mal", "di"), ProviderCapabilities.primaryProviders().map { it.id })
         assertEquals(listOf("ol", "gb"), ProviderCapabilities.secondaryProviders().map { it.id })
+    }
+
+    @Test
+    fun `provider fields restrict title circle and author fanout`() {
+        val all = ProviderCapabilities.ALL.map { it.providerId }.toSet()
+        fun eligible(raw: String) = ProviderCapabilities.eligible(all, OnlineQuery.parse(raw), includeSecondary = false)
+            .map { it.id }
+        assertEquals(listOf("dl", "mb", "tr", "eh", "mal", "di"), eligible("title:Sample"))
+        assertEquals(listOf("dl", "mb", "tr", "eh"), eligible("circle:Studio"))
+        assertEquals(listOf("eh"), eligible("author:Artist"))
+        assertEquals(setOf(SearchField.CODE), requireNotNull(ProviderCapabilities.of("sy")).fields)
+        assertEquals(1, requireNotNull(ProviderCapabilities.of("sy")).pageSize)
     }
 
     @Test

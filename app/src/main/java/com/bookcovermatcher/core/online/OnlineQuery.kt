@@ -77,62 +77,37 @@ data class OnlineQuery(
     companion object {
 
         /** `title:…`, `circle:…`, `author:…`, `code:…` (also `t:`/`c:`/`a:`/`id:`); anything else is a title. */
-        private val PREFIX = Regex("^(title|t|circle|c|author|a|code|id|r):(.*)$", RegexOption.IGNORE_CASE)
-
-        /** A shop's own product code, e.g. DLsite's `RJ01234567`. */
-        private val CODE = Regex("\\bRJ\\d{6,10}\\b", RegexOption.IGNORE_CASE)
-
-        /** The same code as people type it: `RJ 01234567`, `RJ-01234567`. */
-        private val SPACED_CODE = Regex("\\bRJ[\\s\\-]?\\d{6,10}\\b", RegexOption.IGNORE_CASE)
+        private val PREFIX = Regex("""(?:^|\s)(title|t|circle|c|author|a|code|id|r):""", RegexOption.IGNORE_CASE)
+        private val WORK_ID = Regex("""\b(?:RJ|BJ|VJ)[\s-]?[0-9]{6,10}\b""", RegexOption.IGNORE_CASE)
 
         /**
-         * Reads [raw] into its parts. A bare `RJ…` code anywhere in the text is taken out and used as the
-         * code, because that is what the user means by it; everything unprefixed becomes the title. Runs of
-         * whitespace collapse and full-width ASCII folds to half-width, but the text is never otherwise
-         * rewritten.
+         * A field continues until the next prefix. Keep a multi-word circle or author together so
+         * that its last word cannot accidentally become a title and reach the wrong catalogue.
          */
         fun parse(raw: String, imageReference: String? = null): OnlineQuery {
-            val text = foldWidth(raw).trim()
-            val title = StringBuilder()
+            val text = collapse(foldWidth(raw))
+            val markers = PREFIX.findAll(text).toList()
+            val title = StringBuilder(text.substring(0, markers.firstOrNull()?.range?.first ?: text.length))
             var circle = ""
             var author = ""
             var code = ""
-            for (token in text.split(' ')) {
-                if (token.isBlank()) continue
-                val match = PREFIX.matchEntire(token)
-                if (match != null) {
-                    val value = collapse(match.groupValues[2])
-                    when (match.groupValues[1].lowercase()) {
-                        "title", "t" -> title.append(' ').append(value)
-                        "circle", "c" -> circle = value
-                        "author", "a" -> author = value
-                        "code", "id", "r" -> code = value
-                    }
-                    continue
-                }
-                val codeHit = CODE.find(token)
-                if (codeHit != null) {
-                    code = codeHit.value.uppercase()
-                    val rest = token.replace(codeHit.value, "")
-                    if (rest.isNotBlank()) title.append(' ').append(rest)
-                    continue
-                }
-                title.append(' ').append(token)
-            }
-            var cleanTitle = collapse(title.toString())
-            // A code typed without spaces around it — or with one — is still evidence, not part of the title.
-            if (code.isEmpty()) {
-                val hit = SPACED_CODE.find(text) ?: CODE.find(cleanTitle)
-                if (hit != null) {
-                    code = normalizeCode(hit.value)
-                    cleanTitle = collapse(cleanTitle.replace(hit.value, ""))
+            for ((index, marker) in markers.withIndex()) {
+                val to = markers.getOrNull(index + 1)?.range?.first ?: text.length
+                val value = text.substring(marker.range.last + 1, to).trim()
+                when (marker.groupValues[1].lowercase()) {
+                    "title", "t" -> title.append(' ').append(value)
+                    "circle", "c" -> circle = value
+                    "author", "a" -> author = value
+                    "code", "id", "r" -> code = normalizeCode(value)
                 }
             }
-            // The `rj` half of a spaced code must not survive as a title word.
-            if (code.isNotEmpty()) cleanTitle = collapse(cleanTitle.replace(Regex("(?i)\\brj\\b"), ""))
-            if (code.isNotEmpty()) code = normalizeCode(code)
+            val hit = WORK_ID.find(title)
+            if (code.isEmpty() && hit != null) {
+                code = normalizeCode(hit.value)
+                title.delete(hit.range.first, hit.range.last + 1)
+            }
             return OnlineQuery(
-                title = cleanTitle,
+                title = collapse(title.toString()),
                 circle = circle,
                 author = author,
                 code = code,

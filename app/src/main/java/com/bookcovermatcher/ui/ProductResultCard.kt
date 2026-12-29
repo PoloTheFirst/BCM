@@ -142,11 +142,11 @@ fun ProductResultCard(
                     Chip(item.provider, Palette.Accent)
                     Chip(item.matchType, Palette.Accent2)
                 }
-                Row(
+                FlowRow(
                     modifier = Modifier.padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (item.bookmarked) Text("★ Bookmarked", color = Palette.Ok, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    if (item.bookmarked) Text("★ In bookmarks", color = Palette.Ok, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                     if (item.wishlisted) Text("✓ In wishlist", color = Palette.Accent, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -170,8 +170,8 @@ fun ProductResultCard(
             )
             FlowRow(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 ResultActionChip("Open website", Palette.Accent, trailingLabel = "↗") { onOpen(item.detailUrl) }
                 ResultActionChip(

@@ -43,13 +43,20 @@ object GoogleBooksResponseParser {
         if (rawItems != null && rawItems !is List<*>) {
             throw ParseException("The response has an \"items\" field that is not an array.")
         }
-        val items = rawItems as? List<*> ?: return emptyList<ProductSearchResult>() to intOf(map["totalItems"])
+        val total = intOf(map["totalItems"])
+        if (map.containsKey("error") || (rawItems == null && total != 0)) {
+            throw ParseException("Google Books did not return a catalogue page.")
+        }
+        val items = rawItems as? List<*> ?: return emptyList<ProductSearchResult>() to 0
         val out = ArrayList<ProductSearchResult>(minOf(limit, items.size))
         for (raw in items) {
             if (out.size >= limit) break
             parseVolume(raw)?.let { out.add(it) }
         }
-        return out to intOf(map["totalItems"])
+        if (out.isEmpty() && (items.isNotEmpty() || (total ?: 0) > 0)) {
+            throw ParseException("Google Books returned no readable records.")
+        }
+        return out to total
     }
 
     private fun parseVolume(raw: Any?): ProductSearchResult? {
@@ -68,11 +75,11 @@ object GoogleBooksResponseParser {
 
         val publisher = (info["publisher"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
         val language = (info["language"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
-        val identifier = (info["industryIdentifiers"] as? List<*>)
-            ?.asSequence()
-            ?.mapNotNull { it as? Map<*, *> }
-            ?.mapNotNull { (it["identifier"] as? String)?.trim()?.takeIf(String::isNotEmpty) }
-            ?.firstOrNull()
+        val industry = (info["industryIdentifiers"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
+        val identifier = industry.firstNotNullOfOrNull { (it["identifier"] as? String)?.trim()?.takeIf(String::isNotEmpty) }
+        // Keep the original identifier for existing search and wishlist behaviour. Only unambiguous,
+        // explicitly typed ISBNs can fill the corresponding worksheet columns.
+        val isbns = industry.mapNotNull(::isbn).distinct().groupBy { it.length }.values.mapNotNull { it.singleOrNull() }
 
         return ProductSearchResult(
             id = id,
@@ -89,7 +96,22 @@ object GoogleBooksResponseParser {
             providerId = PROVIDER_ID,
             description = (info["description"] as? String)?.trim()?.takeIf { it.isNotEmpty() },
             identifier = identifier,
+            isbns = isbns,
         )
+    }
+
+    private fun isbn(entry: Map<*, *>): String? {
+        val raw = (entry["identifier"] as? String)?.trim()?.takeIf { it.length in 10..32 } ?: return null
+        val code = raw.replace("-", "").replace(" ", "").uppercase()
+        if (code.all { it == '0' }) return null
+        val valid = when (entry["type"]) {
+            "ISBN_10" -> code.matches(Regex("[0-9]{9}[0-9X]")) &&
+                code.indices.sumOf { i -> (10 - i) * (if (code[i] == 'X') 10 else code[i].digitToInt()) } % 11 == 0
+            "ISBN_13" -> code.matches(Regex("97[89][0-9]{10}")) &&
+                code.indices.sumOf { i -> code[i].digitToInt() * (if (i % 2 == 0) 1 else 3) } % 10 == 0
+            else -> false
+        }
+        return code.takeIf { valid }
     }
 
     private fun yearOf(date: String?): Int? = date?.trim()?.take(4)?.toIntOrNull()?.takeIf { it in 1000..2100 }
