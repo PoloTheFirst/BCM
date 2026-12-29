@@ -395,6 +395,8 @@ def evaluate(engine, catalogue, queries, topk=5):
 
 
 def main() -> int:
+    from verify_desktop import verify_install
+
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--xlsx", type=Path)
     ap.add_argument("--range", default="A1:B20")
@@ -411,6 +413,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--json", type=Path, help="also write the results here")
     args = ap.parse_args()
+    verify_install()
     if not (args.xlsx or args.images or args.demo):
         args.demo = 24
 

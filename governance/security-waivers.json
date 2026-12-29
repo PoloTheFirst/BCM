@@ -1,12 +1,4 @@
 {
-  "baseline": 1,
-  "waivers": [
-    {
-      "path": "tools/requirements.txt",
-      "advisory": "CVE-2026-137940",
-      "reason": "Desktop tools only. Both external cover readers reject signed mode I before decoding. Tests enforce this and prohibit ImageMath imports. PyPI has no fixed wheel as of 2026-12-28. Upgrade Pillow to a fixed release and remove this entry as soon as wheels are available.",
-      "expires": "2027-01-06",
-      "cleanup_version": "3.0.0-dev.12"
-    }
-  ]
+  "baseline": 0,
+  "waivers": []
 }

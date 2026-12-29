@@ -4,7 +4,8 @@
 """
 Export an OpenCLIP *image encoder* to ONNX for the BookCover Matcher Android app.
 
-    pip install -r tools/requirements.txt
+    python -m pip install -r tools/desktop.in
+    python tools/verify_desktop.py
     python tools/export_openclip_onnx.py                     # ViT-B-32 / laion2b_s34b_b79k, int8 (~90 MB)
     python tools/export_openclip_onnx.py --precision fp32    # ~350 MB, closest to PyTorch
     python tools/export_openclip_onnx.py --model ViT-B-16 --pretrained laion2b_s34b_b88k
@@ -168,6 +169,12 @@ def report_graph(path: Path) -> None:
 
 def main() -> int:
     args = parse_args()
+    if TYPE_CHECKING or __package__:
+        from .verify_desktop import verify_install
+    else:
+        from verify_desktop import verify_install
+
+    verify_install()
 
     import onnx  # noqa: F401  # Fail before model export if the ONNX package is missing.
     import onnxruntime as ort

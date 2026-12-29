@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "951a6d21416d95432fe4746e10bf746003aae54c7a9817f066f72b5fe1e55643",
+  "fingerprint": "84ee525e98d54081e0f361184cf6704a77a16a52d63b560a37a693739417011b",
   "files": [
     {
       "path": ".agent/rules/atelier-standards.md",
@@ -2887,8 +2887,8 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "bytes": 1451,
-      "sha256": "6f1d72c70b48352f6f5fe2e0ff2f0c45b979f444ce9cb55eb250d7fe80fb60a5",
+      "bytes": 3807,
+      "sha256": "95e214dbbbb1e23f8d3be9ec313018936df6ddb07ab373658fab3427c4f9f273",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",

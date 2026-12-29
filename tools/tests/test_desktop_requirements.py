@@ -4,6 +4,7 @@
 import ast
 import importlib.util
 import io
+import json
 import re
 import sys
 import unittest
@@ -16,7 +17,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 class DesktopRequirementsTest(unittest.TestCase):
     def test_exact_nonduplicate_direct_pins(self) -> None:
         packages: set[str] = set()
-        for line in (TOOLS / "requirements.txt").read_text(encoding="utf-8").splitlines():
+        for line in (TOOLS / "pypi" / "requirements.txt").read_text(encoding="utf-8").splitlines():
             spec = line.partition("#")[0].strip()
             if not spec:
                 continue
@@ -24,7 +25,30 @@ class DesktopRequirementsTest(unittest.TestCase):
             name = re.sub(r"[-_.]+", "-", spec.partition("==")[0]).lower()
             self.assertNotIn(name, packages)
             packages.add(name)
-        self.assertIn("pillow", packages)
+        self.assertEqual(len(packages), 8)
+        self.assertNotIn("pillow", packages)
+        with patch.object(sys, "path", [str(TOOLS), *sys.path]):
+            from verify_desktop import check_specification
+
+        check_specification()
+
+    def test_fixed_source_requires_exact_provenance(self) -> None:
+        with patch.object(sys, "path", [str(TOOLS), *sys.path]):
+            from verify_desktop import DIGEST, VERSION, verify_archive
+
+        def provenance(sha: str) -> str:
+            return json.dumps({"archive_info": {"hashes": {"sha256": sha}}})
+
+        verify_archive(VERSION, provenance(DIGEST))
+        for version, data in [
+            ("13.0.0", provenance(DIGEST)),
+            (VERSION, provenance("0" * 64)),
+            (VERSION, None),
+            (VERSION, "{"),
+            (VERSION, "{}"),
+        ]:
+            with self.subTest(version=version, provenance=data), self.assertRaises(ValueError):
+                verify_archive(version, data)
 
     def test_no_direct_imagemath_use(self) -> None:
         # CVE-2026-137940. Keep signed integer arithmetic out of the image
