@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="STATUS.md">Release guide</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.11](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.12](../README.md)
 
 Compare source versions, build codes and their supporting records.
 
@@ -49,3 +49,4 @@ Compare source versions, build codes and their supporting records.
 | 3.0.0-dev.9 | 2999909 | True | The owner requested a full-color app icon that follows the selected custom accent hue in BCM and BCM Plus. |
 | 3.0.0-dev.10 | 2999910 | True | Local Android prerelease for repository checks and branch-specific release verification. |
 | 3.0.0-dev.11 | 2999911 | True | Development build for the BCM repository rename. Both editions retain the existing Android application ID. |
+| 3.0.0-dev.12 | 2999912 | True | Follow-up work on choosing another cover after a verified add and matching thumbnails to their catalogue entries. |

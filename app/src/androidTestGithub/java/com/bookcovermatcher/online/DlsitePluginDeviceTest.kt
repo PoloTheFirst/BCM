@@ -187,6 +187,67 @@ class DlsitePluginDeviceTest {
         }
     }
 
+    @Test fun equalProductNumbersKeepTheirOwnCoversAfterAnotherSearchOnTheSameCapture() = runBlocking {
+        val ids = setOf("mb", "mal")
+        val prefs = OnlineSearchPrefs(context)
+        prefs.enabled = true
+        prefs.selectedProviders = ids
+        val groups = ids.map { id ->
+            val group = com.bookcovermatcher.plugins.editionGroups.single { g -> g.entries.any { it.id == id } }
+            val source = object : ProductSearchDataSource {
+                override val name = group.entries.single { it.id == id }.name
+                override fun search(query: String, limit: Int): ProductSearchOutcome {
+                    val item = ProductSearchResult("123", query, emptyList(), publishedYear = null,
+                        publishers = emptyList(), pageCount = null, languages = emptyList(),
+                        coverUrl = "fixture:$query:$id", detailUrl = "https://example.invalid/$id/123",
+                        source = name, providerId = id)
+                    return ProductSearchOutcome.Found(query, listOf(item), 1)
+                }
+            }
+            com.bookcovermatcher.plugins.ActivePlatforms(group, listOf(source))
+        }
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val cache = object : LruCache<String, ByteArray>(8) {
+            override fun create(key: String): ByteArray {
+                if (key == "fixture:old:mb") {
+                    started.countDown()
+                    check(release.await(20, TimeUnit.SECONDS))
+                    return byteArrayOf(9)
+                }
+                return if (key.endsWith(":mb")) byteArrayOf(1) else byteArrayOf(2)
+            }
+        }
+        val owner = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val controller = withContext(Dispatchers.Main) {
+            OnlineSearchController(context, owner, prefs, covers = CoverImageLoader(cache = cache), activeGroups = { groups })
+        }
+        try {
+            withContext(Dispatchers.Main) {
+                controller.onCapture(byteArrayOf(1, 2, 3))
+                controller.search("old")
+            }
+            assertTrue(started.await(8, TimeUnit.SECONDS))
+            withContext(Dispatchers.Main) { controller.search("fresh") }
+            withTimeout(8000) {
+                controller.ui.first { state ->
+                    val found = state.catalogue as? CatalogueUi.Found
+                    found?.query == "fresh" && found.items.size == 2 && found.items.all { it.coverJpeg != null }
+                }
+            }
+            release.countDown()
+            withTimeout(8000) { owner.coroutineContext.job.children.toList().joinAll() }
+            val latest = controller.ui.value.catalogue as CatalogueUi.Found
+            assertEquals("fresh", latest.query)
+            assertArrayEquals(byteArrayOf(1), latest.items.single { it.key == "mb:123" }.coverJpeg)
+            assertArrayEquals(byteArrayOf(2), latest.items.single { it.key == "mal:123" }.coverJpeg)
+        } finally {
+            release.countDown()
+            owner.cancel()
+            base.deleteSharedPreferences(prefix + "bookcover_online")
+        }
+    }
+
     @Test fun switchingRevokesQueriesAndCoversAndPreservesOtherResults() = runBlocking {
         org.junit.Assume.assumeTrue(ProviderCatalog.byId("dl") != null && ProviderCatalog.byId("ol") != null)
         val prefs = OnlineSearchPrefs(context)

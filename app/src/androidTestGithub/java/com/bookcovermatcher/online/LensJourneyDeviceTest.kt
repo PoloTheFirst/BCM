@@ -185,7 +185,7 @@ class LensJourneyDeviceTest {
                         assertEquals(entry.id, form.linked?.id)
                         assertEquals(129, requireNotNull(form.sheet).row + 1)
                         assertFalse(form.cloudReview)
-                        assertFalse(form.scanNext)
+                        assertFalse(form.afterSave.continues)
                         assertFalse(form.edited)
                         // No record editor submit callback, picker or authorization launcher is mounted.
                         host.setContent {}

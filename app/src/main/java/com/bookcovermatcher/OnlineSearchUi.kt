@@ -7,6 +7,8 @@ import com.bookcovermatcher.core.wishlist.MatchType
 
 import com.bookcovermatcher.core.online.CandidateDecision
 import com.bookcovermatcher.core.online.DiscoveryDrafts
+import com.bookcovermatcher.core.online.OnlineAggregator
+import com.bookcovermatcher.core.online.ProductSearchResult
 import com.bookcovermatcher.core.online.ProviderCatalog
 import com.bookcovermatcher.core.online.reverse.DiscoveryImageSource
 import com.bookcovermatcher.core.online.reverse.DiscoveryImageState
@@ -199,19 +201,22 @@ data class ProductResultUi(
 )
 
 /**
- * Replaces the cover of the item whose **id** is [id].
- *
- * Covers are fetched after the text and patched into an already-drawn list. Patching by index (what
- * this app used to do) puts a cover on the wrong card as soon as the list is deduplicated, promoted
- * or reordered, so the list is addressed by identity instead.
+ * A store's numeric ID is not globally unique. Match the same key used during aggregation, then
+ * require the original published card to still be present. Reordering or removing other cards is
+ * safe. A fresh search for the same item creates a different card, even when its text is identical.
  */
-fun patchCoverById(items: List<ProductResultUi>, id: String, coverJpeg: ByteArray?): List<ProductResultUi> {
-    if (coverJpeg == null) return items
-    val index = items.indexOfFirst { it.id == id }
-    if (index < 0) return items
-    return items.toMutableList().also { it[index] = it[index].copy(coverJpeg = coverJpeg) }
+internal fun CatalogueUi.Found.withCoverFrom(
+    published: CatalogueUi.Found,
+    result: ProductSearchResult,
+    jpeg: ByteArray?,
+): CatalogueUi.Found {
+    if (jpeg == null || jpeg.isEmpty()) return this
+    val key = OnlineAggregator.itemKey(result)
+    val expected = published.items.singleOrNull { it.key == key } ?: return this
+    val index = items.indices.singleOrNull { items[it].key == key } ?: return this
+    if (items[index] !== expected || expected.coverJpeg != null) return this
+    return copy(items = items.toMutableList().also { it[index] = expected.copy(coverJpeg = jpeg) })
 }
-
 
 /**
  * One reverse-image provider row: who it is, what it may do, and what it did in the last run.

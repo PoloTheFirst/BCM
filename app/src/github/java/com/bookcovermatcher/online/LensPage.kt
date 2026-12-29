@@ -48,10 +48,19 @@ internal object LensPage {
 
     // Lens draws a clickable card above its /imgres anchor. The real anchor can have zero
     // layout bounds. Read the page URL in imgrefurl, never the CDN thumbnail in imgurl.
-    const val RESULT_LINKS = """Array.from(document.links)
-        .filter(a => a.href.startsWith('https://') && a.href.length <= 4096 &&
-            (a.pathname === '/imgres' || a.pathname === '/url' || a.getClientRects().length))
-        .slice(0,160).map(a => a.href)"""
+    // Repeated navigation links should not exhaust the bounded result list before reaching
+    // the image cards. Ignore same-page Google controls before sending candidate URLs to Kotlin.
+    const val RESULT_LINKS = """(() => {
+        const links = new Set();
+        for (const a of document.links) {
+            if (a.protocol !== 'https:' || a.href.length > 4096) continue;
+            const wrapped = a.pathname === '/imgres' || a.pathname === '/url';
+            if (!wrapped && (a.origin === location.origin || !a.getClientRects().length)) continue;
+            links.add(a.href);
+            if (links.size >= 160) break;
+        }
+        return Array.from(links);
+    })()"""
 
     class Match(val url: String, val label: String)
 

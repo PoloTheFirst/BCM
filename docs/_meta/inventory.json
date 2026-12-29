@@ -1719,8 +1719,8 @@
       "category": "governance",
       "kind": "guide",
       "frozen": false,
-      "sha256": "62ab5d84dab257f542247fc8bcbf7b943701b0be70a5ee28a192eea67bff6ea8",
-      "bytes": 668,
+      "sha256": "0acc39e49ad112e11eaf24938df880e899b7a156e9711c68eaa5c738ad6eebfc",
+      "bytes": 886,
       "note": "Index of verified governance instructions."
     },
     {
@@ -1763,6 +1763,28 @@
       "kind": "guide",
       "frozen": false,
       "sha256": "dcc19980adabddc81f7e53f3bdaed516bb16fc3f3c078f4508bed012a8b010ee",
+      "note": "Version prompt index."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.12/01-workflow.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.12/01-workflow.md",
+      "version": "3.0.0-dev.12",
+      "category": "governance",
+      "kind": "prompt",
+      "frozen": true,
+      "sha256": "e8f64690f39f21a641293b8ff2c3f7690695a55723d670179adc686581686b51",
+      "bytes": 125,
+      "note": "Development request excerpt."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.12/INDEX.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.12/INDEX.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "4eb8caeadc51c1f0b0ebb48f3dcc125619f79f6c2958f6d9de78ae0f69694fc5",
+      "bytes": 351,
       "note": "Version prompt index."
     }
   ],

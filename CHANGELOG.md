@@ -1,49 +1,48 @@
-## v3.0.0-dev.11 (2026-12-29)
+## v3.0.0-dev.12 (2026-12-29)
 
-# Add a book from its cover and review the Excel row
+# Choose the next cover after adding a row
 
-Open a saved catalogue, choose a cover, fill missing fields and check the destination before updating a workbook. In BCM Plus you can tap a product in the built-in Lens results to start the draft.
+Add a book from an image, review the row and choose what to do after the update. For a stack of saved pictures, use **Choose next image** to reopen the photo picker on the same worksheet.
 
 Android development preview
 ---------------------------
 
 ### Added
 
-- **BCM** and **BCM Plus** can add and edit records in .xlsx and .xlsm workbooks. Review shows the file, worksheet, row and proposed changes. Use **Keep editing** to return without writing.
-- Both editions support per-file Google Picker access, personal OneDrive and writable Android Files documents. A separate local copy is available for testing.
-- **BCM Plus** offers native match selection, product links, optional catalogue details and grouped plugin controls. Select a catalogue before looking up its details.
+- **View saved row**, **Choose next image** and **Scan next cover** are separate options on the final review. Only a confirmed linked add can start another cover. Cancelling the picker leaves the saved row intact.
+- BCM Plus checks for newly loaded product links when you stop scrolling through Google Lens results. Tapping a supported product can start a draft. Scrolling does not upload your image again.
 
 ### Changed
 
-- Choose an image or check the four corners of a captured cover. Run text recognition separately. You can reopen a pinned workbook on launch and filter a long form to unfilled fields.
-- Both editions share the Android package and signing certificate. Choose one APK. Back up important workbooks before switching editions or testing an update.
+- The review separates what happens after saving from permission to include existing rows in an Excel table. You can still choose **Keep editing** without writing.
+- Continuing on a cloud workbook can reuse access in memory for up to ten minutes from the first authorization. Each update still requires confirmation. Changing the workbook or worksheet ends reuse.
+- Both editions use the same Android app ID and certificate. Install one APK and back up important workbooks before testing.
 
 ### Fixed
 
-- Existing notes, formulas, links and other protected cells are checked before appending. The review identifies any existing rows that would join an Excel table and requires approval.
-- Worksheet covers and printed header or footer logos use separate drawings. Ambiguous drawing links stop a cover write.
-- An uncertain save stops a repeat submission from that draft. Check the original and look in **Saved workbooks** for the recovery copy mentioned in the warning.
-- Store IDs stay out of ISBN columns. A follow-up scan retains the selected sheet for the verified workbook during the current session.
-- A delayed OneDrive status check no longer blocks an unchanged draft. Switching workbooks no longer transfers preview counts between copies.
+- A late picker result cannot fill a newer request or a different workbook. Recreating the activity does not open another picker.
+- Plus matches each cover to its catalogue and product. Repeated searches and identical product numbers from different stores no longer put a delayed thumbnail on the wrong card.
+- Disabling general-book sources removes their results and ignores late responses. Shop matches stay available.
 
 ### Removed
 
-- The account-wide Drive browser has been retired. To update an older saved Drive workbook, select the original again in Google Picker.
+- The single **Scan next cover** checkbox has been replaced by the three choices above.
 
 ### Tests
 
-- Local JVM, native OCR and Android emulator tests cover draft preparation, protected rows, changed files and recovery. The Lens journey uses synthetic results. The network-dependent OCR test is excluded.
+- Android tests exercise photo return, cancellation, activity recreation and review controls. The Plus journey uses a synthetic Lens match to add and edit row 129 in a disposable .xlsm. It checks prior rows, cover bytes and the macro part after each write.
+- A separate network test uses the bundled synthetic cover to open Google Lens and checks that no result is selected automatically. Live OCR and catalogue lookup are tested separately.
 
 ### Verified
 
-- The two signed APKs share Android code 2999911. The release checks cover authentication test results, dependency hashes and packaged disclosures.
-- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.11) · The Plus APK is built from this source revision.
-- [Build instructions](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.11/docs/OPERATIONS.md) · [Authentication and notices](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.11/docs/integrations/APP_AUTH_PROTOTYPE.md)
+- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.12) · The Plus APK is built from this source revision.
+- [Build instructions](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.12/docs/OPERATIONS.md) · [Authentication and notices](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.12/docs/integrations/APP_AUTH_PROTOTYPE.md)
 
 ### Known limitations
 
-- This is a GitHub prerelease. [v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) remains the stable version. The preview has a higher version code. Android can block an in-place downgrade.
-- Online matches depend on provider availability and may be incomplete. Lens sends the selected image to Google. Live account access and end-to-end cloud saves were not retested for this build. External search apps may require Share or Paste.
-- Google access depends on account eligibility. OneDrive may request access to other files when authorizing writes. Try a disposable copy first. BCM does not run workbook macros.
+- [v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) remains the stable release. This preview has a higher Android version code. Android can block an in-place downgrade.
+- Google Lens sends the chosen image to Google. Matches depend on the provider and the cover. External search apps can require Share or Paste.
+- The add and edit tests used Android Files on an emulator. Live Drive and OneDrive saves were not retested. External changes can interrupt an update. Check the original before retrying an unconfirmed save.
+- Google account eligibility can vary. OneDrive may request broader file access when authorizing writes. BCM does not run workbook macros.
 
-**Version code/name: 2999911 / 3.0.0-dev.11.**
+**Version code/name: 2999912 / 3.0.0-dev.12.**

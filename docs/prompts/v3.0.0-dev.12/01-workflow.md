@@ -1,0 +1,1 @@
+After that continue for next updates that last for an hour for research and testing, create variants for comparison if needed

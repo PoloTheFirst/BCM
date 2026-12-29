@@ -41,7 +41,16 @@ import com.bookcovermatcher.core.online.ProductSearchOutcome
 import com.bookcovermatcher.online.DiscoveryRecord
 import com.bookcovermatcher.online.LensPage
 import com.bookcovermatcher.online.ReverseDiscovery
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -159,9 +168,45 @@ internal fun LensSearchHost(
     }
 }
 
+/** The initial checks catch asynchronous rendering. Lazy results may appear much later,
+ * so a settled scroll rechecks the current page without replaying the upload. */
+internal suspend fun WebView.watchLensProducts(
+    initialChecks: List<Long> = listOf(120L, 650L, 1800L, 4000L, 8000L),
+    onMatches: (List<LensPage.Match>) -> Unit,
+) = coroutineScope {
+    val scrolls = Channel<Unit>(Channel.CONFLATED)
+    var latest = 0L
+    fun inspect() {
+        val page = url ?: return
+        if (!isActive || !isAttachedToWindow || LensPage.route(page, false) != LensPage.Route.Search) return
+        val ticket = ++latest
+        evaluateJavascript(LensPage.RESULT_LINKS) { data ->
+            if (!isActive || ticket != latest || !isAttachedToWindow || url != page) return@evaluateJavascript
+            val urls = runCatching { JSONArray(data) }.getOrNull() ?: return@evaluateJavascript
+            onMatches(LensPage.products((0 until urls.length()).asSequence().map { urls.optString(it) }))
+        }
+    }
+    setOnScrollChangeListener { _, _, _, _, _ -> scrolls.trySend(Unit) }
+    try {
+        launch {
+            for (wait in initialChecks) {
+                delay(wait)
+                inspect()
+            }
+        }
+        scrolls.receiveAsFlow().collectLatest {
+            delay(400)
+            inspect()
+        }
+    } finally {
+        setOnScrollChangeListener(null)
+        scrolls.close()
+    }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun LensBrowser(
+internal fun LensBrowser(
     search: ReverseDiscovery.LensSearch,
     onLink: (String) -> Unit,
     external: () -> Unit,
@@ -175,17 +220,15 @@ private fun LensBrowser(
     var checked by remember { mutableStateOf(false) }
     // Only inspect links in this foreground search. No text, cookies, DOM dump, JS bridge,
     // page storage or requests to shops until the reader picks a product.
-    LaunchedEffect(resultPage, revision, error) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(resultPage, revision, error, lifecycle) {
         val browser = resultPage ?: return@LaunchedEffect
         if (error || !ready) return@LaunchedEffect
         val token = revision
-        for (wait in listOf(120L, 650L, 1800L, 4000L, 8000L)) {
-            delay(wait)
-            if (!browser.isAttachedToWindow || LensPage.route(browser.url.orEmpty(), false) != LensPage.Route.Search) break
-            browser.evaluateJavascript(LensPage.RESULT_LINKS) { data ->
-                if (token == revision && browser === resultPage && browser.isAttachedToWindow && !error) {
-                    val urls = runCatching { JSONArray(data) }.getOrNull() ?: return@evaluateJavascript
-                    matches = LensPage.products((0 until urls.length()).asSequence().map { urls.optString(it) })
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            browser.watchLensProducts { found ->
+                if (token == revision && browser === resultPage && !error) {
+                    if (matches.map { it.url } != found.map { it.url }) matches = found
                     checked = true
                 }
             }
