@@ -26,7 +26,7 @@ import com.bookcovermatcher.core.online.SearchRouting
 import com.bookcovermatcher.core.online.SessionCache
 import com.bookcovermatcher.core.wishlist.ItemIdentity
 import com.bookcovermatcher.core.wishlist.MatchType
-import com.bookcovermatcher.patchCoverById
+import com.bookcovermatcher.withCoverFrom
 import com.bookcovermatcher.core.online.ProviderCapabilities
 import com.bookcovermatcher.ReverseImageUi
 import com.bookcovermatcher.toUi
@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -98,6 +99,18 @@ class OnlineSearchController(
     private var capture: ByteArray? = null
     internal val discovery = createDiscovery(context, scope, prefs, _ui, { capture }, onMessage)
     private var job: Job? = null
+    private var coverJob: Job? = null
+
+    private fun stopCovers() {
+        coverJob?.cancel()
+        coverJob = null
+    }
+
+    private fun invalidateSession() {
+        stopCovers()
+        session.invalidate()
+    }
+
     private var bridgeChecked = false
 
     /**
@@ -177,7 +190,7 @@ class OnlineSearchController(
     fun setEnabled(on: Boolean) {
         if (on == _ui.value.enabled) return
         job?.cancel()
-        session.invalidate()
+        invalidateSession()
         prefs.enabled = on
         _ui.update {
             it.copy(
@@ -196,7 +209,7 @@ class OnlineSearchController(
 
     /** "Clear session cache": temporary results only, never a bookmark, item or membership. */
     fun clearSession() {
-        session.invalidate()
+        invalidateSession()
         discovery?.reset()
         _ui.update {
             it.copy(
@@ -211,20 +224,48 @@ class OnlineSearchController(
     // Reverse-image discovery — SauceNAO first, IQDB second
     // =========================================================================================
 
-    /**
-     * Switches the supplementary general-book sources on or off.
-     *
-     * Off means **not queried**: [search] filters them out before any request, and their rows say so, so a
-     * switched-off provider can never be reported as "searched, nothing found".
-     */
+    // OCR shares the capture token with catalogue searches. Invalidate only general-book work
+    // so a settings change cannot strand an OCR read or discard a shop result in the same batch.
+    @Volatile private var bookRevision = 0L
+    private val bookSources = ProviderCapabilities.secondaryProviders().map { it.name.lowercase() }.toSet()
+
+    private fun bookRevoked(source: String, revision: Long): Boolean =
+        source.lowercase() in bookSources && (revision != bookRevision || !prefs.secondarySources)
+
     fun setSecondarySources(on: Boolean) {
-        if (!DistributionEdition.catalogueEnabled) return
+        if (!DistributionEdition.catalogueEnabled || _ui.value.reverse.secondarySources == on) return
+        bookRevision++
         prefs.secondarySources = on
-        _ui.update {
-            it.copy(
-                reverse = it.reverse.copy(secondarySources = on),
-                providers = providerStatuses(it.query, prefs.selectedProviders, secondaryOn = on),
-            )
+        val current = _ui.value
+        val stopSearch = !on && current.catalogue is CatalogueUi.Running && current.providers.none {
+            it.state == ProviderState.SEARCHING && !ProviderCapabilities.isSecondary(it.id)
+        }
+        if (stopSearch) {
+            job?.cancel()
+            job = null
+        }
+        _ui.update { state ->
+            val previous = state.providers.associateBy { it.id }
+            val providers = providerStatuses(state.query, prefs.selectedProviders, secondaryOn = on).map { row ->
+                if (ProviderCapabilities.isSecondary(row.id)) row else previous[row.id] ?: row
+            }
+            val found = state.catalogue
+            val catalogue = when {
+                stopSearch || (on && found is CatalogueUi.SwitchedOff) -> CatalogueUi.Idle
+                on || found !is CatalogueUi.Found -> found
+                else -> {
+                    val remaining = found.items.filterNot { it.provider.lowercase() in bookSources }
+                    when {
+                        remaining.isEmpty() -> CatalogueUi.Idle
+                        remaining.size == found.items.size -> found
+                        else -> found.copy(
+                            items = remaining, totalAvailable = null, note = null,
+                            source = remaining.map { it.source }.distinct().joinToString(" + "),
+                        )
+                    }
+                }
+            }
+            state.copy(reverse = state.reverse.copy(secondarySources = on), providers = providers, catalogue = catalogue)
         }
         onMessage(
             if (on) {
@@ -263,7 +304,7 @@ class OnlineSearchController(
             job?.cancel()
             job = null
         }
-        session.invalidate()
+        invalidateSession()
         _ui.update {
             it.copy(
                 selectedProviders = next,
@@ -292,7 +333,7 @@ class OnlineSearchController(
             job?.cancel()
             job = null
         }
-        session.invalidate()
+        invalidateSession()
         _ui.update {
             it.copy(
                 resultLimit = sanitized,
@@ -382,7 +423,7 @@ class OnlineSearchController(
     /** Stage only. No OCR, catalogue request or share is authorized by a capture. */
     fun discardCapture() {
         job?.cancel()
-        session.invalidate()
+        invalidateSession()
         capture = null
         discovery?.reset()
         _ui.update {
@@ -397,7 +438,7 @@ class OnlineSearchController(
     fun onCapture(jpegBytes: ByteArray) {
         if (capture?.contentEquals(jpegBytes) == true) return
         job?.cancel()
-        session.invalidate()
+        invalidateSession()
         capture = jpegBytes
         session.select(ImageFingerprint.of(jpegBytes))
         discovery?.reset()
@@ -515,10 +556,13 @@ class OnlineSearchController(
             return
         }
         if (_ui.value.isBusy) return
+        // The same capture can be searched repeatedly without changing the session token.
+        stopCovers()
 
         val selection = prefs.selectedProviders
         val limit = SearchLimits.sanitize(prefs.resultLimit)
-        val selectionKey = SearchRouting.key(selection)
+        val revision = bookRevision
+        val selectionKey = SearchRouting.key(selection) + "/" + revision
         val secondaryOn = prefs.secondarySources
         // A switched-off secondary source is filtered out **before** any request, so it can never be reported
         // as having been searched.
@@ -526,7 +570,7 @@ class OnlineSearchController(
             .filter { secondaryOn || !ProviderCapabilities.isSecondary(it.id) }
 
         if (automatedSpecs.isEmpty()) {
-            session.invalidate()
+            invalidateSession()
             val switchedOffOnly = SearchRouting.automated(selection).isNotEmpty()
             val shortcuts = SearchRouting.shortcuts().filter { it.hasLink }.joinToString { it.name }
             val message = when {
@@ -580,7 +624,6 @@ class OnlineSearchController(
                     limit = cached.limit,
                     selectionKey = cached.selectionKey,
                 )
-                loadCovers(cached.results, session.token())
                 return
             }
         }
@@ -604,18 +647,26 @@ class OnlineSearchController(
                 coroutineScope {
                     sources.map { source ->
                         async {
+                            if (bookRevoked(source.name, revision)) return@async null
                             val ask = SearchLimits.forProvider(limit, source.maxResults)
                             source to runCatching {
                                 withTimeout(PROVIDER_TIMEOUT_MS) { source.search(trimmed, ask) }
                             }
                         }
-                    }.awaitAll()
+                    }.awaitAll().filterNotNull()
                 }
             }
             if (!session.isCurrent(token)) return@launch
+            // Blocking provider calls may finish after the switch is off, even after a rapid
+            // off/on cycle. Exclude those replies before ranking, counting and fetching covers.
+            val visible = outcomes.filterNot { bookRevoked(it.first.name, revision) }
+            if (visible.isEmpty() && revision != bookRevision) {
+                _ui.update { it.copy(catalogue = CatalogueUi.Idle) }
+                return@launch
+            }
             applyOutcomes(
                 query = trimmed,
-                outcomes = outcomes,
+                outcomes = visible,
                 fingerprint = fingerprint,
                 limit = limit,
                 selection = selection,
@@ -727,10 +778,6 @@ class OnlineSearchController(
             limit = limit,
             selectionKey = selectionKey,
         )
-        // `applyResults` stores the search and may select a new capture, which bumps the cache
-        // generation. Covers must carry the token *after* that write: a token captured before it is
-        // already stale, which is why the first search used to show no covers until a second click.
-        loadCovers(merged, session.token())
     }
 
     /** Draws [results], which is exactly the list the "N results" message counts. */
@@ -765,6 +812,8 @@ class OnlineSearchController(
                 resultLimit = limit,
             )
         }
+        // Capture the generation after session.store, for both fresh and cached results.
+        loadCovers(results, session.token())
         val suffix = if (fromCache) " (cached for this cover)" else ""
         onMessage("${results.size} result(s) from $source$suffix.", ToastKind.OK)
     }
@@ -772,15 +821,22 @@ class OnlineSearchController(
 
     /** Covers arrive after the text, one at a time, so the list is readable immediately. */
     private fun loadCovers(results: List<ProductSearchResult>, token: Long) {
-        scope.launch {
+        val published = _ui.value.catalogue as? CatalogueUi.Found ?: return
+        val revision = bookRevision
+        coverJob = scope.launch {
             for (item in results) {
-                val bytes = withContext(Dispatchers.IO) { runCatching { covers.load(item.coverUrl) }.getOrNull() }
-                    ?: continue
-                if (!session.isCurrent(token)) return@launch
+                if (!isActive || !session.isCurrent(token)) return@launch
+                if (bookRevoked(item.source, revision)) continue
+                val bytes = withContext(Dispatchers.IO) {
+                    if (bookRevoked(item.source, revision)) null
+                    else runCatching { covers.load(item.coverUrl) }.getOrNull()
+                } ?: continue
+                if (!isActive || !session.isCurrent(token)) return@launch
+                if (bookRevoked(item.source, revision)) continue
                 _ui.update { state ->
                     val current = state.catalogue as? CatalogueUi.Found ?: return@update state
-                    // by id, never by index: the list can be deduplicated or reordered underneath us
-                    state.copy(catalogue = current.copy(items = patchCoverById(current.items, item.id, bytes)))
+                    val updated = current.withCoverFrom(published, item, bytes)
+                    if (updated === current) state else state.copy(catalogue = updated)
                 }
             }
         }
@@ -834,6 +890,7 @@ class OnlineSearchController(
     // =========================================================================================
 
     fun cancel() {
+        stopCovers()
         job?.cancel()
         job = null
         _ui.update {
@@ -847,6 +904,7 @@ class OnlineSearchController(
 
     /** Called from `MainViewModel.onCleared()`. The Python interpreter itself is process-wide. */
     fun shutdown() {
+        stopCovers()
         job?.cancel()
         job = null
         discovery?.close()

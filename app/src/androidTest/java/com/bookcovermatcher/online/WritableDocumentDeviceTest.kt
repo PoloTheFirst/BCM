@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.bookcovermatcher.online
 
+import com.bookcovermatcher.AfterSaveAction
+
 import android.content.ContentValues
 import android.net.Uri
 import android.os.Build
@@ -129,8 +131,9 @@ class WritableDocumentDeviceTest {
         val source = (imported as ImportResult.Added).workbook
         val staged = StagedWorkbook(library.fileOf(source), name, source.sizeBytes, source.sha256, source.id)
         val saved = CompletableDeferred<SavedWorkbook>()
+        val continuation = CompletableDeferred<AfterSaveAction>()
         val controller = WorkbookRecordController(context, CoroutineScope(coroutineContext + Dispatchers.Main.immediate), library) {
-                entry, _, _, _ -> saved.complete(entry)
+                entry, _, _, action -> continuation.complete(action); saved.complete(entry)
         }
         val title = "Night harbor & stars"
         withContext(Dispatchers.Main) {
@@ -145,9 +148,9 @@ class WritableDocumentDeviceTest {
             controller.reviewCloud()
             val checked = controller.ui.first { it == null || !it.busy }
             assertTrue(checked?.error, checked?.cloudReview == true)
-            controller.scanNext(true)
+            controller.afterSave(AfterSaveAction.SCAN_COVER)
             assertTrue(controller.ui.value?.cloudReview == true)
-            controller.scanNext(false)
+            controller.afterSave(AfterSaveAction.VIEW_RECORD)
             controller.change(1, "Temporary")
             assertFalse(controller.ui.value!!.cloudReview)
             controller.requestUpdate(null) { error("The changed draft needs a fresh review") }
@@ -165,11 +168,13 @@ class WritableDocumentDeviceTest {
             controller.reviewCloud()
             val checked = controller.ui.first { it == null || !it.busy }
             assertTrue(checked?.error, checked?.cloudReview == true)
+            controller.afterSave(AfterSaveAction.PICK_IMAGE)
             controller.requestUpdate(null) { error("Unexpected cloud authorization") }
         }
         val finished = controller.ui.first { it == null || !it.busy }
         assertNull(finished?.error, finished)
         val updated = saved.await()
+        assertEquals(AfterSaveAction.PICK_IMAGE, continuation.await())
         assertEquals(source.id, updated.id)
         assertEquals(link, updated.local)
         assertNotEquals(source.sha256, updated.sha256)

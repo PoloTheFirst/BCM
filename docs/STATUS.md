@@ -2,11 +2,11 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="VERSIONS.md">Versions</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.11](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.12](../README.md)
 
 ## v2.7.0
 
-The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.11](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.11) previews the unreleased 3.0.0 series. BCM and BCM Plus share one Android app ID. Choose one edition.
+The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.12](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.12) previews the unreleased 3.0.0 series. BCM and BCM Plus share one Android app ID. Choose one edition.
 
 [Release notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Tagged files](https://github.com/PoloTheFirst/BCM/tree/v2.7.0) · [Commit `c4ee32e4`](https://github.com/PoloTheFirst/BCM/commit/c4ee32e4b88197b985a2225fad85ffa70c3f16ee)
 
@@ -18,7 +18,7 @@ The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.
 
 If Android rejects an update, keep the installed app and its data. Check the signer and version code before switching editions.
 
-Source **3.0.0-dev.11** · Build **2999911**
+Source **3.0.0-dev.12** · Build **2999912**
 
 Unreleased source changes are tracked separately from GitHub Latest. Use the tagged files above to reproduce v2.7.0.
 
@@ -40,15 +40,15 @@ Facts reviewed: 2026-12-29 (Asia/Hong_Kong).
 
 ### Working version
 
-Unreleased 3.0.0 series, Android preview 3.0.0-dev.11 (code 2999911). The two Android editions share PoloTheFirst/BCM.
+The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.12 uses code 2999912. BCM and BCM Plus share the PoloTheFirst/BCM repository.
 
-### Local Android preview
+### Current Android work
 
-Three workspace layouts, four-edge capture and crop review, optional OCR, author artwork and offline badges. Add or edit an Excel row, review changes and update a linked workbook through Google Picker, personal OneDrive or a writable Android Files document. Choose file and Open Android Files share one document-linking flow. Google Picker uses per-file access. Picker omits optional filters and validates one Excel workbook on return. Excel import accepts prefixed sheet elements. OneDrive checks the workbook before and after a single conditional upload. AppAuth handles OneDrive only. Excel Tables can include up to eight existing rows and 32 plain cells after review and approval, then grow to the first empty row without moving cells. Home can reopen a chosen saved workbook on launch. The form can show unfilled fields. Review checks the proposed changes in memory before any provider authorization for the update. The chooser and review identify saved copies by date and size. If a write cannot be confirmed, BCM tries to keep an independent local copy and blocks resubmission from that draft. Store IDs and ISBNs stay separate. Scan next cover remembers the verified worksheet during a session. The live provider checks remain separate from the offline tests.
+Three workspace layouts, four-edge capture and crop review, optional OCR, author artwork and offline badges. Add or edit an Excel row, review changes and update a linked workbook through Google Picker, personal OneDrive or a writable Android Files document. Choose file and Open Android Files share one document-linking flow. Google Picker uses per-file access. Picker omits optional filters and validates one Excel workbook on return. Excel import accepts prefixed sheet elements. OneDrive checks the workbook before and after a single conditional upload. AppAuth handles OneDrive only. Excel Tables can include up to eight existing rows and 32 plain cells after review and approval, then grow to the first empty row without moving cells. Home can reopen a chosen saved workbook on launch. The form can show unfilled fields. Review checks the proposed changes in memory before any provider authorization for the update. The chooser and review identify saved copies by date and size. If a write cannot be confirmed, BCM tries to keep an independent local copy and blocks resubmission from that draft. Store IDs and ISBNs stay separate. After adding a row, choose whether to view it, pick another image or start the camera. The next cover stays on the verified worksheet during the session. The live provider checks remain separate from the offline tests.
 
-### Published version
+### Verified dev.11 downloads
 
-GitHub Latest remains v2.7.0. Both editions share the dev.9 preview release. Through dev.9, a separate Plus tag identified the second source commit. Future releases use one shared tag and record the other edition’s commit by SHA.
+GitHub Latest remains v2.7.0. BCM and BCM Plus share prerelease v3.0.0-dev.11. Its annotated tag identifies the Standard commit. The release notes identify the Plus commit. Both public APK downloads matched their signed build hashes. This edition’s source and digest are in tools/edition-release.json.
 
 ### Earlier snapshot · Configured Android baseline
 

@@ -68,6 +68,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.bookcovermatcher.AfterSaveAction
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bookcovermatcher.AppTab
 import com.bookcovermatcher.DeleteKind
@@ -93,9 +96,49 @@ fun AppScreen(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
 }
 
 @Composable
+private fun NextCoverLaunchers(vm: MainViewModel, owner: LifecycleOwner) {
+    val state by vm.nextCoverRequests.pending.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.CREATED)
+    val request = state ?: return
+    val context = LocalContext.current
+    // Each request owns its ActivityResultRegistry key. A late response from an older
+    // launch never reads a newer request ID, even when both actions pick a photo.
+    androidx.compose.runtime.key(request.id) {
+        val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            vm.nextImageResult(request.id, uri)
+        }
+        val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            vm.nextCameraResult(request.id, granted)
+        }
+        LaunchedEffect(vm, owner) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                if (!vm.claimNextCover(request)) return@repeatOnLifecycle
+                try {
+                    when (request.action) {
+                        AfterSaveAction.PICK_IMAGE ->
+                            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        AfterSaveAction.SCAN_COVER -> {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                                PackageManager.PERMISSION_GRANTED) vm.nextCameraResult(request.id, true)
+                            else camera.launch(Manifest.permission.CAMERA)
+                        }
+                        AfterSaveAction.VIEW_RECORD -> Unit
+                    }
+                } catch (_: android.content.ActivityNotFoundException) {
+                    vm.nextCoverUnavailable(request)
+                } catch (_: SecurityException) {
+                    vm.nextCoverUnavailable(request)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AppContent(vm: MainViewModel, lifecycleOwner: LifecycleOwner) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // Always register the callbacks, including while the library or a preview covers Home.
+    NextCoverLaunchers(vm, lifecycleOwner)
     WorkbookRecordEditor(vm)
     CoverReviewDialog(vm.cropReview, vm::finishCrop)
 

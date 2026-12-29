@@ -80,7 +80,6 @@ import com.bookcovermatcher.data.LocalWorkbookSource
 import com.bookcovermatcher.data.LocalOrigin
 import com.bookcovermatcher.data.SourceObservation
 import com.bookcovermatcher.data.WorkbookSourceStatus
-import com.bookcovermatcher.data.NextRecordSheet
 import com.bookcovermatcher.data.SavedWorkbook
 import com.bookcovermatcher.data.launchKey
 import com.bookcovermatcher.data.launchWorkbook
@@ -304,9 +303,10 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
     private var staged: StagedWorkbook? = null
         set(value) {
             field = value
-            nextRecordSheet = null
+            if (nextCoverRequests.sheet != null) records.forgetAccess()
+            nextCoverRequests.clear()
         }
-    private var nextRecordSheet: NextRecordSheet? = null
+    internal val nextCoverRequests = NextCoverRequests()
 
     /**
      * The single path that creates a user-named folder (v2.3.0 fix). `createFolder()` only opens the
@@ -703,16 +703,17 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
         }
     }
 
-    internal val records = WorkbookRecordController(app, viewModelScope, library, onUnconfirmed = {
+    internal val records: WorkbookRecordController = WorkbookRecordController(app, viewModelScope, library,
+        continuation = { nextCoverRequests.sheet }, onUnconfirmed = {
         invalidateSourceChecks()
         refreshSavedWorkbooks()
-    }) { entry, sheet, query, scanNext ->
+    }) { entry, sheet, query, afterSave ->
         invalidateSourceChecks()
         memo = null
         lastRanked = emptyList()
         _ui.update { it.copy(results = ResultsUi.Initial) }
-        installUpdatedWorkbook(entry, preview = !scanNext)
-        if (!scanNext) {
+        installUpdatedWorkbook(entry, preview = !afterSave.continues)
+        if (!afterSave.continues) {
             comments.selectSheet(sheet.sheet.name)
             comments.showSection(CommentsSection.CATALOGUE)
             comments.setCatalogueQuery(query)
@@ -724,13 +725,44 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
             else -> entry.displayName
         }
         showToast("Saved row ${sheet.row + 1} in $where.", ToastKind.OK)
-        if (scanNext) {
-            nextRecordSheet = NextRecordSheet(entry, sheet.sheet.name)
+        if (afterSave.continues) {
             resetCover()
+            closeCamera()
             closeLibrary()
             selectTab(AppTab.HOME)
-            if (app.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-                onCameraPermission(true)
+            nextCoverRequests.schedule(entry, sheet.sheet.name, afterSave)
+        }
+    }
+
+    private fun followUpWorkbook(): SavedWorkbook? {
+        val state = _ui.value
+        val source = staged ?: return null
+        if (state.tab != AppTab.HOME || state.libraryOpen || state.comparison.open ||
+            state.savedPickerOpen || comments.ui.value.open || records.ui.value != null ||
+            state.workbookLoading || capturing || cropReview.value != null) return null
+        return source.entryId?.let(library::byId)?.takeIf {
+            it.sha256 == source.sha256 && it.launchKey() == state.workbook?.savedKey
+        }
+    }
+
+    internal fun claimNextCover(request: NextCoverRequest) =
+        nextCoverRequests.claim(request, followUpWorkbook())
+
+    internal fun nextImageResult(id: String?, uri: Uri?) {
+        if (!nextCoverRequests.finish(id, AfterSaveAction.PICK_IMAGE, followUpWorkbook())) return
+        if (uri != null) onImagePicked(uri) else records.forgetAccess()
+    }
+
+    internal fun nextCameraResult(id: String?, granted: Boolean) {
+        if (!nextCoverRequests.finish(id, AfterSaveAction.SCAN_COVER, followUpWorkbook())) return
+        if (!granted) records.forgetAccess()
+        onCameraPermission(granted)
+    }
+
+    internal fun nextCoverUnavailable(request: NextCoverRequest) {
+        if (nextCoverRequests.finish(request.id, request.action, followUpWorkbook())) {
+            records.forgetAccess()
+            showToast("Row saved. Use Choose image or Camera to continue.", ToastKind.INFO)
         }
     }
 
@@ -800,7 +832,7 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
         }
         records.open(source, entry?.format ?: source.displayName.substringAfterLast('.'), editSheet ?: preview?.selectedSheet,
             lastOriginalJpeg, title, author, circle, url, editRow, identifier, price, publisher, isbns,
-            nextSheet = nextRecordSheet?.takeIf { preview == null && editRow == null && editSheet == null })
+            nextSheet = nextCoverRequests.sheet?.takeIf { preview == null && editRow == null && editSheet == null })
     }
 
     /**

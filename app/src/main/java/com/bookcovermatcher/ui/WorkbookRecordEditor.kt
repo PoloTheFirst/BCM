@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
@@ -30,11 +31,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bookcovermatcher.AfterSaveAction
 import com.bookcovermatcher.MainViewModel
 import com.bookcovermatcher.UiState
 import com.bookcovermatcher.WorkbookRecordController
@@ -251,7 +254,7 @@ private fun ReviewCloudRecord(draft: WorkbookRecordUi, controller: WorkbookRecor
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
-            WorkbookUpdateReview(draft, controller::keepEditing, controller::acceptExpansion, controller::scanNext, submit)
+            WorkbookUpdateReview(draft, controller::keepEditing, controller::acceptExpansion, controller::afterSave, submit)
         }
     }
 }
@@ -262,7 +265,7 @@ internal fun WorkbookUpdateReview(
     draft: WorkbookRecordUi,
     keepEditing: () -> Unit,
     acceptExpansion: (Boolean) -> Unit,
-    scanNext: (Boolean) -> Unit,
+    afterSave: (AfterSaveAction) -> Unit,
     submit: () -> Unit,
 ) {
     val file = draft.linked ?: return
@@ -350,18 +353,54 @@ internal fun WorkbookUpdateReview(
                             } else Text(value, color = colors.primary)
                         }
                     }
-                    if (edit == null) {
+                    if (draft.editRow == null) {
                         HorizontalDivider()
-                        ReviewCheck(
-                            "Scan next cover", draft.scanNext, scanNext,
-                            if (file.remote != null) "Reuse access to this workbook for up to 10 min." else null,
-                        )
+                        AfterUpdateChoices(draft.afterSave, file.remote != null, afterSave)
                     }
                 }
                 if (!pinActions) actions()
             }
             if (pinActions) actions()
         }
+    }
+}
+
+@Composable
+private fun AfterUpdateChoices(selected: AfterSaveAction, remote: Boolean, choose: (AfterSaveAction) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Text("After update", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
+        for (action in AfterSaveAction.entries) {
+            val label = when (action) {
+                AfterSaveAction.VIEW_RECORD -> "View saved row"
+                AfterSaveAction.PICK_IMAGE -> "Choose next image"
+                AfterSaveAction.SCAN_COVER -> "Scan next cover"
+            }
+            val active = action == selected
+            Surface(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics { role = Role.RadioButton },
+                selected = active,
+                onClick = { choose(action) },
+                shape = MaterialTheme.shapes.medium,
+                color = if (active) colors.secondaryContainer else colors.surfaceContainer,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = WorkspaceSpacing.card, vertical = WorkspaceSpacing.nestedPanel),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
+                ) {
+                    RadioButton(selected = active, onClick = null)
+                    Text(label, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
+    }
+    if (remote && selected != AfterSaveAction.VIEW_RECORD) {
+        Text(
+            "BCM can reuse access to this workbook for up to 10 minutes.",
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+        )
     }
 }
 

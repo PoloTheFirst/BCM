@@ -54,7 +54,7 @@ internal data class WorkbookRecordUi(
     val linked: SavedWorkbook? = null,
     val expansionAccepted: Boolean = false,
     val cloudReview: Boolean = false,
-    val scanNext: Boolean = false,
+    val afterSave: AfterSaveAction = AfterSaveAction.VIEW_RECORD,
     val confirmSingleSheet: Boolean = false,
     val editRow: Int? = null,
     val rowDrafts: Map<Pair<Int, Int>, ExistingRecordDraft> = emptyMap(),
@@ -103,7 +103,7 @@ internal data class WorkbookRecordUi(
     /** Preserve all input but never retry a potentially committed update from this draft. */
     fun afterUnconfirmedUpdate(message: String) = copy(
         linked = null, progress = null, cloudReview = false, expansionAccepted = false,
-        confirmSingleSheet = false, reviewing = false, scanNext = false, edited = true,
+        confirmSingleSheet = false, reviewing = false, afterSave = AfterSaveAction.VIEW_RECORD, edited = true,
         error = null, recoveryNotice = message,
     )
 
@@ -112,7 +112,7 @@ internal data class WorkbookRecordUi(
         val key = selected to row
         val retained = if (key in rowDrafts) rowDrafts
             else rowDrafts + (key to ExistingRecordDraft(target.existingValues(row)))
-        return copy(editRow = row, expansionAccepted = false, rowDrafts = retained, scanNext = false, reviewing = false, error = null)
+        return copy(editRow = row, expansionAccepted = false, rowDrafts = retained, afterSave = AfterSaveAction.VIEW_RECORD, reviewing = false, error = null)
     }
 }
 
@@ -122,7 +122,8 @@ internal class WorkbookRecordController(
     private val scope: CoroutineScope,
     private val library: WorkbookLibrary,
     private val onUnconfirmed: () -> Unit = {},
-    private val onSaved: (SavedWorkbook, RecordSheet, String, Boolean) -> Unit,
+    private val continuation: () -> NextRecordSheet? = { null },
+    private val onSaved: (SavedWorkbook, RecordSheet, String, AfterSaveAction) -> Unit,
 ) {
     private val state = MutableStateFlow<WorkbookRecordUi?>(null)
     val ui = state.asStateFlow()
@@ -144,6 +145,7 @@ internal class WorkbookRecordController(
         nextSheet: NextRecordSheet? = null,
     ) {
         if (state.value != null) return
+        if (editRow != null || nextSheet == null || nextSheet !== continuation() || photo == null) forgetAccess()
         val initial = WorkbookRecordUi(source, "", cover = photo, editRow = editRow)
         state.value = initial
         scope.launch {
@@ -174,7 +176,9 @@ internal class WorkbookRecordController(
                 val draft = initial.copy(
                     copyName = name,
                     linked = linked,
-                    scanNext = linked != null && editRow == null && photo != null && reuse(linked) != null,
+                    afterSave = if (linked != null && index >= 0 && editRow == null && photo != null)
+                        reuse(linked, sheets[index].sheet.name)?.action ?: AfterSaveAction.VIEW_RECORD
+                    else AfterSaveAction.VIEW_RECORD,
                     sheets = sheets,
                     drafts = drafts,
                     initialValues = drafts,
@@ -202,8 +206,14 @@ internal class WorkbookRecordController(
         )
     }
 
-    fun select(index: Int) = edit { it.copy(selected = index, expansionAccepted = false, editRow = null, reviewing = false) }
-    fun selectRow(row: Int) = edit { it.chooseRow(row) }
+    fun select(index: Int) = edit {
+        if (index != it.selected) forgetAccess()
+        it.copy(selected = index, expansionAccepted = false, editRow = null, reviewing = false)
+    }
+    fun selectRow(row: Int) = edit {
+        forgetAccess()
+        it.chooseRow(row)
+    }
     fun change(column: Int, value: String) = edit {
         val updated = it.values + (column to value)
         val row = it.editRow
@@ -257,7 +267,9 @@ internal class WorkbookRecordController(
         state.value?.suggestions?.forEach { (column, value) -> change(column, value) }
     }
 
-    fun scanNext(enabled: Boolean) = edit(retainReview = true) { it.copy(scanNext = enabled) }
+    fun afterSave(action: AfterSaveAction) = edit(retainReview = true) {
+        if (it.linked == null || it.editRow != null || !it.cloudReview) it else it.copy(afterSave = action)
+    }
 
     fun reviewCloud() {
         val current = state.value?.takeUnless { it.busy } ?: return
@@ -294,12 +306,7 @@ internal class WorkbookRecordController(
 
     private var awaiting: WorkbookRecordUi? = null
 
-    // A scan session may reuse the grant for this exact binding. No refresh, disk, UI state or logs.
-    private class ScanGrant(
-        val id: String, val item: String, val account: String, val token: AccessToken,
-        val valid: () -> Boolean, val until: Long,
-    )
-    private var grant: ScanGrant? = null
+    private var grant: RepeatedAddGrant? = null
     private var expiry: kotlinx.coroutines.Job? = null
     fun forgetAccess() {
         grant = null
@@ -307,11 +314,9 @@ internal class WorkbookRecordController(
         expiry = null
     }
 
-    private fun reuse(source: SavedWorkbook): ScanGrant? {
+    private fun reuse(source: SavedWorkbook, sheet: String): RepeatedAddGrant? {
         val active = grant ?: return null
-        if (active.id == source.id && active.item == source.remote?.itemId &&
-            active.account == source.remote.accountKey && active.valid() &&
-            android.os.SystemClock.elapsedRealtime() < active.until) return active
+        if (active.allows(continuation(), source, sheet, android.os.SystemClock.elapsedRealtime())) return active
         forgetAccess()
         return null
     }
@@ -328,9 +333,9 @@ internal class WorkbookRecordController(
         val pending = current.copy(progress = "Waiting for ${current.provider}…", cloudReview = false)
         state.value = pending
         awaiting = pending
-        val retained = reuse(source)
+        val retained = if (current.editRow == null) current.sheet?.let { reuse(source, it.sheet.name) } else null
         if (retained != null) {
-            authorized(pending, retained.token, retained.valid)
+            authorized(pending, retained.token, retained.until, retained.valid)
             return
         }
         val generation = BrowserAuthSessions.microsoft.generation
@@ -365,21 +370,16 @@ internal class WorkbookRecordController(
             error = reason ?: "Authorization cancelled. Your form is still here.")
     }
 
-    private fun authorized(pending: WorkbookRecordUi, token: AccessToken, valid: () -> Boolean) {
+    private fun authorized(
+        pending: WorkbookRecordUi, token: AccessToken, previousDeadline: Long? = null, valid: () -> Boolean,
+    ) {
         if (state.value !== pending || awaiting !== pending) return
         awaiting = null
-        val source = requireNotNull(pending.linked)
-        val link = requireNotNull(source.remote)
-        if (pending.scanNext && grant == null) {
-            val active = ScanGrant(source.id, link.itemId, requireNotNull(link.accountKey), token, valid,
-                android.os.SystemClock.elapsedRealtime() + 600_000L)
-            grant = active
-            expiry = scope.launch {
-                kotlinx.coroutines.delay(600_000L)
-                grant = null
-            }
-        } else if (!pending.scanNext) forgetAccess()
-        persist(pending, token, valid = valid)
+        // Never extend the original ten-minute window by adding another row.
+        val until = if (pending.afterSave.continues && pending.editRow == null)
+            previousDeadline ?: (android.os.SystemClock.elapsedRealtime() + 600_000L) else 0L
+        forgetAccess()
+        persist(pending, token, rememberUntil = until, valid = valid)
     }
 
     fun save(discardOthers: Boolean = false) {
@@ -404,7 +404,11 @@ internal class WorkbookRecordController(
         persist(current, null) { false }
     }
 
-    private fun persist(current: WorkbookRecordUi, token: AccessToken?, document: Boolean = false, valid: () -> Boolean) {
+    private fun persist(
+        current: WorkbookRecordUi, token: AccessToken?, document: Boolean = false,
+        rememberUntil: Long = 0L, valid: () -> Boolean,
+    ) {
+        if (token == null) forgetAccess()
         val row = current.editRow
         val target = current.sheet ?: return
         val progress = if (token == null && !document) "Verifying and saving copy…" else "Checking and updating ${current.provider}…"
@@ -447,7 +451,24 @@ internal class WorkbookRecordController(
             }
             state.value = null
             val query = target.title?.let { current.values[it.column] } ?: current.values.values.first { it.isNotBlank() }
-            onSaved(entry, if (row == null) target else target.copy(row = row), query.trim().take(120), (token != null || document) && current.scanNext)
+            // A follow-up is possible only after a verified linked append. Never use a draft
+            // choice for an edited row, a separate copy or an uncertain transfer.
+            val next = current.afterSave.takeIf { row == null && (token != null || document) }
+                ?: AfterSaveAction.VIEW_RECORD
+            onSaved(entry, if (row == null) target else target.copy(row = row), query.trim().take(120), next)
+            // Bind only after the verified new revision was installed by the ViewModel.
+            val active = continuation()
+            if (next.continues && token != null && active != null && active.resolve(entry) == target.sheet.name) {
+                val remaining = rememberUntil - android.os.SystemClock.elapsedRealtime()
+                if (remaining > 0 && valid()) {
+                    val retained = RepeatedAddGrant(active, token, valid, rememberUntil, next)
+                    grant = retained
+                    expiry = scope.launch {
+                        kotlinx.coroutines.delay(remaining)
+                        if (grant === retained) grant = null
+                    }
+                }
+            }
         }
     }
 

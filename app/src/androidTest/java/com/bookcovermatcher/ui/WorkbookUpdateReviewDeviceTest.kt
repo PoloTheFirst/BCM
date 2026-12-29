@@ -15,16 +15,19 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.bookcovermatcher.AfterSaveAction
 import com.bookcovermatcher.ExistingRecordDraft
 import com.bookcovermatcher.MainActivity
 import com.bookcovermatcher.WorkbookRecordUi
 import com.bookcovermatcher.core.excel.RecordSheet
 import com.bookcovermatcher.core.excel.comments.CatalogueField
 import com.bookcovermatcher.core.excel.comments.SheetRef
+import com.bookcovermatcher.data.LocalOrigin
 import com.bookcovermatcher.data.RemoteOrigin
 import com.bookcovermatcher.data.SavedWorkbook
 import com.bookcovermatcher.data.StagedWorkbook
 import com.bookcovermatcher.data.WorkbookOrigin
+import com.bookcovermatcher.data.googledrive.SelectedDriveFile
 import com.bookcovermatcher.ui.theme.BookCoverTheme
 import org.junit.Assert.*
 import org.junit.Test
@@ -35,9 +38,13 @@ import java.util.concurrent.atomic.AtomicInteger
 class WorkbookUpdateReviewDeviceTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val approval = "Include these rows in the table"
+    private val view = "View saved row"
+    private val gallery = "Choose next image"
+    private val camera = "Scan next cover"
+    private val access = "BCM can reuse access to this workbook for up to 10 minutes."
     private val filename = "Sample 同人誌.xlsm"
     private val file = SavedWorkbook("sample", filename, filename, "xlsm", "sample.xlsm", 1, "a".repeat(64), 0, null, false,
-        origin = WorkbookOrigin.GOOGLE_DRIVE, remote = RemoteOrigin("sample"))
+        origin = WorkbookOrigin.GOOGLE_DRIVE, remote = RemoteOrigin("sample", accountKey = SelectedDriveFile.GRANT_KEY))
     private val draft = WorkbookRecordUi(
         source = StagedWorkbook(File(file.fileName), filename, file.sizeBytes, file.sha256),
         copyName = "Sample copy.xlsm", linked = file, progress = null, cloudReview = true, cover = null,
@@ -50,6 +57,7 @@ class WorkbookUpdateReviewDeviceTest {
     )
     private val cancelled = AtomicInteger()
     private val submitted = AtomicInteger()
+    @Volatile private var submittedAction: AfterSaveAction? = null
 
     private fun render(
         screen: ActivityScenario<MainActivity>, initial: WorkbookRecordUi,
@@ -65,8 +73,8 @@ class WorkbookUpdateReviewDeviceTest {
                                 var current by remember(initial) { mutableStateOf(initial) }
                                 WorkbookUpdateReview(current, { cancelled.incrementAndGet() },
                                     { current = current.copy(expansionAccepted = it) },
-                                    { current = current.copy(scanNext = it) },
-                                    { submitted.incrementAndGet() })
+                                    { current = current.copy(afterSave = it) },
+                                    { submittedAction = current.afterSave; submitted.incrementAndGet() })
                             }
                         }
                     }
@@ -112,6 +120,31 @@ class WorkbookUpdateReviewDeviceTest {
         inst.waitForIdleSync()
     }
 
+    private fun expectChoice(selected: String) {
+        val labels = listOf(view, gallery, camera)
+        var diagnostics = ""
+        repeat(24) {
+            // For merged rows Compose can expose the role on a virtual child and the
+            // checked state on its parent. Require exactly one radio per labelled row.
+            val rows = labels.associateWith { control(it) }
+            val branches = rows.mapValues { (_, row) -> tree(row).toList() }
+            if (rows.values.distinct().size == labels.size &&
+                branches.values.all { branch -> branch.count { it.className?.toString() == "android.widget.RadioButton" } == 1 } &&
+                rows.all { (label, row) ->
+                    row.isEnabled && row.isCheckable && (row.isChecked || row.isSelected) == (label == selected)
+                }
+            ) return
+            diagnostics = branches.entries.joinToString { (label, branch) ->
+                "$label " + branch.joinToString(prefix = "[", postfix = "]") { node ->
+                    "${node.className} checkable=${node.isCheckable} checked=${node.isChecked} " +
+                        "selected=${node.isSelected} enabled=${node.isEnabled} clickable=${node.isClickable}"
+                }
+            }
+            SystemClock.sleep(80)
+        }
+        fail("Expected only $selected to be selected in the radio group. $diagnostics")
+    }
+
     private fun capture(name: String) {
         if (InstrumentationRegistry.getArguments().getString("reviewProof") != "true") return
         val dir = File(inst.targetContext.cacheDir, "review-proof").apply { mkdirs() }
@@ -134,10 +167,12 @@ class WorkbookUpdateReviewDeviceTest {
             assertTrue("The two stacked actions need a gap", upper.bottom < lower.top)
             capture("narrow-large-text")
             find("D126 · Existing cover note · kept in place", scroll = true)
-            find("Scan next cover", scroll = true)
+            find(camera, scroll = true)
             find(filename)
             find("Add row 127 · Books")
-            click("Scan next cover")
+            click(gallery)
+            find(access, scroll = true)
+            assertFalse(control(approval).isChecked)
             expectEnabled(update, false)
             click(approval)
             expectEnabled(update, true)
@@ -165,6 +200,7 @@ class WorkbookUpdateReviewDeviceTest {
             find(filename)
             find("Edit row 3 · Books")
             assertFalse(nodes().any { it.text?.toString() == approval })
+            assertFalse(nodes().any { it.text?.toString() in listOf("After update", view, gallery, camera, access) })
             assertTrue(control("Update OneDrive").isEnabled)
             capture("wide-short-edit")
             click("Keep editing")
@@ -180,9 +216,50 @@ class WorkbookUpdateReviewDeviceTest {
             find("Add row 127 · Books")
             assertFalse(nodes().any { it.text?.toString() == approval })
             assertEquals(0, submitted.get())
+            find(camera, scroll = true)
+            expectChoice(view)
+            assertFalse(nodes().any { it.text?.toString() == access })
+            val bounds = listOf(view, gallery, camera).map { label ->
+                Rect().also { control(label).getBoundsInScreen(it) }
+            }
+            assertTrue("Radio targets must have gaps", bounds.zipWithNext().all { (a, b) -> a.bottom < b.top })
             capture("regular-append")
+            click(camera)
+            find(access, scroll = true)
+            expectChoice(camera)
+            click(view)
+            expectChoice(view)
+            assertFalse(nodes().any { it.text?.toString() == access })
+            click(gallery)
+            find(access, scroll = true)
+            expectChoice(gallery)
+            capture("regular-gallery")
+            assertEquals(0, submitted.get())
             click("Update Google Drive")
             assertEquals(1, submitted.get())
+            assertEquals(AfterSaveAction.PICK_IMAGE, submittedAction)
+        }
+    }
+
+    @Test fun shortLocalReviewKeepsCameraChoiceWithoutCloudAccess() {
+        val local = draft.copy(
+            linked = file.copy(origin = WorkbookOrigin.LOCAL, remote = null,
+                local = LocalOrigin("content://sample/book", "Sample", true)),
+            sheets = listOf(draft.sheets.single().copy(includedCovers = emptySet())),
+            afterSave = AfterSaveAction.PICK_IMAGE,
+        )
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            render(screen, local, 640, 320, 1f, true)
+            find(gallery, scroll = true)
+            assertTrue(control(gallery).let { it.isChecked || it.isSelected })
+            find(camera, scroll = true)
+            click(camera)
+            find("Keep editing", scroll = true)
+            assertFalse(nodes().any { it.text?.toString() == access })
+            capture("wide-short-local")
+            click("Update original file")
+            assertEquals(1, submitted.get())
+            assertEquals(AfterSaveAction.SCAN_COVER, submittedAction)
         }
     }
 }
