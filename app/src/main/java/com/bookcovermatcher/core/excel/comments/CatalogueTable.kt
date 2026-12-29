@@ -4,6 +4,7 @@ package com.bookcovermatcher.core.excel.comments
 
 import com.bookcovermatcher.core.excel.ZipSource
 import com.bookcovermatcher.core.excel.CatalogueBounds
+import com.bookcovermatcher.core.excel.RecordParts
 import com.bookcovermatcher.core.excel.reservedCoverRows
 
 /**
@@ -84,6 +85,7 @@ data class CatalogueTruncation(
 private val titleHeaders = setOf(
     "タイトル", "書名", "书名", "ブック名", "作品名", "作品タイトル", "title", "book title", "book name",
 )
+private val coverHeaders = setOf("cover", "表紙", "封面", "image")
 
 /**
  * A worksheet that looks like a catalogue table.
@@ -112,8 +114,15 @@ data class CatalogueTable(
             ?: alias("タイトル", "書名", "ブック名", "作品名", "title", "book name")
     }
     internal fun coverColumn(calculated: Set<Int>): Int =
-        fields.firstOrNull { it.name.lowercase() in setOf("cover", "表紙", "封面", "image") }?.column
+        fields.firstOrNull { it.name.lowercase() in coverHeaders }?.column
             ?: titleField?.column?.takeUnless { it in calculated } ?: fields.first().column
+
+    // A fallback for placing a new picture cannot identify the purpose of an existing note.
+    internal fun reservationColumn(calculated: Set<Int>): Int? {
+        val matches = fields.filter { it.name.trim().lowercase() in coverHeaders }
+            .ifEmpty { fields.filter { it.name.trim().lowercase() in titleHeaders } }
+        return matches.singleOrNull()?.column?.takeIf { it !in calculated && it == coverColumn(calculated) }
+    }
 
     val authorField: CatalogueField? by lazy { alias("作者", "著者", "author", "writer", "artist") }
     val circleField: CatalogueField? by lazy { alias("サークル", "circle", "社团", "社團") }
@@ -172,8 +181,9 @@ object CatalogueReader {
         val cells = SheetCells.read(zip, sheetPath, shared)
         // The workbook's own hyperlinks, kept beside the values so a cell's destination never replaces its text.
         val links = runCatching { SheetLinks.read(zip, sheetPath) }.getOrDefault(emptyMap())
-        val bounds = runCatching { CatalogueBounds.read(zip, sheetPath, cells) }.getOrNull()
-        return fromSheet(zip, sheetPath, bounds, cells, sheetName, maxRecords, styles, links)
+        val parts = RecordParts(zip)
+        val bounds = runCatching { CatalogueBounds.read(zip, sheetPath, cells, parts) }.getOrNull()
+        return fromSheet(zip, sheetPath, bounds, cells, sheetName, maxRecords, styles, links, parts = parts)
     }
 
     // A verified cover-only row inside an explicit Excel table is not a book or a table boundary.
@@ -181,7 +191,7 @@ object CatalogueReader {
     internal fun fromSheet(
         zip: ZipSource, path: String, bounds: CatalogueBounds?, cells: List<CellValue>, sheetName: String,
         maxRecords: Int = MAX_RECORDS, styles: WorkbookStyles = WorkbookStyles.EMPTY,
-        links: Map<Long, CellLink> = emptyMap(), allowEmpty: Boolean = false,
+        links: Map<Long, CellLink> = emptyMap(), allowEmpty: Boolean = false, parts: RecordParts = RecordParts(zip),
     ): CatalogueTable? {
         val within = bounds?.cells(cells) ?: cells
         val first = fromCells(within, sheetName, maxRecords, styles, links, allowEmpty, bounds?.range?.r1)
@@ -189,7 +199,7 @@ object CatalogueReader {
         val present = within.filter { it.text.isNotEmpty() }.mapTo(hashSetOf()) { it.row }
         val last = minOf(bounds.range.r2, first.headerRow + maxRecords)
         val gaps = (first.headerRow + 1..last).filterTo(linkedSetOf()) { it !in present }
-        val rows = reservedCoverRows(zip, path, first.coverColumn(bounds.formulas.keys), gaps)
+        val rows = reservedCoverRows(zip, path, first.reservationColumn(bounds.formulas.keys), gaps, parts)
         if (rows.isEmpty()) return first
         return fromCells(within, sheetName, maxRecords, styles, links, allowEmpty, bounds.range.r1, rows)
     }

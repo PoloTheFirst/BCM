@@ -1,6 +1,6 @@
 <p align="center"><img src="../../branding/bookcovermatcher.svg" width="44" height="44" alt="BCM open book"></p>
 
-<h1 align="center">Online search, OCR and bookmarks — implementation notes (v2.4.0)</h1>
+<h1 align="center">Cover text, search and bookmarks</h1>
 
 <p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../ARCHITECTURE.md">Architecture</a> · <a href="../FILE_INDEX.md">Files</a></p>
 
@@ -8,6 +8,7 @@
 <summary>On this page</summary>
 
 - [1. Request flow](#1-request-flow)
+- [Historical provider notes](#historical-provider-notes)
 - [2. Providers](#2-providers)
 - [3. Identity and de-duplication](#3-identity-and-de-duplication)
 - [4. Toggle, cancellation and cache](#4-toggle-cancellation-and-cache)
@@ -22,47 +23,25 @@
 
 </details>
 
-This document describes what the online feature actually does. It deliberately separates four
-capabilities that are easy to confuse:
-
-| Capability | Implementation | Output |
-|---|---|---|
-| **OCR** | `chrome-lens-py` 3.8.2 inside Chaquopy, through `lens_bridge.py` | Recognised text, language, translation, glyph heights |
-| **Text-based provider search** | `OpenLibraryBooksSource` + `GoogleBooksSource` + `DlsiteSource` | Structured records/listing with a real detail URL |
-| **Visual image search** | **Not implemented** | No service, no credentials, no claim |
-| **Catalog lookup** | Open Library and Google Books are catalogues; DLsite is a shop | A price only where the shop prints one |
-
-OCR + text search is **not** visual cover matching. The UI labels catalogue results `Text match`
-and the code never sets `MatchType.VISUAL`.
-
----
+See the [user guide](../guides/USER_GUIDE.md#search) for screen-by-screen instructions.
 
 ## 1. Request flow
 
-```
-Camera / gallery
-  → PixelImage
-  → AndroidImageCodec.encodeJpeg(OCR_MAX_EDGE)
-  → OnlineSearchController.onCapture
-      → SessionCache (SHA-256 of the JPEG)
-      → ChromeLensPyBridge.recognise
-          → PythonRuntime (Chaquopy, Python 3.12)
-          → lens_bridge.ocr_image
-          → chrome_lens_py.LensAPI.process_image(output_format="blocks")
-          → flat envelope {ok, text, block_heights, detected_language, translated_text, …}
-      → OcrText
-  → OcrQueryExtractor.suggest (title/author)
-  → OpenLibraryBooksSource.search + GoogleBooksSource.search + DlsiteSource.search
-      (concurrent on Dispatchers.IO, 20 s deadline each)
-  → OnlineAggregator.merge (provider key → dedupe → bookmarked promotion → limit)
-  → CatalogueUi.Found
-  → ProductResultCard → Bookmark / + Wishlist / Open website
-```
+Workbook links use separate permissions from online search. Google Picker uses `drive.file`. Older Drive links can be reopened through Android Files. Personal OneDrive uses browser authorization and asks separately for write access. A writable Android Files link can update just its selected document after review. Provider writes are not atomic and remote sync is provider-controlled. If an Excel Table would include existing cells, [review the rows](../guides/USER_GUIDE.md#add-a-record-to-a-workbook) and approve their inclusion before [updating the catalogue](../guides/USER_GUIDE.md#update-a-linked-catalogue).
 
-If OCR fails, the query field remains editable; **Search catalogues** works without OCR. That is a
-deliberate separation: the catalogue step does not require the Python bridge.
+For [Google Picker on Android](https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker), enable both Google Picker API and Google Drive API in the project containing the Android OAuth client for the installed package and signing certificate. Code 8 can have several causes. Optional file filters can leave Insert unresponsive. BCM omits them on every attempt. It validates a single selection, then checks Excel metadata and workbook contents before import. Rescans and writes stay bound to the existing file ID. No additional scope is requested.
 
----
+OneDrive import and update verification share the same download code. The two verification reads compare the exact byte count and SHA-256. The app follows storage redirects without the Graph token. Recovery can retry reads, never a file replacement. The importer and editor use the same worksheet relationship parser, including prefixed XML and absolute package paths.
+
+`OnlineSearchController.onCapture` stores a JPEG for the current cover. A changed cover cancels the previous job, invalidates the session, resets discovery and clears the OCR, query and catalogue state. Capturing, choosing a photo and enabling online access never start recognition or submit a query.
+
+**Search → Read text** exposes two explicit actions. **Read on device** runs PaddleOCR (PP-OCRv6 Medium) through `RustOcrTextSource`. **Send to Google for text** uses Chrome Lens through `ChromeLensPyBridge` and `lens_bridge.py` after the user enables online services. Fresh installs default to PaddleOCR and online services off. Existing engine choices are retained. The recognized lines remain available to copy. The controller does not infer a title or launch a follow-up search.
+
+The standard edition exposes **Workbook**, **Read text** and **Bookmarks**. Its edition configuration disables in-app provider queries, marketplace groups and reverse-image discovery. In-app Google Lens image search, external image sharing, SauceNAO and IQDB belong to BCM Plus. Chrome Lens here is only a remote text reader.
+
+## Historical provider notes
+
+> Sections 2–12 preserve the shared v2.x implementation record and its original test evidence. The catalogue adapters, external shortcuts and image discovery described there are unavailable in the current standard app. The request flow above supersedes the historical OCR and screen descriptions.
 
 ## 2. Providers
 
@@ -279,12 +258,7 @@ converts the Java `byte[]`/`jarray` with the buffer protocol. Failures are stabl
 (`bad_input`, `image`, `network`, `rate_limit`, `auth`, `timeout`, `api`, `internal`), not string
 matching.
 
-A Lens text block can contain a newline. `_flatten` collapses each block to one line so that
-`block_heights` stays aligned with `text.splitlines()`; `OcrQueryExtractor` then pairs each height
-with its source line **before** filtering noise, so an imprint line cannot shift the geometry onto
-the wrong title candidate.
-
----
+A Lens text block can contain newlines. `_flatten` collapses each block to one line to keep `block_heights` aligned with `text.splitlines()`. The current UI leaves line selection to the user.
 
 ## 6. Bookmarks and wishlist sessions (online side)
 

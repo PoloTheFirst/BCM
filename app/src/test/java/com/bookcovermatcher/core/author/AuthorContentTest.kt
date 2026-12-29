@@ -75,6 +75,29 @@ class AuthorContentTest {
         assertTrue(refs.filter { it.contains("img.shields.io") }.all { AuthorUrls.resolve(it) != null })
     }
 
+    @Test fun profileArtworkWorksWithoutNetworkAndKeepsEachCustomBadge() {
+        val document = requireNotNull(locateReadme())
+        val refs = AuthorImageRefs.of(document.readText())
+        val badges = listOf("version", "feature", "platform").map { "docs/badges/$it-dark.svg" }
+        assertEquals(badges, refs.filter { it.startsWith("docs/badges/") })
+        assertTrue(badges.all { AuthorImageSizing.isBadge(it) })
+        for (dark in listOf(true, false)) {
+            for (ref in badges + listOf("assets/polothefirst.svg", "assets/2_PC-A.png")) {
+                assertTrue(refs.any { AuthorUrls.resolve(it) == AuthorUrls.resolve(ref) })
+                val asset = requireNotNull(AuthorArtwork.asset(ref, dark))
+                val bytes = File(document.parentFile.parentFile, asset).readBytes()
+                assertTrue(AuthorContentValidator.acceptsImage(bytes))
+                if (ref in badges) assertTrue(asset.endsWith(if (dark) "-dark.svg" else "-light.svg"))
+            }
+        }
+        assertEquals(AuthorArtwork.asset("assets/2_PC-A.png", true),
+            AuthorArtwork.asset("https://github.com/PoloTheFirst/PoloTheFirst/blob/main/assets/2_PC-A.png", true))
+        for (bad in listOf("../assets/2_PC-A.png", "//host/assets/2_PC-A.png", "assets/../../secret.svg")) {
+            assertEquals(null, AuthorUrls.resolve(bad))
+            assertEquals(null, AuthorArtwork.asset(bad, true))
+        }
+    }
+
     @Test fun picturesInsidePictureElementsResolveToTheirDarkSource() {
         // The graph's own dark variant, not a hand-made recolour: GitHub's dark canvas (#0d1117), light labels
         // (#8b949e) and the dark contribution ramp (v2.6.0 crash-fix 3).

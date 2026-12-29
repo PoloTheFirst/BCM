@@ -9,7 +9,11 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -144,8 +148,44 @@ class DocumentRecordSyncTest {
 
     @Test fun staleReadbackNeverClaimsSuccessAndKeepsBothCopies() = runBlocking {
         staleReadback = true
-        rejected()
+        val issue = try {
+            sync.update(source, output)
+            throw AssertionError("Expected an uncertain provider update")
+        } catch (e: RecordRecovery) { e }
+        assertEquals(library.list().single { it.id != source.id }.id, issue.recoveryId)
         assertEquals(2, reads)
+        verifyRecovery()
+    }
+
+    @Test fun changedTemporaryBytesAfterWriteCannotReplaceTheSavedCopy() = runBlocking {
+        onRead = { if (reads == 2) output.writeBytes(workbook("Unreviewed")) }
+        val issue = try {
+            sync.update(source, output)
+            throw AssertionError("A different revision must not be installed")
+        } catch (e: RecordRecovery) { e }
+        assertEquals(1, writes)
+        assertArrayEquals(after, bytes)
+        assertNull(issue.recoveryId)
+        assertEquals(listOf(source), library.list())
+        assertArrayEquals(before, library.fileOf(source).readBytes())
+    }
+
+    @Test fun anOverlappingUpdateCannotQueueBehindAnUnverifiedWrite() = runBlocking {
+        val reading = CompletableDeferred<Unit>()
+        val release = java.util.concurrent.CountDownLatch(1)
+        onRead = {
+            if (reads == 1) {
+                reading.complete(Unit)
+                assertTrue(release.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            }
+        }
+        staleReadback = true
+        val first = async(Dispatchers.IO) { rejected() }
+        try {
+            withTimeout(3000) { reading.await() }
+            assertTrue(withTimeout(1000) { rejected() }.contains("already in progress"))
+        } finally { release.countDown() }
+        assertTrue(first.await().contains("Recovered revision"))
         verifyRecovery()
     }
 

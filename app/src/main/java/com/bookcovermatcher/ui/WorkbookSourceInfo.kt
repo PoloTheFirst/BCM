@@ -55,7 +55,11 @@ fun WorkbookSourceInfo(entry: SavedWorkbook, ui: UiState, vm: MainViewModel, com
         WorkbookOrigin.ONEDRIVE -> "OneDrive"
         WorkbookOrigin.GOOGLE_DRIVE -> "Google Drive"
     }
-    val label = if (local) provider else "$provider · ${entry.remote?.accountLabel ?: "Account not recorded"}"
+    val label = when {
+        local -> provider
+        picked -> savedSourceName(entry)
+        else -> "$provider · ${entry.remote?.accountLabel ?: "Account not recorded"}"
+    }
     val problem = when {
         migrateDrive -> WorkbookSourceStatus.RELINK_DRIVE
         oneDrive -> WorkbookSourceStatus.accountProblem(entry, account, signedIn)
@@ -65,8 +69,6 @@ fun WorkbookSourceInfo(entry: SavedWorkbook, ui: UiState, vm: MainViewModel, com
     val status = problem ?: observation?.text ?: if (local) {
         if (entry.local == null) "Unlinked · original location not recorded" else "Linked · not checked this session"
     } else "Linked · not checked this session"
-    val location = if (local) entry.local?.location ?: "Original location not recorded"
-        else entry.remote?.path?.takeIf { it.isNotBlank() } ?: "Drive path unavailable"
 
     val openDetails = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Show source details") {
         expanded = true
@@ -81,7 +83,6 @@ fun WorkbookSourceInfo(entry: SavedWorkbook, ui: UiState, vm: MainViewModel, com
         Column(openDetails, horizontalAlignment = Alignment.End) {
             Text(label, color = Palette.Text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
             Text(status, color = Palette.Accent2, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-            Text(location, color = Palette.Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
             Text("Source details", color = Palette.Accent, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -94,7 +95,8 @@ fun WorkbookSourceInfo(entry: SavedWorkbook, ui: UiState, vm: MainViewModel, com
                 Spacer(Modifier.height(8.dp))
                 Text(label)
                 Text(status)
-                Text("Last known location: $location")
+                SavedCopyDetails(entry)
+                if (picked) Text("Google Picker doesn't provide the folder. Use Rename in Saved workbooks to label this copy.")
                 observation?.checkedAt?.let { Text("Last attempt: ${DateFormat.getDateTimeInstance().format(Date(it))}") }
                 entry.remote?.checkedAt?.let { Text("Last verified: ${DateFormat.getDateTimeInstance().format(Date(it))}") }
                 Text("The saved copy remains available independently of the original.")

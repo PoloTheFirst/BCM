@@ -143,7 +143,18 @@ class WritableDocumentDeviceTest {
             controller.change(0, title)
             controller.change(1, "Rin")
             controller.reviewCloud()
+            val checked = controller.ui.first { it == null || !it.busy }
+            assertTrue(checked?.error, checked?.cloudReview == true)
+            controller.scanNext(true)
             assertTrue(controller.ui.value?.cloudReview == true)
+            controller.scanNext(false)
+            controller.change(1, "Temporary")
+            assertFalse(controller.ui.value!!.cloudReview)
+            controller.requestUpdate(null) { error("The changed draft needs a fresh review") }
+            assertFalse(controller.ui.value!!.busy)
+            controller.change(1, "Rin")
+            controller.reviewCloud()
+            assertTrue(controller.ui.first { it == null || !it.busy }?.cloudReview == true)
             controller.keepEditing()
             controller.requestUpdate(null) { error("Unexpected cloud authorization") }
             assertFalse(controller.ui.value!!.busy)
@@ -152,7 +163,8 @@ class WritableDocumentDeviceTest {
         assertArrayEquals(original, library.fileOf(source).readBytes())
         withContext(Dispatchers.Main) {
             controller.reviewCloud()
-            assertTrue(controller.ui.value?.cloudReview == true)
+            val checked = controller.ui.first { it == null || !it.busy }
+            assertTrue(checked?.error, checked?.cloudReview == true)
             controller.requestUpdate(null) { error("Unexpected cloud authorization") }
         }
         val finished = controller.ui.first { it == null || !it.busy }
@@ -183,7 +195,8 @@ class WritableDocumentDeviceTest {
         withContext(Dispatchers.Main) {
             controller.change(1, "Jun")
             controller.reviewCloud()
-            assertTrue(controller.ui.value?.cloudReview == true)
+            val checked = controller.ui.first { it == null || !it.busy }
+            assertTrue(checked?.error, checked?.cloudReview == true)
             controller.requestUpdate(null) { error("Unexpected cloud authorization") }
         }
         val final = controller.ui.first { it == null || !it.busy }

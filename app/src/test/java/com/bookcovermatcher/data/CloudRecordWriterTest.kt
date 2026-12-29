@@ -27,14 +27,20 @@ class CloudRecordWriterTest {
     private val token = AccessToken.of("fixture-token")
     private val requests = mutableListOf<Connection>()
 
-    private class Reply(val body: ByteArray = byteArrayOf(), val code: Int = 200, val location: String? = null)
+    private class Reply(
+        val body: ByteArray = byteArrayOf(), val code: Int = 200, val location: String? = null,
+        val failure: Exception? = null,
+    )
     private class Connection(url: URL, private val reply: Reply) : HttpURLConnection(url) {
         val sent = ByteArrayOutputStream()
         var closed = false
         override fun connect() {}
         override fun disconnect() { closed = true }
         override fun usingProxy() = false
-        override fun getResponseCode() = reply.code
+        override fun getResponseCode(): Int {
+            reply.failure?.let { throw it }
+            return reply.code
+        }
         override fun getHeaderField(name: String): String? = if (name == "Location") reply.location else null
         override fun getInputStream() = reply.body.inputStream()
         override fun getOutputStream() = sent
@@ -200,6 +206,7 @@ class CloudRecordWriterTest {
         val rejected = Reply(code = 401)
         val result = run(graph, first, Reply(before), first, next, next, rejected, rejected)
         assertTrue((result as CloudRecordResult.Failed).message.contains("Could not confirm"))
+        assertTrue(result.mayHaveWritten)
         assertEquals(1, requests.count { it.requestMethod == "PUT" })
     }
 
@@ -225,15 +232,46 @@ class CloudRecordWriterTest {
     }
 
     @Test fun conflictsUploadRedirectsAndAmbiguousResultsNeverRetry() {
-        for (code in listOf(409, 412, 307, 503)) {
+        for (code in listOf(401, 403, 404, 409, 410, 412, 307, 503)) {
             val result = run(drive, metadata(), Reply(before), metadata(),
                 Reply("private error".toByteArray(), code, "https://unexpected.example")) as CloudRecordResult.Failed
             assertFalse(result.message.contains("private"))
+            assertEquals(code in listOf(307, 503), result.mayHaveWritten)
             assertEquals(1, requests.count { it.requestMethod == "PUT" })
             assertEquals(4, requests.size)
         }
         val wrong = metadata(sha = old.sha256)
         assertTrue(run(drive, metadata(), Reply(before), metadata(), wrong, wrong) is CloudRecordResult.Failed)
         assertTrue(run(drive, metadata(), Reply(before), metadata(), metadata(id = "other")) is CloudRecordResult.Failed)
+    }
+
+    @Test fun transportLossIsUncertainOnlyOnceTheContentPutStarts() {
+        val beforeUpload = metadata(sha = old.sha256)
+        val lost = Reply(failure = java.io.IOException("private response"))
+        val rejected = run(drive, beforeUpload, lost) as CloudRecordResult.Failed
+        assertFalse(rejected.mayHaveWritten)
+        assertTrue(requests.none { it.requestMethod == "PUT" })
+        val accepted = metadata(tag = "\"second\"", sha = revised.sha256)
+        for (replies in listOf(listOf(lost), listOf(accepted, lost), listOf(accepted, metadata(id = "wrong")),
+            listOf(accepted, Reply(code = 412)))) {
+            val result = run(drive, beforeUpload, beforeUpload, *replies.toTypedArray()) as CloudRecordResult.Failed
+            assertTrue(result.mayHaveWritten)
+            assertFalse(result.message.contains("private"))
+            assertArrayEquals(after, requests.single { it.requestMethod == "PUT" }.sent.toByteArray())
+        }
+    }
+
+    @Test fun cancellationAfterSendingStillReportsTheRiskWithoutAnotherUpload() = runBlocking {
+        val first = metadata(sha = old.sha256)
+        val replies = listOf(first, first, Reply(failure = kotlinx.coroutines.CancellationException()))
+        val changes = mutableListOf<Boolean>()
+        val writer = CloudRecordWriter { url -> Connection(url, replies[requests.size]).also(requests::add) }
+        try {
+            writer.writeTracking(drive, revised, library.fileOf(revised), token, { true }) { changes.add(it) }
+            fail("Cancellation was swallowed")
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            assertEquals(listOf(true), changes)
+            assertArrayEquals(after, requests.single { it.requestMethod == "PUT" }.sent.toByteArray())
+        }
     }
 }

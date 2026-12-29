@@ -97,6 +97,9 @@ class SelectedDriveFileTest {
         assertNull(target.resolve(item.id, listOf(second)))
         assertNull(target.resolve("another", listOf(first)))
         assertNull(target.resolve(item.id, listOf(first.copy(sha256 = second.sha256))))
+        assertNull(target.resolve(item.id, listOf(first.copy(importedAt = first.importedAt + 1))))
+        assertNull(target.resolve(item.id, listOf(first, first)))
+        assertEquals("Renamed", target.resolve(item.id, listOf(first.copy(displayName = "Renamed")))?.displayName)
         assertNull(target.resolve(item.id, listOf(first.copy(remote = first.remote!!.copy(itemId = "other")))))
         assertNull(target.resolve(item.id, listOf(first.copy(origin = WorkbookOrigin.LOCAL, remote = null))))
     }

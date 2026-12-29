@@ -2,142 +2,202 @@
 
 package com.bookcovermatcher.core
 
-import com.bookcovermatcher.core.autoscan.AutoScanConfig
 import com.bookcovermatcher.core.autoscan.AutoScanEngine
-import com.bookcovermatcher.core.autoscan.FrameMetrics
-import com.bookcovermatcher.core.autoscan.FrameSignature
+import com.bookcovermatcher.core.autoscan.Boundary
+import com.bookcovermatcher.core.autoscan.Corner
+import com.bookcovermatcher.core.autoscan.CoverAppearance
+import com.bookcovermatcher.core.autoscan.CoverDetector
+import com.bookcovermatcher.core.autoscan.Luma
 import com.bookcovermatcher.core.autoscan.ScanPhase
-import com.bookcovermatcher.core.vision.ImageOps
+import java.nio.ByteBuffer
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Random
 
 class AutoScanTest {
+    private val angled = Boundary(listOf(
+        Corner(.22f, .14f), Corner(.82f, .06f), Corner(.94f, .9f), Corner(.06f, .8f),
+    ))
+    private val straight = Boundary(listOf(
+        Corner(.13f, .08f), Corner(.87f, .08f), Corner(.87f, .92f), Corner(.13f, .92f),
+    ))
 
-    private fun argb(g: Int) = (0xFF shl 24) or (g shl 16) or (g shl 8) or g
-
-    /** A busy, well-lit "cover": random texture at 64x64, plus its 32x32 counterpart. */
-    private class Frame(val px64: IntArray, val px32: IntArray)
-
-    private fun texture(seed: Long, mean: Int = 128, amp: Int = 100): Frame {
-        val rnd = Random(seed)
-        val big = IntArray(128 * 128) { argb((mean + (rnd.nextDouble() - 0.5) * 2 * amp).toInt().coerceIn(0, 255)) }
-        return Frame(ImageOps.areaResizeArgb(big, 128, 128, 64, 64), ImageOps.areaResizeArgb(big, 128, 128, 32, 32))
+    private fun scene(
+        edge: Boundary, paper: Int = 210, desk: Int = 45, clutter: Boolean = false, noise: Int = 2,
+    ): Luma {
+        val w = 202
+        val h = 274
+        val random = Random(41)
+        val pixels = IntArray(w * h) { i ->
+            val x = (i % w + .5f) / w
+            val y = (i / w + .5f) / h
+            val inside = edge.points.indices.all {
+                val a = edge.points[it]
+                val b = edge.points[(it + 1) % 4]
+                (b.x - a.x) * (y - a.y) >= (b.y - a.y) * (x - a.x)
+            }
+            val base = when {
+                inside && x in .27f.. .69f && y in .26f.. .70f && i / w % 19 < 3 -> 120
+                inside -> paper
+                clutter && (x < .09f && y in .12f.. .38f || y < .04f && x in .6f.. .95f) -> 230
+                else -> desk
+            }
+            (base + random.nextInt(-noise, noise + 1)).coerceIn(0, 255)
+        }
+        return Luma(pixels, w, h)
     }
 
-    private fun flat(g: Int) = Frame(IntArray(64 * 64) { argb(g) }, IntArray(32 * 32) { argb(g) })
-
-    // ---- metrics (values cross-checked against the original JS in the parity run) ----
-
-    @Test fun flatFrameHasZeroBlurAndExactMeanLuminance() {
-        val q = FrameMetrics.analyze(flat(100).px64, 64)
-        assertEquals(0f, q.blur, 1e-6f)
-        assertEquals(100f, q.meanLum, 1e-3f)
+    @Test fun allCornersFollowTheActualCoverRatherThanACenteredGuide() {
+        for ((edge, image) in listOf(
+            straight to scene(straight),
+            angled to scene(angled),
+            angled to scene(angled, paper = 70, desk = 211, clutter = true, noise = 6),
+            straight to scene(straight, paper = 170, desk = 141, noise = 4),
+        )) {
+            val found = CoverDetector(image).detect()
+            assertTrue("Expected $edge, found $found", found != null && found.movement(edge) < .024f)
+        }
     }
 
-    @Test fun texturedFrameIsSharp() {
-        assertTrue(FrameMetrics.analyze(texture(1).px64, 64).blur > 100f)
+    @Test fun rejectBlankFramesClippedCornersAndTextureAlone() {
+        val random = Random(47)
+        assertNull(CoverDetector(Luma(IntArray(256 * 256) { random.nextInt(256) }, 256, 256)).detect())
+        assertNull(CoverDetector(Luma(IntArray(128 * 128) { 111 }, 128, 128)).detect())
+        assertNull(CoverDetector(scene(Boundary(straight.points.map { it.copy(x = it.x + .3f) }))).detect())
     }
 
-    @Test fun signatureIsDeterministicAndDistinguishesCovers() {
-        val a = FrameSignature.compute(texture(1).px32)
-        assertEquals(a, FrameSignature.compute(texture(1).px32))
-        assertTrue(FrameSignature.distance(a, FrameSignature.compute(texture(2).px32)) > 8)
-        assertEquals(0, FrameSignature.distance(a, a))
+    @Test fun manualCornersClampToPhotoRejectCrossingsAndLeaveOriginalUntouched() {
+        val initial = Boundary.FULL
+        val moved = initial.adjusted(0, Corner(-.1f, .2f))
+        assertEquals(Corner(0f, .2f), moved.points.first())
+        assertEquals(Corner(0f, 0f), initial.points.first())
+        assertEquals(moved, moved.adjusted(1, Corner(.2f, .95f)))
+        assertEquals(moved, moved.adjusted(2, moved.points[3]))
+        assertEquals(moved, moved.adjusted(0, Corner(Float.NaN, .4f)))
+        val manual = angled.points.indices.fold(initial) { shape, i -> shape.adjusted(i, angled.points[i]) }
+        assertEquals(angled, manual)
     }
 
-    // ---- engine ----
-
-    private fun run(e: AutoScanEngine, f: Frame, now: Long) = e.step(now, f.px64, f.px32)
-
-    @Test fun capturesOnTheFourthGoodSteadyFrame() {
-        val e = AutoScanEngine()
-        val f = texture(1)
-        val phases = (0..3).map { run(e, f, it * 400L) }
-        assertEquals(
-            listOf(ScanPhase.STABILIZING, ScanPhase.STABILIZING, ScanPhase.STABILIZING, ScanPhase.CAPTURED),
-            phases.map { it.phase },
+    @Test fun sampledViewportRespectsOffsetsStrideAndAllFourSensorRotations() {
+        val bytes = ByteBuffer.allocate(80)
+        bytes.position(1)
+        for (y in 0..1) for (x in 0..2) bytes.put(1 + (y + 1) * 12 + (x + 2) * 2, (y * 3 + x).toByte())
+        val expected = mapOf(
+            0 to listOf(0, 1, 2, 3, 4, 5), 90 to listOf(3, 0, 4, 1, 5, 2),
+            180 to listOf(5, 4, 3, 2, 1, 0), 270 to listOf(2, 5, 1, 4, 0, 3),
         )
-        assertEquals(listOf(0, 1, 2, 3), phases.map { it.stableCount })
-        assertEquals(listOf(false, false, false, true), phases.map { it.capture })
+        expected.forEach { (rotation, pixels) ->
+            val frame = Luma.camera(bytes, 12, 2, 2, 1, 3, 2, rotation)
+            assertEquals(pixels, frame.samples.toList())
+            assertEquals(if (rotation % 180 == 0) 3 else 2, frame.width)
+            assertEquals(pixels.first(), Boundary.FULL.sensorPoints(rotation).first().let {
+                (it.x * 2 + it.y * 3).toInt()
+            })
+        }
+        assertEquals(1, bytes.position())
     }
 
-    @Test fun movingFramesNeverStabilise() {
-        val e = AutoScanEngine()
-        val results = (0..9).map { run(e, texture(it.toLong()), it * 400L) }
-        assertTrue(results.none { it.capture })
-        assertTrue(results.all { it.stableCount == 0 })
+    private fun print(seed: Int, exposure: Int = 0, rotated: Boolean = false): CoverAppearance {
+        val random = Random(seed)
+        val marks = IntArray(12 * 12) { random.nextInt(44, 198) + exposure }
+        val image = Luma(IntArray(144 * 144) { i ->
+            val x = i % 144 / 12
+            val y = i / 144 / 12
+            marks[if (rotated) (11 - x) * 12 + y else y * 12 + x]
+        }, 144, 144)
+        return CoverAppearance.read(image, Boundary.FULL)
     }
 
-    @Test fun cooldownThenSameCoverIsNotCapturedTwice() {
-        val e = AutoScanEngine()
-        val f = texture(1)
-        var t = 0L
-        repeat(4) { run(e, f, t); t += 400 }                       // captured at t = 1200
-        assertTrue(e.isCoolingDown(1300))
-        assertEquals(ScanPhase.CAPTURED, e.cooldownTick().phase)
-        assertFalse(e.isCoolingDown(1200 + 1500))
-        t = 1200 + 1500
-        val phases = (0..3).map { run(e, f, t + it * 400L) }
-        assertEquals(ScanPhase.SAME_COVER, phases.last().phase)
-        assertFalse(phases.any { it.capture })
-        assertEquals(ScanPhase.SAME_COVER, e.cooldownTick().phase)
+    @Test fun printRecognizesRotationsAndLightChangesButDistinguishesArtwork() {
+        val a = print(17)
+        assertTrue(a.resembles(print(17, 12)))
+        assertTrue(a.resembles(print(17, 4, rotated = true)))
+        assertFalse(a.resembles(print(18)))
     }
 
-    @Test fun aDifferentCoverIsAcceptedAfterTheCooldown() {
-        val e = AutoScanEngine()
-        var t = 0L
-        repeat(4) { run(e, texture(1), t); t += 400 }
-        t += 1500
-        val phases = (0..3).map { run(e, texture(99), t + it * 400L) }
-        assertTrue(phases.last().capture)
+    @Test fun changingTheCameraAngleDoesNotMakeTheSameArtworkNew() {
+        val random = Random(17)
+        val marks = IntArray(12 * 12) { random.nextInt(44, 198) }
+        // A known perspective with the top half as wide as the base.
+        val edges = Boundary(listOf(Corner(.25f, 0f), Corner(.75f, 0f), Corner(1f, 1f), Corner(0f, 1f)))
+        val pixels = IntArray(256 * 256) { i ->
+            val x = (i % 256 + .5f) / 256
+            val y = (i / 256 + .5f) / 256
+            val u = (x - .25f * (1 - y)) / (.5f * (1 + y))
+            val v = 2 * y / (1 + y)
+            if (u >= 0 && u < 1f) marks[(v * 12).toInt() * 12 + (u * 12).toInt()] else 0
+        }
+        assertTrue(print(17).resembles(CoverAppearance.read(Luma(pixels, 256, 256), edges)))
     }
 
-    @Test fun leavingAndReturningRearmsTheSameCover() {
-        val e = AutoScanEngine()
-        var t = 0L
-        repeat(4) { run(e, texture(1), t); t += 400 }
-        t += 1500
-        repeat(5) { assertEquals(ScanPhase.TOO_DARK, run(e, texture(3, mean = 20, amp = 15), t).phase); t += 400 }   // cover removed
-        val phases = (0..3).map { run(e, texture(1), t + it * 400L) }
-        assertTrue(phases.last().capture)
+    @Test fun firstShotRequiresAnActualSecondOfSharpStillCover() {
+        val engine = AutoScanEngine()
+        val a = print(17)
+        for (t in 0..900 step 100) assertFalse(engine.step(t.toLong(), angled, a, 100f).capture)
+        assertTrue(engine.step(1_000, angled, a, 100f).capture)
     }
 
-    @Test fun qualityGatesReportWhyTheyFail() {
-        val e = AutoScanEngine()
-        // sharp but dark / bright textures report the lighting problem ...
-        assertEquals(ScanPhase.TOO_DARK, run(e, texture(3, mean = 20, amp = 15), 0).phase)
-        assertEquals(ScanPhase.TOO_BRIGHT, run(e, texture(5, mean = 240, amp = 14), 400).phase)
-        // ... a featureless frame fails the blur gate first (same check order as v1)
-        assertEquals(ScanPhase.HOLD_STILL, run(e, flat(128), 800).phase)
-        assertEquals(ScanPhase.HOLD_STILL, run(e, flat(10), 1200).phase)
+    @Test fun motionMissedEdgesChangedPrintStreamGapAndInterruptedCaptureResetDwell() {
+        val a = print(17)
+        for (change in 0..4) {
+            val engine = AutoScanEngine()
+            repeat(5) { engine.step(it * 200L, angled, a, 100f) }
+            when (change) {
+                0 -> engine.step(900, straight, a, 100f)
+                1 -> engine.step(900, null, null, 100f)
+                2 -> engine.step(900, angled, print(23), 100f)
+                3 -> engine.interrupt()
+            }
+            assertFalse(engine.step(if (change == 4) 1_500 else 1_100, angled, a, 100f).capture)
+        }
     }
 
-    @Test fun oneBadFrameIsForgivenButTwoResetTheStreak() {
-        val f = texture(1)
-        val forgiving = AutoScanEngine(AutoScanConfig(graceFrames = 1))
-        run(forgiving, f, 0); run(forgiving, f, 400); run(forgiving, f, 800)      // stableCount == 2
-        run(forgiving, flat(10), 1200)                                            // one bad frame
-        assertTrue(run(forgiving, f, 1600).capture)                               // streak survived -> 3 steady -> capture
-
-        val strict = AutoScanEngine(AutoScanConfig(graceFrames = 0))              // v1 behaviour
-        run(strict, f, 0); run(strict, f, 400); run(strict, f, 800)
-        run(strict, flat(10), 1200)
-        assertEquals(0, run(strict, f, 1600).stableCount)
-
-        val twoBad = AutoScanEngine(AutoScanConfig(graceFrames = 1))
-        run(twoBad, f, 0); run(twoBad, f, 400); run(twoBad, f, 800)
-        run(twoBad, flat(10), 1200); run(twoBad, flat(10), 1600)
-        assertEquals(0, run(twoBad, f, 2000).stableCount)
+    @Test fun changingTheCoverDuringThePauseDoesNotExtendTheDelay() {
+        val engine = AutoScanEngine()
+        val b = print(48)
+        engine.captured(250, print(17))
+        for (i in 0..14) {
+            val tick = engine.step(250L + i * 200, angled, b, 100f)
+            assertEquals(ScanPhase.PAUSED, tick.phase)
+            assertFalse(tick.capture)
+        }
+        assertTrue(engine.step(3_250L, angled, b, 100f).capture)
     }
 
-    @Test fun v1ThresholdsAreTheDefaults() {
-        val c = AutoScanConfig()
-        assertEquals(400L, c.intervalMs); assertEquals(3, c.stableFrames); assertEquals(4, c.stableDistance)
-        assertEquals(8, c.duplicateDistance); assertEquals(1500L, c.cooldownMs)
-        assertEquals(40f, c.blurThreshold); assertEquals(45f, c.darkThreshold); assertEquals(215f, c.brightThreshold)
-        assertEquals(5, c.resetBadFrames)
+    @Test fun waitingLosingSightOrTurningTheSameCoverNeverAcceptsItTwice() {
+        val engine = AutoScanEngine()
+        engine.captured(500, print(17))
+        engine.interrupt()
+        repeat(25) { engine.step(500 + it * 150L, null, null, 110f) }
+        val a = print(17, 4, rotated = true)
+        repeat(10) {
+            val tick = engine.step(5_000 + it * 200L, straight, a, 113f)
+            assertEquals(ScanPhase.SAME_COVER, tick.phase)
+            assertFalse(tick.capture)
+        }
+    }
+
+    @Test fun unidentifiedManualShotNeedsACleanBreakBeforeAutoCanResume() {
+        val engine = AutoScanEngine()
+        engine.captured(30, null)
+        val b = print(48)
+        repeat(8) { assertFalse(engine.step(4_000 + it * 200L, straight, b, 110f).capture) }
+        repeat(3) { engine.step(5_600 + it * 200L, null, null, 110f) }
+        repeat(5) { assertFalse(engine.step(6_200 + it * 200L, straight, b, 110f).capture) }
+        assertTrue(engine.step(7_200, straight, b, 110f).capture)
+    }
+
+    @Test fun underexposureOverexposureNoCornersAndBlankPrintAreRejectedSeparately() {
+        val engine = AutoScanEngine()
+        assertEquals(ScanPhase.FIND_EDGES, engine.step(0, null, null, 100f).phase)
+        assertEquals(ScanPhase.TOO_DARK, engine.step(200, null, null, 10f).phase)
+        assertEquals(ScanPhase.TOO_BRIGHT, engine.step(400, null, null, 249f).phase)
+        val blank = CoverAppearance.read(Luma(IntArray(144 * 144) { 120 }, 144, 144), straight)
+        repeat(10) {
+            assertEquals(ScanPhase.HOLD_STILL, engine.step(600 + it * 200L, straight, blank, 120f).phase)
+        }
     }
 }

@@ -9,7 +9,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -49,109 +54,134 @@ import com.bookcovermatcher.OcrUi
 import com.bookcovermatcher.OnlineSearchUi
 import com.bookcovermatcher.online.OnlineSearchController
 import com.bookcovermatcher.ocr.OcrEngineChoice
-import com.bookcovermatcher.ui.components.ButtonLabel
-import com.bookcovermatcher.ui.components.FieldLabel
-import com.bookcovermatcher.ui.components.GradientButton
 import com.bookcovermatcher.ui.components.Panel
 import com.bookcovermatcher.ui.theme.Palette
 
-/**
- * Online-search panel: OCR, the editable query and the catalogue results.
- *
- * Two clearly separated steps, because they are two different services:
- *  * **A · Read the cover** — OCR through the engine selected in [OcrEngineSection]: Chrome Lens by
- *    default, PaddleOCR (native PP-OCRv6) as the alternative. No silent fallback either way.
- *  * **B · Search the catalogues** — structured book records from Open Library and Google Books.
- *
- * The switch is off by default and the panel says so: the app used to ship with no `INTERNET`
- * permission at all, and the offline matcher must stay usable with the switch off and the phone
- * in airplane mode.
- */
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+
+/** Bind the action to the destination and cover shown when the reader picked the result.
+ * A later recomposition can offer a new action, but may not redirect an in-flight lookup. */
+internal fun <T> guardedRecordAction(
+    revision: Long,
+    live: () -> OnlineSearchUi,
+    canUseRecord: () -> Boolean,
+    use: ((T) -> Unit)?,
+): ((T) -> Unit)? {
+    if (use == null) return null
+    return { item ->
+        val now = live()
+        if (now.enabled && now.coverRevision == revision && canUseRecord()) use(item)
+    }
+}
+
+/** Source search, catalogue lookup and transcription are independent tasks. */
 @Composable
 fun OnlineSearchPanel(
     ui: OnlineSearchUi,
     controller: OnlineSearchController,
     onOpenUrl: (String) -> Unit,
+    onOpenPlugins: () -> Unit,
     bookmarkedKeys: Set<String>,
     wishlistedKeys: Set<String>,
     onToggleBookmark: (com.bookcovermatcher.ProductResultUi) -> Unit,
     onAddToWishlist: (com.bookcovermatcher.ProductResultUi) -> Unit,
     onBulkAdd: () -> Unit,
     onBookmarkAll: () -> Unit,
+    canUseRecord: () -> Boolean,
     onToggleDiscoveryBookmark: (com.bookcovermatcher.ReverseCandidateUi) -> Unit = {},
     onAddDiscoveryToWishlist: (com.bookcovermatcher.ReverseCandidateUi) -> Unit = {},
     onBookmarkAllDiscovery: () -> Unit = {},
+    hasCover: Boolean = false,
+    onProductRecord: ((com.bookcovermatcher.ProductResultUi) -> Unit)? = null,
+    onSourceRecord: ((com.bookcovermatcher.ReverseCandidateUi) -> Unit)? = null,
 ) {
-    Panel("Online search") {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Use online services", color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (DistributionEdition.catalogueEnabled) "Off by default. The selected OCR engine reads the cover; catalogue searches send the recognised text."
-                    else "PaddleOCR reads covers on this device. Choosing Chrome Lens sends covers to Google for text recognition.",
-                    color = Palette.Muted,
-                    fontSize = 10.5.sp,
+    val sources = ui.reverse.providers.isNotEmpty()
+    val catalogue = DistributionEdition.catalogueEnabled
+    var task by rememberSaveable { mutableStateOf("") }
+    var request by rememberSaveable { mutableStateOf(ui.coverToolsRequest) }
+    LaunchedEffect(ui.coverToolsRequest) {
+        if (request != ui.coverToolsRequest) {
+            request = ui.coverToolsRequest
+            task = ""
+        }
+    }
+    val tasks = listOfNotNull("Image".takeIf { sources }, "Catalogue".takeIf { catalogue }, "Text")
+    val current = task.takeIf { it in tasks } ?: tasks.first()
+    if (tasks.size > 1) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 260.dp || LocalDensity.current.fontScale > 1.5f
+            if (stacked) {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (name in tasks) SearchTask(name, current == name, Modifier.fillMaxWidth()) { task = name }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (name in tasks) SearchTask(name, current == name,
+                        Modifier.weight(if (name == "Catalogue") 1.35f else 1f).fillMaxHeight()) { task = name }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    Panel(null) {
+        Column(Modifier.padding(WorkspaceSpacing.nestedPanel)) {
+            val local = OcrEngineChoice.fromId(ui.ocrEngine).isPaddle
+            if (current == "Text") {
+                LaunchedEffect(ui.ocrEngine, ui.enabled) { controller.checkBridge() }
+                OcrEngineSection(ui, controller)
+            }
+            if (current != "Text" || !local) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Use online services", style = MaterialTheme.typography.titleSmall)
+                        Text(if (!ui.enabled) "Turn on to continue. Your cover stays here until you send it."
+                            else "You choose when to send an image or a query.",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Switch(checked = ui.enabled, onCheckedChange = controller::setEnabled,
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Use online services" })
+                }
+                if (!ui.enabled) return@Column
+                Spacer(Modifier.height(12.dp))
+            }
+            when (current) {
+                "Text" -> OcrSection(ui, controller, hasCover) { line ->
+                    controller.setQuery(line)
+                    task = "Catalogue"
+                }
+                "Catalogue" -> CatalogueSection(
+                    ui, controller, onOpenUrl, onOpenPlugins, bookmarkedKeys, wishlistedKeys,
+                    onToggleBookmark, onAddToWishlist, onBulkAdd, onBookmarkAll,
+                    guardedRecordAction(ui.coverRevision, { controller.ui.value }, canUseRecord, onProductRecord),
+                )
+                "Image" -> ReverseImageSection(
+                    ui, controller, onOpenUrl, bookmarkedKeys, wishlistedKeys, onToggleDiscoveryBookmark,
+                    onAddDiscoveryToWishlist, onBookmarkAllDiscovery, hasCover,
+                    guardedRecordAction(ui.coverRevision, { controller.ui.value }, canUseRecord, onSourceRecord),
+                    onCatalogue = { controller.setQuery(it); task = "Catalogue" },
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            Switch(
-                checked = ui.enabled,
-                onCheckedChange = controller::setEnabled,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Palette.OnAccent,
-                    checkedTrackColor = Palette.Accent,
-                    uncheckedThumbColor = Palette.Muted,
-                    uncheckedTrackColor = Palette.Navy650,
-                ),
-            )
         }
+    }
+}
 
-        if (!ui.enabled) {
-            Text(
-                "Offline matching above works without this and without any connection.",
-                modifier = Modifier.padding(top = 8.dp),
-                color = Palette.Muted,
-                fontSize = 11.sp,
-            )
-            return@Panel
-        }
-
-        OcrEngineSection(ui, controller)
-        Spacer(Modifier.height(12.dp))
-        OcrSection(ui, controller)
-        Spacer(Modifier.height(12.dp))
-        if (DistributionEdition.catalogueEnabled) {
-            SecondarySourcesRow(ui, controller)
-            Spacer(Modifier.height(12.dp))
-            CatalogueSection(
-                ui = ui,
-                controller = controller,
-                onOpenUrl = onOpenUrl,
-                bookmarkedKeys = bookmarkedKeys,
-                wishlistedKeys = wishlistedKeys,
-                onToggleBookmark = onToggleBookmark,
-                onAddToWishlist = onAddToWishlist,
-                onBulkAdd = onBulkAdd,
-                onBookmarkAll = onBookmarkAll,
-            )
-        }
-        if (ui.reverse.providers.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            ReverseImageSection(
-                ui = ui,
-                controller = controller,
-                onOpenUrl = onOpenUrl,
-                bookmarkedKeys = bookmarkedKeys,
-                wishlistedKeys = wishlistedKeys,
-                onToggleBookmark = onToggleDiscoveryBookmark,
-                onAddToWishlist = onAddDiscoveryToWishlist,
-                onBookmarkAllDiscovery = onBookmarkAllDiscovery,
-            )
-        }
+@Composable
+private fun SearchTask(name: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(modifier.heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
+        .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+        .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+        .padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Text(name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+            color = if (selected) scheme.onPrimary else scheme.onSurface)
     }
 }
 
@@ -166,24 +196,34 @@ fun OnlineSearchPanel(
 @Composable
 private fun OcrEngineSection(ui: OnlineSearchUi, controller: OnlineSearchController) {
     val selected = OcrEngineChoice.fromId(ui.ocrEngine)
-    FieldLabel("OCR engine")
+    Text("Read printed text", style = MaterialTheme.typography.titleLarge)
     Text(
-        "READ THE COVER uses the engine selected here. Neither engine falls back to the other.",
+        if (DistributionEdition.catalogueEnabled) "Copy a line or select it for your catalogue query."
+        else "Choose how to read the cover, then copy the text you need.",
         color = Palette.Muted,
-        fontSize = 10.5.sp,
+        fontSize = 12.sp,
     )
     Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (choice in OcrEngineChoice.ALL) {
-            EngineChip(
-                choice = choice,
-                selected = choice == selected,
-                modifier = Modifier.weight(1f),
-                onClick = { controller.selectOcrEngine(choice.id) },
-            )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val options = OcrEngineChoice.ALL.sortedByDescending { it.isPaddle }
+        if (maxWidth < 280.dp || LocalDensity.current.fontScale > 1.22f) {
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                options.forEach { option ->
+                    EngineChip(option, option == selected, Modifier.fillMaxWidth()) { controller.selectOcrEngine(option.id) }
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                options.forEach { option ->
+                    EngineChip(option, option == selected, Modifier.weight(1f).fillMaxHeight()) {
+                        controller.selectOcrEngine(option.id)
+                    }
+                }
+            }
         }
     }
-    BridgeLine(selected, ui.bridge)
+    if (selected.isPaddle || ui.enabled) BridgeLine(selected, ui.bridge)
 }
 
 /** One selectable engine. Radio-button semantics, because exactly one can be active. */
@@ -201,11 +241,14 @@ private fun EngineChip(
             .clip(MaterialTheme.shapes.large)
             .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(12.dp),
+            .padding(WorkspaceSpacing.content),
     ) {
-        RadioButton(selected = selected, onClick = null)
-        Spacer(Modifier.height(4.dp))
-        Text(choice.label, color = scheme.onSurface, style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RadioButton(selected = selected, onClick = null)
+            Text(choice.shortLabel, color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+                style = MaterialTheme.typography.titleSmall)
+        }
+        Spacer(Modifier.height(6.dp))
         Text(
             when (choice) {
                 OcrEngineChoice.CHROME_LENS -> "Online · sends cover to Google"
@@ -232,13 +275,14 @@ private fun SecondarySourcesRow(ui: OnlineSearchUi, controller: OnlineSearchCont
         Column(Modifier.weight(1f)) {
             Text("General-book sources", color = Palette.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Open Library and Google Books. Off = not queried at all; DLsite is never affected.",
+                "Include Open Library and Google Books.",
                 color = Palette.Muted,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
             )
         }
         Spacer(Modifier.width(10.dp))
         Switch(
+            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "General-book sources" },
             checked = ui.reverse.secondarySources,
             onCheckedChange = controller::setSecondarySources,
             colors = SwitchDefaults.colors(
@@ -272,88 +316,44 @@ private fun BridgeLine(choice: OcrEngineChoice, bridge: BridgeUi) {
     ) {
         Box(Modifier.padding(top = 5.dp).size(7.dp).clip(CircleShape).background(dot))
         Spacer(Modifier.width(7.dp))
-        Text(text, color = Palette.Muted, fontSize = 10.5.sp, modifier = Modifier.weight(1f))
+        Text(text, color = Palette.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun OcrSection(ui: OnlineSearchUi, controller: OnlineSearchController) {
+private fun OcrSection(ui: OnlineSearchUi, controller: OnlineSearchController, hasCover: Boolean, useLine: (String) -> Unit) {
     val selected = OcrEngineChoice.fromId(ui.ocrEngine)
-    FieldLabel("A · Read the cover (${selected.shortLabel} OCR)")
-
+    Spacer(Modifier.height(10.dp))
+    if (ui.ocr is OcrUi.Running) {
+        BusyRow(ui.ocr.label, controller::cancel)
+        return
+    }
+    Button(
+        onClick = controller::readCover, enabled = hasCover && !ui.isBusy,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    ) { Text(if (selected.isPaddle) "Read on device" else "Send to Google for text") }
     when (val ocr = ui.ocr) {
-        is OcrUi.Running -> BusyRow(ocr.label, controller::cancel)
-        is OcrUi.Failed -> {
-            Text(ocr.message, color = Palette.Danger, fontSize = 11.sp)
-            Spacer(Modifier.height(8.dp))
-            GradientButton(
-                onClick = controller::readCover,
-                colors = Palette.NavyGradient,
-                contentColor = Palette.Text,
-                modifier = Modifier.fillMaxWidth(),
-                minHeight = 44.dp,
-            ) { ButtonLabel("Try again", Palette.Text, 13.5f) }
-        }
-        is OcrUi.NoText -> Text(
-            "${ocr.engine.ifBlank { selected.shortLabel }} found no text on this cover " +
-                "(v${ocr.libraryVersion}). Type a title below instead.",
-            color = Palette.Warn,
-            fontSize = 11.sp,
-        )
+        is OcrUi.Failed -> Text(ocr.message, color = Palette.Danger, style = MaterialTheme.typography.bodyMedium)
+        is OcrUi.NoText -> Text("No text found. Try a closer crop or a clearer image.", color = Palette.Muted)
         is OcrUi.Done -> {
-            Text(
-                buildString {
-                    append("Recognised")
-                    ocr.language?.let { append(" · language $it") }
-                    // The engine that actually ran, from the result itself — not the current selection.
-                    append(" · ${ocr.engine.ifBlank { selected.shortLabel }} ${ocr.libraryVersion}")
-                },
-                color = Palette.Muted,
-                fontSize = 10.5.sp,
-            )
-            Spacer(Modifier.height(6.dp))
+            Text("Read by ${ocr.engine}", style = MaterialTheme.typography.titleSmall)
             OcrTextField(ocr.text)
-            if (DistributionEdition.catalogueEnabled && ocr.suggestion.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Palette.Accent2.copy(alpha = 0.12f))
-                        .clickable(role = Role.Button) { controller.setQuery(ocr.suggestion); controller.search(ocr.suggestion) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Searched as: ${ocr.suggestion}  ↻", color = Palette.Accent2, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                }
+            ocr.translatedText?.let {
+                Text("Translation", style = MaterialTheme.typography.titleSmall)
+                OcrTextField(it)
+            }
+            if (DistributionEdition.catalogueEnabled) {
+                Text("Choose a line to edit before searching", style = MaterialTheme.typography.titleSmall)
+                listOfNotNull(ocr.text, ocr.translatedText).flatMap { it.lines() }.map { it.trim() }
+                    .filter { it.isNotEmpty() }.distinct().take(18).forEach { line ->
+                        TextButton(onClick = { useLine(line) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(line) }
+                    }
             }
         }
-        OcrUi.Idle -> Text(
-            "Scan a cover, then read its text. The selected OCR engine only reads and translates " +
-                "text — it has no product search.",
-            color = Palette.Muted,
-            fontSize = 11.sp,
-        )
-    }
-
-    if (ui.ocr !is OcrUi.Running) {
-        Spacer(Modifier.height(8.dp))
-        GradientButton(
-            onClick = controller::readCover,
-            colors = Palette.NavyGradient,
-            contentColor = Palette.Text,
-            modifier = Modifier.fillMaxWidth(),
-            minHeight = 46.dp,
-        ) { ButtonLabel("Read cover text", Palette.Text, 13.5f) }
+        else -> Unit
     }
 }
 
-/**
- * The recognised text.
- *
- * Read-only on purpose: OCR output is a record of what the cover says, and the *editable* copy is the
- * query field in section B. It is selectable ([SelectionContainer]), so a long-press can select part
- * or all of it and the system Copy command can paste it into the query field.
- */
 @Composable
 private fun OcrTextField(value: String) {
     Box(
@@ -370,8 +370,6 @@ private fun OcrTextField(value: String) {
                 value.ifEmpty { "—" },
                 color = Palette.Text,
                 fontSize = 12.sp,
-                maxLines = 6,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -387,61 +385,72 @@ private fun CatalogueSection(
     ui: OnlineSearchUi,
     controller: OnlineSearchController,
     onOpenUrl: (String) -> Unit,
+    onOpenPlugins: () -> Unit,
     bookmarkedKeys: Set<String>,
     wishlistedKeys: Set<String>,
     onToggleBookmark: (com.bookcovermatcher.ProductResultUi) -> Unit,
     onAddToWishlist: (com.bookcovermatcher.ProductResultUi) -> Unit,
     onBulkAdd: () -> Unit,
     onBookmarkAll: () -> Unit,
+    onRecord: ((com.bookcovermatcher.ProductResultUi) -> Unit)?,
 ) {
-    FieldLabel("B · Search the catalogues (Open Library + Google Books)")
+    Text("Search catalogues", style = MaterialTheme.typography.titleLarge)
+    if (ui.providers.isEmpty()) {
+        Text("No catalogue plugins are active. Enable an installed provider, import a compatible custom plugin, or use Plugin Marketplace.",
+            color = Palette.Muted, fontSize = 13.sp)
+        androidx.compose.material3.TextButton(onClick = onOpenPlugins) { Text("Open Plugins") }
+        return
+    }
+    val searchable = ui.providers.any { !it.manual }
 
     OutlinedTextField(
         value = ui.query,
         onValueChange = controller::setQuery,
         modifier = Modifier.fillMaxWidth(),
-        label = { Text("Title and author") },
-        supportingText = { Text("Edit the text read from the cover, or enter your own.") },
+        label = { Text("Title, ISBN, work ID or link") },
+        supportingText = { Text("Try author:NAME, circle:NAME or an RJ code.") },
         maxLines = 2,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { controller.search() }),
+        keyboardOptions = KeyboardOptions(imeAction = if (searchable) ImeAction.Search else ImeAction.Done),
+        keyboardActions = if (searchable) KeyboardActions(onSearch = { controller.search() }) else KeyboardActions.Default,
     )
 
     Spacer(Modifier.height(10.dp))
 
+    if (searchable && ui.catalogue !is CatalogueUi.Running) {
+        Button(onClick = { controller.search() }, enabled = ui.query.isNotBlank() && !ui.isBusy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Search selected platforms", textAlign = TextAlign.Center)
+        }
+    }
+    if (ui.providers.any { com.bookcovermatcher.core.online.ProviderCapabilities.isSecondary(it.id) })
+        SecondarySourcesRow(ui, controller)
     // Who is selected, what each one did, and the result maximum. Drawn before the results so a
     // partial answer can never look like a complete one.
     PlatformPicker(
         providers = ui.providers,
         onToggle = controller::toggleProvider,
-        onOpenLink = onOpenUrl,
+        onOpenLink = { url -> onOpenUrl(url) },
     )
     Spacer(Modifier.height(10.dp))
+    if (!searchable) return
     ResultLimitPicker(ui.resultLimit, controller::setResultLimit)
     Spacer(Modifier.height(10.dp))
 
     when (val catalogue = ui.catalogue) {
         is CatalogueUi.Running -> BusyRow("Searching the selected platforms for " + catalogue.query + " ...", controller::cancel)
-        is CatalogueUi.Failed -> Text(catalogue.message, color = Palette.Danger, fontSize = 11.sp)
+        is CatalogueUi.Failed -> Text(catalogue.message, color = Palette.Danger, fontSize = 12.sp)
         is CatalogueUi.BrowserOnly -> {
-            Text(catalogue.message, color = Palette.Warn, fontSize = 11.sp)
-            Text(
-                "Their search pages are one tap away: use Open \u2197 on the selected platform above. " +
-                    "Nothing was sent from the app.",
-                color = Palette.Muted,
-                fontSize = 10.sp,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            Text(catalogue.message, color = Palette.Warn, fontSize = 12.sp)
         }
-        is CatalogueUi.SwitchedOff -> Text(catalogue.message, color = Palette.Warn, fontSize = 11.sp)
+        is CatalogueUi.SwitchedOff -> Text(catalogue.message, color = Palette.Warn, fontSize = 12.sp)
         is CatalogueUi.Empty -> {
             Text(
                 "No selected platform has anything for " + catalogue.query + ". Try a shorter title.",
                 color = Palette.Warn,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
             )
             catalogue.note?.let {
-                Text(it, color = Palette.Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(it, color = Palette.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }
         is CatalogueUi.Found -> {
@@ -450,17 +459,14 @@ private fun CatalogueSection(
                     append(catalogue.items.size).append(" result(s) shown")
                     append(" \u00B7 max ").append(ui.resultLimit)
                     append(" \u00B7 ").append(catalogue.source)
-                    if (catalogue.items.size < ui.resultLimit) {
-                        // Never let a short list look like a truncated one.
-                        append(" \u00B7 fewer than the maximum: no more matches were returned")
-                    }
+
                 },
                 color = Palette.Muted,
-                fontSize = 10.5.sp,
+                fontSize = 12.sp,
                 modifier = Modifier.padding(bottom = 6.dp),
             )
             catalogue.note?.let {
-                Text(it, color = Palette.Warn, fontSize = 10.sp, modifier = Modifier.padding(bottom = 8.dp))
+                Text(it, color = Palette.Warn, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
             }
             catalogue.items.forEachIndexed { index, item ->
                 val shown = item.copy(
@@ -474,67 +480,35 @@ private fun CatalogueSection(
                     onToggleBookmark = onToggleBookmark,
                     onAddToWishlist = onAddToWishlist,
                 )
-                Spacer(Modifier.height(8.dp))
+                if (onRecord != null) {
+                    Spacer(Modifier.height(10.dp))
+                    FilledTonalButton(onClick = { onRecord(item) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
+                            contentDescription = "Use ${item.title} in record"
+                        }) { Text("Use in record", textAlign = TextAlign.Center) }
+                }
+                Spacer(Modifier.height(16.dp))
             }
 
-            // Two bulk actions with different scopes, both separate from the per-card chips:
-            // bookmarking writes to `Bookmarks` only, adding to the wishlist writes to one profile.
-            // The label names the scope: these are the *platform* search results above. Reverse-image discovery has
-            // its own bulk action, inside the discovery section, so the two can never be confused.
-            GradientButton(
-                onClick = onBookmarkAll,
-                colors = Palette.NavyGradient,
-                contentColor = Palette.Text,
-                modifier = Modifier.fillMaxWidth(),
-                minHeight = 44.dp,
-            ) { ButtonLabel("Bookmark all platform results", Palette.Text, 13f) }
-            Text(
-                "Saves every platform search result above to the Bookmarks collection. No profile is created, and " +
-                    "reverse-image discovery results are not included.",
-                modifier = Modifier.padding(top = 5.dp),
-                color = Palette.Muted,
-                fontSize = 10.sp,
-            )
-
-            Spacer(Modifier.height(8.dp))
-            GradientButton(
-                onClick = onBulkAdd,
-                colors = Palette.GreenGradient,
-                contentColor = Color.White,
-                modifier = Modifier.fillMaxWidth(),
-                minHeight = 46.dp,
-            ) { ButtonLabel("Add entire result profile to wishlist", Color.White, 13.5f) }
-            Text(
-                "Includes the workbook matches, every online result above and the eligible reverse-image discovery " +
-                    "results below; you choose the profile.",
-                modifier = Modifier.padding(top = 6.dp),
-                color = Palette.Muted,
-                fontSize = 10.sp,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Clear session cache",
-                color = Palette.Muted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClick = controller::clearSession)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-            )
+            FilledTonalButton(onClick = onBookmarkAll, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+                Text("Bookmark all platform results", textAlign = TextAlign.Center)
+            }
+            Text("Saves the catalogue results above to Bookmarks.",
+                modifier = Modifier.padding(top = 6.dp), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onBulkAdd, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+                Text("Add entire result profile to wishlist", textAlign = TextAlign.Center)
+            }
+            Text("Choose a profile for workbook matches, catalogue results and eligible image matches.",
+                modifier = Modifier.padding(top = 6.dp), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = controller::clearSession, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Clear session cache")
+            }
         }
         CatalogueUi.Idle -> Unit
     }
 
-    if (ui.catalogue !is CatalogueUi.Running) {
-        GradientButton(
-            onClick = { controller.search() },
-            colors = Palette.AccentGradient,
-            contentColor = Palette.OnAccent2,
-            modifier = Modifier.fillMaxWidth(),
-            minHeight = 46.dp,
-        ) { ButtonLabel("Search selected platforms", Palette.OnAccent2, 13.5f) }
-    }
 }
 
 @Composable
@@ -552,21 +526,14 @@ private fun BusyRow(label: String, onCancel: () -> Unit) {
         Text(
             label,
             color = Palette.Muted,
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Start,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            "Cancel",
-            color = Palette.Danger,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(role = Role.Button, onClick = onCancel)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
+        TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Cancel", color = MaterialTheme.colorScheme.error)
+        }
     }
 }

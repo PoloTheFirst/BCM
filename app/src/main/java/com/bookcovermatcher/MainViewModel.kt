@@ -18,8 +18,6 @@ import androidx.lifecycle.viewModelScope
 import com.bookcovermatcher.camera.AutoScanSink
 import com.bookcovermatcher.camera.CameraController
 import com.bookcovermatcher.core.Config
-import com.bookcovermatcher.core.autoscan.AutoScanConfig
-import com.bookcovermatcher.core.autoscan.AutoScanEngine
 import com.bookcovermatcher.core.autoscan.ScanBadge
 import com.bookcovermatcher.core.autoscan.ScanTick
 import com.bookcovermatcher.core.excel.CellRange
@@ -54,7 +52,6 @@ import com.bookcovermatcher.core.search.CatalogIndex
 import com.bookcovermatcher.core.search.CatalogIndexStore
 import com.bookcovermatcher.core.search.IndexCache
 import com.bookcovermatcher.core.search.RankedMatch
-import com.bookcovermatcher.core.vision.ImageOps
 import com.bookcovermatcher.core.vision.PixelImage
 import com.bookcovermatcher.core.wishlist.BatchReport
 import com.bookcovermatcher.core.wishlist.ArtistFields
@@ -83,7 +80,12 @@ import com.bookcovermatcher.data.LocalWorkbookSource
 import com.bookcovermatcher.data.LocalOrigin
 import com.bookcovermatcher.data.SourceObservation
 import com.bookcovermatcher.data.WorkbookSourceStatus
+import com.bookcovermatcher.data.NextRecordSheet
 import com.bookcovermatcher.data.SavedWorkbook
+import com.bookcovermatcher.data.launchKey
+import com.bookcovermatcher.data.launchWorkbook
+import com.bookcovermatcher.data.matchesCopy
+import com.bookcovermatcher.data.sourceLabel
 import com.bookcovermatcher.data.canUpdateCloud
 import com.bookcovermatcher.data.DocumentRecordSync
 import com.bookcovermatcher.data.StagedWorkbook
@@ -138,13 +140,13 @@ import kotlinx.coroutines.withContext
 /** Keep only the selected snapshot identity across Picker retries and Android recreation. */
 internal class DrivePickerTarget(entry: SavedWorkbook) : java.io.Serializable {
     val fileId = requireNotNull(entry.remote).itemId
-    private val workbookId = entry.id
+    private val binding = entry.launchKey()
     private val sha256 = entry.sha256
 
     fun resolve(authorizedFileId: String, saved: List<SavedWorkbook>): SavedWorkbook? =
-        saved.firstOrNull {
-            it.id == workbookId && it.sha256 == sha256 && fileId == authorizedFileId &&
-                it.remote?.itemId == fileId && SelectedDriveFile.isPickerLink(it)
+        saved.launchWorkbook(binding)?.takeIf {
+            it.sha256 == sha256 && fileId == authorizedFileId && it.remote?.itemId == fileId &&
+                SelectedDriveFile.isPickerLink(it)
         }
 }
 
@@ -154,7 +156,9 @@ internal class DrivePickerTarget(entry: SavedWorkbook) : java.io.Serializable {
  *
  * Counterpart of v1's `main.js`, `auto-scan.js` and `wishlist.js` state handling.
  */
-class MainViewModel(app: Application) : AndroidViewModel(app) {
+class MainViewModel internal constructor(app: Application, startBackgroundServices: Boolean) : AndroidViewModel(app) {
+    constructor(app: Application) : this(app, true)
+
     internal val plugins = PluginManager(
         bundledPlugins,
         PluginSettings(File(app.filesDir, "plugin-settings")),
@@ -171,9 +175,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val wishlistDispatcher = wishlistExecutor.asCoroutineDispatcher()
 
     val camera = CameraController(app)
-    private val engine = AutoScanEngine(AutoScanConfig())
 
-    private val _ui = MutableStateFlow(UiState(autoScan = prefs.autoScan, rangeText = prefs.range))
+    private val _ui = MutableStateFlow(UiState(autoScan = prefs.autoScan, rangeText = prefs.range,
+        launchWorkbookKey = prefs.launchWorkbookKey))
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
     /**
@@ -294,10 +298,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val captureEvents: SharedFlow<Unit> = _captureEvents.asSharedFlow()
 
     @Volatile private var embedder: OrtClipEmbedder? = null
-    @Volatile private var capturing = false
+    private val capturing: Boolean get() = _ui.value.coverLoading
     @Volatile private var targetEmbedding: FloatArray? = null
     @Volatile private var lastRanked: List<RankedMatch> = emptyList()
     private var staged: StagedWorkbook? = null
+        set(value) {
+            field = value
+            nextRecordSheet = null
+        }
+    private var nextRecordSheet: NextRecordSheet? = null
 
     /**
      * The single path that creates a user-named folder (v2.3.0 fix). `createFolder()` only opens the
@@ -357,14 +366,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _ui.update { it.copy(author = state.toUi()) }
             }
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        if (startBackgroundServices) viewModelScope.launch(Dispatchers.IO) {
             authorRepository.loadCached()
             authorRepository.refresh()
         }
-        camera.autoIntervalMs = AutoScanConfig().intervalMs
-        if (_ui.value.autoScan) camera.autoSink = AutoScanSink { now, frame -> onAutoTick(now, frame) }
-        prepareModel()
+        if (_ui.value.autoScan) camera.autoSink = AutoScanSink(::onAutoTick)
+        if (startBackgroundServices) prepareModel()
         refreshLibrary()
+        refreshSavedWorkbooks()
         // The online controller owns its own StateFlow; mirror it into UiState. Without this the
         // panel keeps drawing the default (off) state and never shows the switch the user flipped
         // - the actual reason online search appeared nonfunctional.
@@ -470,7 +479,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onCameraLive() {
-        synchronized(engine) { engine.reset() }
         _ui.update {
             it.copy(cameraLive = true, scanTick = null, cameraBadge = if (it.autoScan) ScanBadge.AUTO_ON else ScanBadge.LIVE)
         }
@@ -486,29 +494,64 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         showToast("Camera error: $message", ToastKind.ERR)
     }
 
-    /** "Scan Book Cover" while the camera is running: grab the current frame. */
+    /** One reservation covers camera acquisition or image decode, crop and thumbnail generation.
+     * Auto Scan can run on the analysis thread. Never let a second capture outrun the first. */
+    private fun reserveCover(): Boolean {
+        while (true) {
+            val state = _ui.value
+            if (state.isBusy || cropReview.value != null || records.ui.value != null) return false
+            if (_ui.compareAndSet(state, state.copy(coverLoading = true))) return true
+        }
+    }
+
+    private fun releaseCover() = _ui.update { it.copy(coverLoading = false) }
+
     fun captureManual() {
-        if (_ui.value.isBusy) return
+        if (!reserveCover()) return
         viewModelScope.launch {
+            var encoding = false
             try {
-                val frame = camera.grabGuideFrame()
+                val frame = camera.captureCover()
                 applyCapture(frame, auto = false)
+                encoding = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 showToast(e.message ?: "Could not capture the frame.", ToastKind.ERR)
+            } finally {
+                if (!encoding) releaseCover()
             }
         }
     }
 
+    internal val cropReview = kotlinx.coroutines.flow.MutableStateFlow<com.bookcovermatcher.camera.CoverReview?>(null)
+
+    internal fun finishCrop(image: PixelImage?) {
+        val pending = cropReview.value ?: return
+        cropReview.value = null
+        if (image == null) releaseCover()
+        else if (capturing || reserveCover()) applyCapture(image, auto = false, imageName = pending.name)
+    }
+
     /** A photo chosen from the gallery instead of the camera. */
     fun onImagePicked(uri: Uri) {
+        if (!reserveCover()) return
+        closeCamera()
         viewModelScope.launch {
             try {
                 val picked = withContext(Dispatchers.IO) {
-                    val bytes = getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: throw IOException("Cannot open the selected image.")
-                    val image = codec.decodePhoto(bytes, Config.MAX_IMAGE_DECODE)
+                    val bytes = getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val block = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(block)
+                            if (n < 0) break
+                            if (output.size() + n > 32 * 1024 * 1024) throw IOException("Choose a photo under 32 MB.")
+                            output.write(block, 0, n)
+                        }
+                        output.toByteArray()
+                    } ?: throw IOException("Cannot open the selected image.")
+                    val image = codec.decodePhoto(bytes, 2048)
                         ?: throw IOException("Unsupported or corrupt image file.")
                     // The picker's provider knows the real file name; a content:// URI does not.
                     val label = ImageFiles.labelFor(
@@ -516,22 +559,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         lastPathSegment = uri.lastPathSegment,
                         mimeType = getApplication<Application>().contentResolver.getType(uri),
                     )
-                    image to label
+                    com.bookcovermatcher.camera.CoverReview.fromPhoto(image, label)
                 }
                 // The name is applied only after a successful decode: a failed pick must not show a
                 // file name next to the previous cover.
-                applyCapture(picked.first, auto = false, imageName = picked.second)
+                cropReview.value = picked
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                showToast("Could not read image: " + (e.message ?: e.toString()), ToastKind.ERR)
+                showToast("Could not read the image. Choose a valid photo under 32 MB.", ToastKind.ERR)
+            } finally {
+                if (cropReview.value == null) releaseCover()
             }
         }
     }
 
     /** Makes [image] the cover to search for: thumbnail + embedding. */
     private fun applyCapture(image: PixelImage, auto: Boolean, imageName: String? = null) {
-        capturing = true
         viewModelScope.launch(Dispatchers.Default) {
             try {
                 val thumb = codec.makeThumbJpeg(
@@ -554,68 +598,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // was captured, and the detail view says so instead of showing a wrong picture.
                     null
                 }
-                lastOriginalJpeg = null
                 val emb = embedder?.embed(image)
-                targetEmbedding = emb
-                lastRanked = emptyList()
-                _ui.update {
-                    it.copy(
-                        target = TargetUi(thumb, describeEmbedding(emb)),
-                        // A camera capture has no file name; that clears a previous file's name.
-                        imageName = imageName,
-                        results = ResultsUi.Empty,
-                    )
-                }
-                // Assigned together with the target: the original and the cover on screen must always
-                // describe the same picture, so a profile can never save a different book's image.
-                lastOriginalJpeg = original
-                _captureEvents.tryEmit(Unit)
-                if (!auto) showToast("Cover captured \u2014 embedding computed.", ToastKind.OK)
-
-                // Online tab. Returns immediately when the feature is off, and a failure here can
-                // never affect the offline result above. Encoding is the app's own job, so an
-                // encoding failure is reported as such rather than reaching Python and coming
-                // back looking like an OCR problem.
-                if (online.ui.value.enabled) {
-                    try {
-                        online.onCapture(codec.encodeJpeg(image, AndroidImageCodec.OCR_MAX_EDGE))
-                    } catch (e: Exception) {
-                        online.onCaptureFailed(
-                            e.message ?: "The cover could not be encoded.",
-                            e.toString(),
+                // Prepare the shareable image locally even if services are disabled. A later
+                // opt-in must use this exact capture. Publish both together on the UI dispatcher.
+                val cover = codec.encodeJpeg(image, AndroidImageCodec.OCR_MAX_EDGE)
+                withContext(Dispatchers.Main.immediate) {
+                    online.onCapture(cover)
+                    lastOriginalJpeg = original ?: cover
+                    targetEmbedding = emb
+                    lastRanked = emptyList()
+                    _ui.update {
+                        it.copy(
+                            target = TargetUi(thumb, describeEmbedding(emb)),
+                            imageName = imageName, results = ResultsUi.Empty,
+                            online = online.ui.value,
                         )
                     }
-                } else {
-                    // The feature is off, but the previous cover's results are still in memory:
-                    // selecting a new cover drops them so they can never be shown against it.
-                    online.onCoverChanged()
+                    _captureEvents.tryEmit(Unit)
+                    if (!auto) {
+                        closeCamera()
+                        showToast("Cover ready", ToastKind.OK)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 showToast("Could not process the capture: " + (e.message ?: e.toString()), ToastKind.ERR)
             } finally {
-                capturing = false
+                releaseCover()
             }
         }
     }
 
-    private fun describeEmbedding(e: FloatArray?): String {
-        if (e == null) return "Model not loaded"
-        val head = e.take(6).joinToString(" ") { String.format(java.util.Locale.US, "%+.3f", it) }
-        return "${e.size}-d \u00B7 $head "
-    }
+    private fun describeEmbedding(e: FloatArray?) =
+        if (e == null) "Ready for a record or text reading" else "Ready for comparison"
 
     // =====================================================================================
     // Auto Scan
     // =====================================================================================
 
+    fun closeCamera() {
+        _ui.update { it.copy(cameraWanted = false, cameraLive = false, scanTick = null, cameraBadge = "Camera off") }
+    }
+
     fun toggleAutoScan() {
         if (_ui.value.isBusy) return
         val next = !_ui.value.autoScan
         prefs.autoScan = next
-        synchronized(engine) { engine.reset() }
-        camera.autoSink = if (next) AutoScanSink { now, frame -> onAutoTick(now, frame) } else null
+        camera.autoSink = if (next) AutoScanSink(::onAutoTick) else null
         _ui.update {
             it.copy(
                 autoScan = next,
@@ -630,32 +660,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private class AutoStep(val tick: ScanTick, val captured: PixelImage?)
-
-    /** Runs on the camera analysis thread, at most once per `intervalMs`. */
-    private fun onAutoTick(now: Long, frame: () -> PixelImage?) {
-        val s = _ui.value
-        if (!s.autoScan || s.isBusy || capturing) return
-
-        val step: AutoStep? = synchronized(engine) {
-            if (engine.isCoolingDown(now)) {
-                AutoStep(engine.cooldownTick(), null)
-            } else {
-                val img = frame()
-                if (img == null) {
-                    null
-                } else {
-                    val px64 = ImageOps.areaResizeArgb(img.argb, img.width, img.height, AutoScanConfig.ANALYSIS_SIZE, AutoScanConfig.ANALYSIS_SIZE)
-                    val px32 = ImageOps.areaResizeArgb(img.argb, img.width, img.height, AutoScanConfig.SIGNATURE_SIZE, AutoScanConfig.SIGNATURE_SIZE)
-                    val tick = engine.step(now, px64, px32)
-                    AutoStep(tick, if (tick.capture) img else null)
-                }
-            }
+    private fun onAutoTick(tick: ScanTick, image: PixelImage?): Boolean {
+        val state = _ui.value
+        if (!state.autoScan || state.isBusy || capturing || !state.cameraLive ||
+            state.tab != AppTab.HOME || cropReview.value != null || records.ui.value != null) return false
+        _ui.update { it.copy(scanTick = tick, cameraBadge = ScanBadge.text(tick)) }
+        if (image != null) {
+            if (!reserveCover()) return false
+            applyCapture(image, auto = true)
         }
-        if (step == null) return
-
-        _ui.update { it.copy(scanTick = step.tick, cameraBadge = ScanBadge.text(step.tick)) }
-        step.captured?.let { applyCapture(it, auto = true) }
+        return true
     }
 
     // =====================================================================================
@@ -669,7 +683,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onWorkbookPicked(uri: Uri) {
         viewModelScope.launch {
-            _ui.update { it.copy(workbookLoading = true) }
+            lastRanked = emptyList()
+            _ui.update { it.copy(workbookLoading = true, results = ResultsUi.Initial) }
             try {
                 val st = withContext(Dispatchers.IO) {
                     val s = WorkbookFiles.stage(getApplication<Application>(), uri)
@@ -688,16 +703,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal val records = WorkbookRecordController(app, viewModelScope, library) { entry, sheet, query, scanNext ->
+    internal val records = WorkbookRecordController(app, viewModelScope, library, onUnconfirmed = {
+        invalidateSourceChecks()
+        refreshSavedWorkbooks()
+    }) { entry, sheet, query, scanNext ->
         invalidateSourceChecks()
         memo = null
         lastRanked = emptyList()
         _ui.update { it.copy(results = ResultsUi.Initial) }
-        installUpdatedWorkbook(entry)
-        comments.selectSheet(sheet.sheet.name)
-        comments.showSection(CommentsSection.CATALOGUE)
-        comments.setCatalogueQuery(query)
-        watchSummary(entry.id)
+        installUpdatedWorkbook(entry, preview = !scanNext)
+        if (!scanNext) {
+            comments.selectSheet(sheet.sheet.name)
+            comments.showSection(CommentsSection.CATALOGUE)
+            comments.setCatalogueQuery(query)
+        }
         refreshSavedWorkbooks()
         val where = when (entry.origin) {
             WorkbookOrigin.GOOGLE_DRIVE -> "Google Drive"
@@ -706,16 +725,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         showToast("Saved row ${sheet.row + 1} in $where.", ToastKind.OK)
         if (scanNext) {
-            lastOriginalJpeg = null
-            targetEmbedding = null
-            online.discardCapture()
-            _ui.update { it.copy(target = null, imageName = null, online = online.ui.value) }
-            closeWorkbookComments()
+            nextRecordSheet = NextRecordSheet(entry, sheet.sheet.name)
+            resetCover()
             closeLibrary()
             selectTab(AppTab.HOME)
             if (app.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
                 onCameraPermission(true)
         }
+    }
+
+    fun clearCover() {
+        if (_ui.value.isBusy || capturing || cropReview.value != null || records.ui.value != null) return
+        resetCover()
+    }
+
+    private fun resetCover() {
+        lastOriginalJpeg = null
+        targetEmbedding = null
+        lastRanked = emptyList()
+        online.discardCapture()
+        _ui.update { it.copy(target = null, imageName = null, results = ResultsUi.Initial, online = online.ui.value) }
     }
 
     /** A hint only. The form and the final submission each recheck the actual source. */
@@ -724,11 +753,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_ui.value.workbook !== visible) return copy
         val current = staged ?: return copy
         return withContext(Dispatchers.IO) {
-            val entry = current.entryId?.let(library::byId)?.takeIf { it.sha256 == current.sha256 }
+            val entry = current.entryId?.let(library::byId)?.takeIf {
+                it.sha256 == current.sha256 && it.launchKey() == visible.savedKey
+            }
                 ?: return@withContext copy
             when {
-                entry.canUpdateCloud() && entry.origin == WorkbookOrigin.GOOGLE_DRIVE -> "Google Drive · Review changes before updating."
-                entry.canUpdateCloud() && entry.origin == WorkbookOrigin.ONEDRIVE -> "OneDrive · Review changes before updating."
+                entry.canUpdateCloud() -> "${entry.sourceLabel()} · Review before updating."
                 DocumentRecordSync(getApplication<Application>(), library).supported(entry) -> "Original file linked · Updates available after review."
                 else -> copy
             }
@@ -746,12 +776,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         identifier: String? = null,
         price: String? = null,
         publisher: String? = null,
+        isbns: List<String> = emptyList(),
     ) {
         val current = _ui.value
-        if (current.workbookLoading || current.isBusy || current.libraryBusy || !current.remoteUpdate.canRescan) return
+        if (current.workbookLoading || current.isBusy || current.libraryBusy || !current.remoteUpdate.canRescan ||
+            records.ui.value != null) return
         val preview = comments.ui.value.takeIf { it.open }
         val id = if (preview != null) current.openWorkbookId else staged?.entryId
         val entry = id?.let(library::byId)
+        if (preview == null && entry != null && (entry.launchKey() != current.workbook?.savedKey ||
+                entry.sha256 != staged?.sha256)) {
+            showToast("This saved copy changed. Open it again before adding a record.", ToastKind.INFO)
+            return
+        }
         val source = when {
             entry != null -> StagedWorkbook(library.fileOf(entry), entry.displayName, entry.sizeBytes, entry.sha256, entry.id)
             id == null -> staged
@@ -762,7 +799,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         records.open(source, entry?.format ?: source.displayName.substringAfterLast('.'), editSheet ?: preview?.selectedSheet,
-            lastOriginalJpeg, title, author, circle, url, editRow, identifier, price, publisher)
+            lastOriginalJpeg, title, author, circle, url, editRow, identifier, price, publisher, isbns,
+            nextSheet = nextRecordSheet?.takeIf { preview == null && editRow == null && editSheet == null })
     }
 
     /**
@@ -778,10 +816,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _ui.update { it.copy(openWorkbookId = wb.entryId) }
         comments.open(wb.file, wb.sha256, wb.displayName)
+        watchSummary(wb.entryId, wb.sha256)
         wb.entryId?.let { checkWorkbookSource(it) }
     }
 
     fun closeWorkbookComments() {
+        summaryJob?.cancel()
+        summaryJob = null
         invalidateSourceChecks()
         _ui.update { it.copy(openWorkbookId = null) }
         comments.close()
@@ -800,6 +841,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Home/Search scan source: an already-imported saved workbook (v2.3.0) -------------------
 
+    /** Cold launcher only. Never divert a share, a Lens return, or a manual choice. */
+    internal fun openLaunchWorkbook() {
+        val key = prefs.launchWorkbookKey ?: return
+        viewModelScope.launch {
+            val entry = withContext(Dispatchers.IO) { library.list().launchWorkbook(key) }
+            val state = _ui.value
+            if (prefs.launchWorkbookKey != key || state.workbook != null || state.target != null ||
+                state.workbookLoading || state.libraryBusy || state.isBusy || state.libraryOpen ||
+                state.savedPickerOpen || state.cameraWanted || state.tab != AppTab.HOME ||
+                state.openWorkbookId != null || comments.ui.value.open || capturing || cropReview.value != null) return@launch
+            if (entry == null) {
+                saveLaunchKey(null)
+                showToast("The launch workbook changed. Choose a saved copy.", ToastKind.INFO)
+            } else openSavedCopy(entry, fromLaunch = true)
+        }
+    }
+
+    private fun saveLaunchKey(key: String?) {
+        prefs.launchWorkbookKey = key
+        _ui.update { it.copy(launchWorkbookKey = key) }
+    }
+
+    internal fun setLaunchWorkbook(visible: WorkbookUi, enabled: Boolean) {
+        val key = visible.savedKey ?: return
+        if (visible !== _ui.value.workbook || _ui.value.workbookLoading) return
+        if (!enabled) {
+            if (key == prefs.launchWorkbookKey) saveLaunchKey(null)
+            return
+        }
+        val current = staged ?: return
+        val entry = current.entryId?.let(library::byId) ?: return
+        if (entry.launchKey() == key && current.sha256 == entry.sha256) saveLaunchKey(key)
+        else showToast("Reopen this saved workbook first.", ToastKind.INFO)
+    }
+
     fun openSavedWorkbookPicker() {
         _ui.update { it.copy(savedPickerOpen = true) }
         refreshSavedWorkbooks()
@@ -808,53 +884,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun closeSavedWorkbookPicker() = _ui.update { it.copy(savedPickerOpen = false) }
 
     /**
-     * Stages a saved workbook as the scan source. It produces exactly the [StagedWorkbook] the file
-     * picker produces, so Home and Search keep their existing scan path — nothing about scanning is
-     * duplicated. Identity is the library entry's hash, not its display name.
+     * Resolve and verify the selected import, including when two cards have the same filename.
      */
     fun useSavedWorkbook(id: String) {
-        if (_ui.value.workbookLoading) return
         val entry = library.byId(id) ?: run {
             showToast("That workbook is no longer saved.", ToastKind.ERR)
             refreshSavedWorkbooks()
             return
         }
+        openSavedCopy(entry)
+    }
+
+    internal fun chooseSavedCopy(entry: SavedWorkbook) = openSavedCopy(entry)
+
+    private fun openSavedCopy(entry: SavedWorkbook, fromLaunch: Boolean = false) {
+        val state = _ui.value
+        if (state.workbookLoading || state.libraryBusy || state.isBusy || records.ui.value != null) return
         val file = library.fileOf(entry)
-        if (!file.isFile) {
-            showToast("The saved copy is missing; import the workbook again.", ToastKind.ERR)
-            return
-        }
+        val key = entry.launchKey()
         viewModelScope.launch {
             lastRanked = emptyList()
             _ui.update { it.copy(workbookLoading = true, results = ResultsUi.Initial) }
             try {
-                // Same fail-early validation as a picked file: a corrupt copy must not become the source.
-                withContext(Dispatchers.IO) { openWorkbook(file).close() }
-                val size = withContext(Dispatchers.IO) { file.length() }
-                staged = StagedWorkbook(file, entry.displayName, size, entry.sha256, entryId = entry.id)
-                val duplicates = _ui.value.savedWorkbooks.count {
-                    it.displayName.equals(entry.displayName, ignoreCase = true)
-                } > 1
-                val label = if (duplicates) "${entry.displayName} (${entry.originalName})" else entry.displayName
+                val current = withContext(Dispatchers.IO) {
+                    check(entry.matchesCopy(file))
+                    openWorkbook(file).close()
+                    library.byId(entry.id)
+                }
+                check(current != null && current.launchKey() == key && current.sha256 == entry.sha256)
+                staged = StagedWorkbook(file, current.displayName, current.sizeBytes, current.sha256, entryId = current.id)
                 _ui.update {
                     it.copy(
-                        workbook = WorkbookUi(label, Formatting.fileSize(size)),
-                        workbookLoading = false,
-                        savedPickerOpen = false,
+                        workbook = WorkbookUi(current.displayName, Formatting.fileSize(current.sizeBytes), key),
+                        workbookLoading = false, savedPickerOpen = false,
                     )
                 }
-                showToast("Scanning source: \"$label\".", ToastKind.OK)
+                if (!fromLaunch) showToast("Opened ${current.displayName} · ${current.sourceLabel()}", ToastKind.OK)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                // Never leave the previous workbook as the source: the user asked for this one.
+            } catch (_: Exception) {
                 staged = null
+                if (fromLaunch && prefs.launchWorkbookKey == key) saveLaunchKey(null)
                 _ui.update { it.copy(workbook = null, workbookLoading = false) }
-                showToast("Error: " + (e.message ?: e.toString()), ToastKind.ERR)
+                showToast("This saved copy is missing or changed. Reopen the original.", ToastKind.ERR)
+                refreshSavedWorkbooks()
             }
         }
     }
-
 
     /** The grant belongs to this one transfer. It never enters a UI state or the legacy session. */
     internal fun acceptPickedDriveFile(fileId: String, token: String, target: DrivePickerTarget?) {
@@ -869,7 +945,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val previous = if (target != null) {
             // Multiple saved revisions may point to the same Drive ID. Only recheck the tapped one.
-            target.resolve(fileId, before.savedWorkbooks) ?: run {
+            target.resolve(fileId, library.list()) ?: run {
                 showToast("That link has changed. Pick the workbook again.", ToastKind.INFO)
                 return
             }
@@ -1071,7 +1147,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { openWorkbook(file).close() }
                 staged = StagedWorkbook(file, entry.displayName, file.length(), entry.sha256, entryId = id)
                 _ui.update { it.copy(
-                    workbook = WorkbookUi(entry.displayName, Formatting.fileSize(file.length())),
+                    workbook = WorkbookUi(entry.displayName, Formatting.fileSize(file.length()), entry.launchKey()),
                     libraryOpen = true,
                     oneDrive = it.oneDrive.copy(imported = null, open = false),
                 ) }
@@ -1165,17 +1241,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(openWorkbookId = id) }
         library.touch(id)
         comments.open(file, entry.sha256, entry.displayName, importedAt = entry.importedAt)
-        watchSummary(id)
+        watchSummary(entry.id, entry.sha256)
         refreshSavedWorkbooks()
         checkWorkbookSource(id)
     }
 
-    /** Waits for the first parse of an opened workbook and stores its counts in the library index. */
-    private fun watchSummary(id: String) {
-        viewModelScope.launch {
-            val state = comments.ui.first { !it.loading && (it.analysis != null || it.error != null) }
+    private var summaryJob: Job? = null
+
+    /** Observe one preview only. Two library entries can have identical bytes. */
+    private fun watchSummary(id: String?, sha256: String) {
+        summaryJob?.cancel()
+        summaryJob = null
+        if (id == null) return
+        summaryJob = viewModelScope.launch {
+            val state = comments.ui.first { !it.open || it.sha256 != sha256 || !it.loading }
+            if (!state.open || state.sha256 != sha256 || _ui.value.openWorkbookId != id) return@launch
             val analysis = state.analysis ?: return@launch
-            library.setSummary(id, analysis.sheets.size, state.comments.size, analysis.images.size)
+            library.setSummary(id, analysis.sheets.size, state.comments.size, analysis.images.size, sha256)
+                ?: return@launch
             refreshSavedWorkbooks()
         }
     }
@@ -1198,6 +1281,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (entryRemoved) {
             invalidateSourceChecks()
             if (_ui.value.openWorkbookId == id) closeWorkbookComments()
+            if (entry.launchKey() == prefs.launchWorkbookKey) saveLaunchKey(null)
+            if (staged?.entryId == id) {
+                staged = null
+                memo = null
+                lastRanked = emptyList()
+                _ui.update { it.copy(workbook = null, results = ResultsUi.Initial) }
+            }
             entry.local?.let { LocalWorkbookSource(getApplication()).releaseIfUnused(it.uri, library.list()) }
             CommentImageCache(commentsCacheDir).remove(entry.sha256)
         }
@@ -1820,11 +1910,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Deliberately not `comments.reload()`: that re-parses the file under the *old* hash. Opening it with
      * the new one is what keeps the two versions' caches apart.
      */
-    private fun installUpdatedWorkbook(entry: SavedWorkbook) {
+    private fun installUpdatedWorkbook(entry: SavedWorkbook, preview: Boolean = true) {
         val file = library.fileOf(entry)
         staged = StagedWorkbook(file, entry.displayName, entry.sizeBytes, entry.sha256, entryId = entry.id)
-        _ui.update { it.copy(workbook = WorkbookUi(entry.displayName, Formatting.fileSize(entry.sizeBytes)), openWorkbookId = entry.id) }
-        comments.open(file, entry.sha256, entry.displayName, importedAt = entry.importedAt)
+        // Scan next uses the new bytes immediately, without starting a preview just to cancel it.
+        if (!preview) closeWorkbookComments()
+        _ui.update {
+            it.copy(workbook = WorkbookUi(entry.displayName, Formatting.fileSize(entry.sizeBytes), entry.launchKey()),
+                openWorkbookId = entry.id.takeIf { preview })
+        }
+        if (preview) {
+            comments.open(file, entry.sha256, entry.displayName, importedAt = entry.importedAt)
+            watchSummary(entry.id, entry.sha256)
+        }
     }
 
     // =====================================================================================
@@ -1939,6 +2037,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun findTopMatches() {
         if (_ui.value.isBusy) return
 
+        if (_ui.value.target != null && targetEmbedding == null && embedder != null && !capturing) {
+            val original = lastOriginalJpeg ?: return
+            matchJob = viewModelScope.launch {
+                setBusy("Preparing comparison", null)
+                try {
+                    val vector = withContext(Dispatchers.Default) {
+                        codec.decodePhoto(original, AndroidImageCodec.OCR_MAX_EDGE)?.let { embedder?.embed(it) }
+                    }
+                    if (original === lastOriginalJpeg) targetEmbedding = vector
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    showToast("Could not prepare this image. Choose another cover.", ToastKind.ERR)
+                } finally {
+                    _ui.update { it.copy(busy = null) }
+                }
+                if (targetEmbedding != null) findTopMatches()
+            }
+            return
+        }
         val query = targetEmbedding
         if (query == null) {
             showToast("Scan a book cover (or upload an image) first.", ToastKind.ERR)

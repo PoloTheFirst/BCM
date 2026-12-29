@@ -192,10 +192,10 @@ object HealthReportBuilder {
                     severity = HealthSeverity.INFO,
                     title = if (scope.isAll) "No catalogue table was detected" else "No catalogue table on these worksheets",
                     detail = if (scope.isAll) {
-                        "No worksheet here has a header row with at least three columns and rows under it, so " +
+                        "No worksheet here has a recognized catalogue header and rows under it, so " +
                             "there are no records to check."
                     } else {
-                        "None of the selected worksheets has a header row with at least three columns and rows " +
+                        "None of the selected worksheets has a recognized catalogue header and rows " +
                             "under it, so there are no records to check here."
                     },
                     action = "If this workbook does contain a catalogue, check that its header row is near the top of " +

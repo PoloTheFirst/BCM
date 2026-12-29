@@ -76,6 +76,35 @@ class WorkbookRecordDeviceTest {
         } finally { dir.deleteRecursively() }
     }
 
+    @Test fun closedPreviewCannotBorrowSummaryOrNameFromAnIdenticalCopy() {
+        val library = WorkbookLibrary(File(context.filesDir, "workbooks"))
+        val bytes = syntheticWorkbook()
+        fun copy(name: String) = (library.saveRecordCopy(bytes.inputStream(), name) as ImportResult.Added).workbook
+        val first = copy("Preview first.xlsx")
+        val second = copy("Preview second.xlsx")
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { screen ->
+                lateinit var vm: MainViewModel
+                screen.onActivity {
+                    vm = ViewModelProvider(it)[MainViewModel::class.java]
+                    vm.openSavedWorkbook(first.id)
+                    vm.closeWorkbookComments()
+                    vm.openSavedWorkbook(second.id)
+                }
+                await("summary for second copy") { library.byId(second.id)?.sheetCount != null }
+                assertNull(library.byId(first.id)?.sheetCount)
+                screen.onActivity { vm.openSavedWorkbook(first.id) }
+                await("preview of first copy") { !vm.comments.ui.value.loading }
+                assertEquals(first.displayName, vm.comments.ui.value.workbookName)
+                await("summary for first copy") { library.byId(first.id)?.sheetCount != null }
+                screen.onActivity { vm.closeWorkbookComments() }
+            }
+        } finally {
+            library.remove(first.id)
+            library.remove(second.id)
+        }
+    }
+
     @Test fun addFromViewerValidateRotateAndReopenSavedCopy() {
         val directory = File(context.filesDir, "workbooks")
         val library = WorkbookLibrary(directory)

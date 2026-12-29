@@ -1,46 +1,57 @@
 <p align="center"><img src="../../branding/bookcovermatcher.svg" width="44" height="44" alt="BCM open book"></p>
 
-<h1 align="center">Set up Google Drive for BCM</h1>
+<h1 align="center">Set up Google Drive for BookCoverMatcher</h1>
 
 <p align="center"><a href="../../README.md">BCM</a> · <a href="../README.md">Guides</a> · <a href="../STATUS.md">Release guide</a> · <a href="../VERSIONS.md">Versions</a></p>
 
-The unreleased **3.0.0-dev.11** Play checkout uses [Google Picker for Android](https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker). For instructions on the phone, see [Choose a Drive workbook](../guides/USER_GUIDE.md#choose-a-drive-workbook).
+<details>
+<summary>On this page</summary>
+
+- [Check the Cloud project](#check-the-cloud-project)
+- [Register the installed Android build](#register-the-installed-android-build)
+- [Test the link](#test-the-link)
+- [If a step fails](#if-a-step-fails)
+- [What the app retains](#what-the-app-retains)
+
+</details>
+
+Choose one Excel workbook in [Google Picker for Android](https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker). Google handles file selection. BCM uses the Drive API to open, check and update the selected file. BCM has no account-wide Drive browser.
 
 ## Check the Cloud project
 
-1. In the [Google Cloud console](https://console.cloud.google.com/), identify the existing project for the Android build. Check the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and [Google Picker API](https://console.cloud.google.com/apis/library/picker.googleapis.com) in that same project.
-2. Check the audience in [Google Auth Platform](https://console.cloud.google.com/auth/overview). When testing with a restricted audience, use an eligible test account.
-3. BCM requests the [per-file Drive scope](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) `https://www.googleapis.com/auth/drive.file`. Google handles file selection. BCM can read and, after review, update the selected workbook.
+1. On a computer, sign in to [Google Cloud Console](https://console.cloud.google.com/) as the project owner. Select the existing **BookCoverMatcher** project. The account that holds the test workbook may be different.
+2. In the same project, check that [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and [Google Picker API](https://console.cloud.google.com/apis/library/picker.googleapis.com) are enabled.
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), check **Audience**. For an external app in Testing, verify that the Google account you will choose on the device is an allowed test user. Keep publishing decisions separate from device testing.
+4. Under **Data Access**, the only Drive scope BCM needs is `https://www.googleapis.com/auth/drive.file`. This [per-file permission](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) allows changes to files the user selects for the app. A confirmed submission updates the linked workbook. Selecting a workbook alone leaves it unchanged.
 
 ## Register the installed Android build
 
-Match the Android OAuth client to the actual application ID and signing certificate SHA-1. The standard package is `com.bookcovermatcher`. Check the installed build before assuming its signer.
+In **Google Auth Platform → Clients**, check for an **Android** OAuth client matching **both** the installed package and the signing certificate’s SHA-1. BCM and BCM Plus normally use `com.bookcovermatcher`. Check the actual package for a preview build. Match the client to the certificate of the APK installed on the device.
 
-| Build | Where to check |
+| Installation | Fingerprint to check |
 | --- | --- |
-| Local debug | Run `bash gradlew --offline :app:signingReport` and find the Play debug variant. |
-| Sideloaded APK | Check the signer with `apksigner verify --print-certs path/to/build.apk`. |
-| Play delivery | Check the app signing certificate for the delivered APK. The upload certificate can differ. |
+| Local debug | Use `bash gradlew :app:signingReport` for the corresponding variant. |
+| Signed APK installed directly | Use Android SDK Build Tools `apksigner verify --print-certs path/to/installed-build.apk` and read the signer certificate SHA-1. |
+| Google Play | Use the [Play app signing certificate](https://developers.google.com/android/guides/client-auth) for the delivered build. The upload key may differ. |
 
-Keep the existing clients for other builds. This path uses Google Play services on the device. It does not read a Google client ID from `.env` or register a Google browser callback. See [Android client authentication](https://developers.google.com/android/guides/client-auth).
+If the pair is missing, register a separate Android client for that pair in the same project. Keep existing clients for other builds. Only the public fingerprint belongs in the registration. BCM does not need a Google client secret, client ID in `.env`, custom browser redirect or downloaded credentials file for native Picker.
 
-## Verify selection
+## Test the link
 
-Run the [local checks](APP_AUTH_PROTOTYPE.md#local-checks) first. Live provider checks require separate authorization and a disposable test workbook.
-
-1. In **Home → Google Drive → Google Picker**, choose the account and select one `.xlsx` or `.xlsm` file. Tap **Insert**. BCM checks the returned ID, metadata and downloaded workbook. Native Sheets files need an Excel export.
-2. In **Source details**, use **Check source with Google Picker** to recheck the selected snapshot. Exercise cancellation and retry. Verify that an unchanged copy opens locally and a changed workbook gets a separate copy.
-3. For an authorized write check, review the workbook, sheet and row. Verify the updated file independently and confirm that the earlier rows remain intact.
+1. Use a disposable copy in Drive. Open **Google Drive → Google Picker**, choose the account that holds the copy and check the requested permission.
+2. Search by filename, select one **.xlsx** or **.xlsm** file and tap **Insert**. Picker can show all file types. BCM checks the single returned file ID, metadata and workbook contents. Export a native Google Sheet to Excel first.
+3. Verify the worksheet and **Google Drive · Google Picker** in **Source details**. Use **Check source with Google Picker** and confirm **Up to date with Drive** for an unchanged file. Reauthorization checks the linked ID, even when another file shares the name.
+4. For an authorized write test, inspect the file, sheet, row and proposed changes before confirming. Reopen the test copy in Drive and verify that earlier records remain intact. See the [workbook guide](../guides/USER_GUIDE.md#google-drive-file-selection).
 
 ## If a step fails
 
-- **Code 8 or no selection** can have several causes. Check Play services, account access, both APIs and the package and signing certificate together. Do not record tokens or callback data.
-- **Insert stalls**. Cancel and choose **Retry Google Picker**. The app omits optional filters. Select just one workbook, even if other file types appear.
-- **Picker or Drive is unavailable**. Choose **Open Android Files** for a separate document link. Select Drive from the side menu. A file in Downloads links to that download.
-- **An update is uncertain**. Check the original and preserve a separate copy before retrying. Changes to the original during an import or upload can invalidate the revision check.
+- **Code 8 or no file list.** Check both APIs, the selected account, Play services and the exact Android package and certificate. Code 8 can have several causes. A successful emulator login only verifies the client for that build.
+- **Insert stalls.** Cancel and choose **Retry Google Picker**. Search for the exact workbook and select one result. BCM omits optional filters that prevented Insert from returning on some devices.
+- **Picker is unavailable.** Use **Open Android Files**, open the side menu and choose the correct Drive account. This creates a separate document-provider link. A file selected under Downloads links to the download. Check the source before editing.
+- **Access changed or the file moved.** Verify access to the linked file. Open a different workbook through a new selection. Avoid repeated submissions if a save could not be verified.
 
 ## What the app retains
 
-BCM keeps the private copy, file ID and source metadata. A new check or update may require authorization again. See [workbook access and retention](../../PRIVACY_POLICY.md). Earlier account-wide browser links can be replaced using an identical original in [Android Files](../guides/USER_GUIDE.md#link-through-android-files).
+BCM saves a local copy and source metadata, including the selected file ID and version information. The Google access token is used in memory for the transfer. A check or update can prompt again. Keep saved workbooks when troubleshooting.
 
-[Earlier browser setup and publication notes](https://github.com/PoloTheFirst/BCM/blob/82e211e57325e9881150a5a0d78aba6d29e161c3/docs/integrations/GOOGLE_DRIVE_SETUP.md)
+The [v2.7.0-dev.2 report](../history/android/v2.7.0-dev.2/release/reports/v2.7.0-dev.2-ag.md) records the earlier browser prototype. See [authentication and publication checks](APP_AUTH_PROTOTYPE.md) for the current provider split and [privacy policy](../../PRIVACY_POLICY.md) for data handling.

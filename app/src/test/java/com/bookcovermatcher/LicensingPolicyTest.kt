@@ -20,7 +20,7 @@ class LicensingPolicyTest {
     private fun root(): File = File("..").canonicalFile
 
     @Test
-    fun theLicenceIsTheCompleteOfficialGplv3Text() {
+    fun genuineGplText() {
         val license = File(root(), "LICENSE")
         assertTrue("LICENSE must exist at the repository root", license.isFile)
         val bytes = license.readBytes()
@@ -83,11 +83,15 @@ class LicensingPolicyTest {
     }
 
     @Test
-    fun theAppShipsBothDocumentsAndOffersThemInTheUi() {
+    fun readerListsPackagedNotices() {
         assertEquals(
-            listOf("licenses/GPL-3.0.txt", "licenses/THIRD_PARTY_NOTICES.md"),
+            listOf("licenses/GPL-3.0.txt", "licenses/THIRD_PARTY_NOTICES.md", "licenses/AUTH_NOTICES.md"),
             LicenseDocuments.ordered.map { it.assetPath },
         )
+        val auth = File("src/main/assets/" + LicenseDocuments.AUTH.assetPath).readText()
+        assertTrue(auth.contains("AppAuth for Android 0.11.1"))
+        assertTrue(auth.contains("END OF TERMS AND CONDITIONS"))
+        assertTrue(auth.contains("Kohsuke Kawaguchi"))
         assertTrue(LicenseDocuments.GPL.title.contains("v3.0 or later"))
         // The More tab must actually offer them: a document nobody can open is not compliance.
         val more = File(root(), "app/src/main/java/com/bookcovermatcher/ui/MoreScreen.kt").readText()

@@ -15,7 +15,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The provider's size and modification time can help detect a race, never prove equality. */
@@ -104,8 +103,11 @@ internal class DocumentRecordSync(
             throw RecordIssue(CHANGED)
     }
 
-    suspend fun update(source: SavedWorkbook, output: File): SavedWorkbook = gate.withLock {
-        try {
+    suspend fun update(source: SavedWorkbook, output: File): SavedWorkbook {
+        // A provider can return stale bytes after accepting a write. Never queue another
+        // overwrite behind one that has not yet been verified.
+        if (!gate.tryLock()) throw RecordIssue("An Android Files update is already in progress. Check the original first.")
+        return try {
             val first = version(source) ?: throw RecordIssue(DENIED)
             val uri = requireNotNull(source.local).uri
             checkBinding(source)
@@ -134,25 +136,16 @@ internal class DocumentRecordSync(
                     val actual = WorkbookSourceStatus.documentHash(documents.read(uri), length)
                     if (actual != digest) throw RecordIssue(CHANGED)
                     checkBinding(source)
-                    val saved = library.replaceDocument(source, output) as? ReplaceResult.Replaced
+                    val saved = library.replaceDocument(source, output, expectedSha = digest) as? ReplaceResult.Replaced
                     saved?.workbook?.takeIf { it.sha256 == digest && it.id == source.id && it.local == source.local }
                         ?: throw RecordIssue(CHANGED)
                 } catch (_: Exception) {
-                    throw recovery(source, output)
+                    throw recoverRecord(library, source, output, length, digest)
                 }
             }
         } catch (e: CancellationException) { throw e }
         catch (e: RecordIssue) { throw e }
         catch (_: Exception) { throw RecordIssue("Could not verify the original in Android Files. Re-link it or save a separate copy.") }
-    }
-
-    private fun recovery(source: SavedWorkbook, output: File): RecordIssue {
-        val copy = runCatching {
-            output.inputStream().use { library.saveRecordCopy(it, "Recovered revision.${source.format}") }
-        }.getOrNull()
-        val guidance = if (copy is ImportResult.Added)
-            "Your revision is in Saved workbooks as ${copy.workbook.displayName}."
-        else "Save the revision as a separate copy."
-        return RecordIssue("Could not confirm the document update. Check the original before retrying. $guidance")
+        finally { gate.unlock() }
     }
 }

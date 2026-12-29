@@ -25,7 +25,8 @@ import kotlinx.coroutines.withContext
 
 sealed interface CloudRecordResult {
     data class Written(val remote: RemoteOrigin) : CloudRecordResult
-    data class Failed(val message: String) : CloudRecordResult
+    /** A lost acknowledgement is distinct from a rejection before any content could change. */
+    data class Failed(val message: String, val mayHaveWritten: Boolean = false) : CloudRecordResult
 }
 
 /**
@@ -55,6 +56,12 @@ class CloudRecordWriter(
         file: File,
         grant: AccessToken,
         isCurrent: () -> Boolean = { true },
+    ): CloudRecordResult = writeTracking(original, revised, file, grant, isCurrent) {}
+
+    /** The caller also needs to know about an in-flight PUT when cancellation prevents a result. */
+    internal suspend fun writeTracking(
+        original: SavedWorkbook, revised: SavedWorkbook, file: File, grant: AccessToken,
+        isCurrent: () -> Boolean, onCommitRisk: (Boolean) -> Unit,
     ): CloudRecordResult = withContext(Dispatchers.IO) {
         var sent = false
         try {
@@ -116,6 +123,7 @@ class CloudRecordWriter(
                     connection.setRequestProperty("Content-Type", mime)
                     connection.setRequestProperty("If-Match", before.tag)
                     sent = true
+                    onCommitRisk(true)
                     connection.outputStream.use { output ->
                         snapshot.inputStream().use { input ->
                             val buffer = ByteArray(64 * 1024)
@@ -128,7 +136,12 @@ class CloudRecordWriter(
                         }
                     }
                     val status = connection.responseCode
-                    if (status in listOf(401, 403, 404, 410)) sent = false
+                    // Only a direct rejection of this PUT rules out a change. A failed GET after
+                    // an accepted upload cannot prove the original stayed untouched.
+                    if (status in listOf(401, 403, 404, 409, 410, 412)) {
+                        sent = false
+                        onCommitRisk(false)
+                    }
                     checkStatus(status)
                     if (json(connection)["id"] != remote.itemId) throw Stop(UNCERTAIN)
                 }
@@ -147,9 +160,10 @@ class CloudRecordWriter(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Stop) {
-            CloudRecordResult.Failed(if (sent && e.reason != CONFLICT) UNCERTAIN else e.reason)
+            CloudRecordResult.Failed(if (sent) UNCERTAIN else e.reason, mayHaveWritten = sent)
         } catch (_: Exception) {
-            CloudRecordResult.Failed(if (sent) UNCERTAIN else "Could not verify the source. Check your connection and storage.")
+            CloudRecordResult.Failed(if (sent) UNCERTAIN else "Could not verify the source. Check your connection and storage.",
+                mayHaveWritten = sent)
         }
     }
 

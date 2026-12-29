@@ -45,23 +45,18 @@ class OcrEngineRoutingTest {
 
     private lateinit var prefs: OnlineSearchPrefs
     private var previousEngine = ""
-    private var previousAutoSearch = true
     private var previousEnabled = false
 
     @Before
     fun setUp() {
         prefs = OnlineSearchPrefs(context)
         previousEngine = prefs.ocrEngine
-        previousAutoSearch = prefs.autoSearch
         previousEnabled = prefs.enabled
-        // No catalogue requests from these tests: routing is what is under test.
-        prefs.autoSearch = false
     }
 
     @After
     fun tearDown() {
         prefs.ocrEngine = previousEngine
-        prefs.autoSearch = previousAutoSearch
         prefs.enabled = previousEnabled
     }
 
@@ -140,7 +135,13 @@ class OcrEngineRoutingTest {
         try {
             controller.setEnabled(true)
             controller.onCapture(coverJpeg())
-            return awaitOcrResult(controller)
+            assertTrue(controller.ui.value.ocr is OcrUi.Idle)
+            controller.setQuery("My reviewed title")
+            controller.readCover()
+            val result = awaitOcrResult(controller)
+            assertEquals("My reviewed title", controller.ui.value.query)
+            assertTrue(controller.ui.value.catalogue is com.bookcovermatcher.CatalogueUi.Idle)
+            return result
         } finally {
             controller.shutdown()
             scope.cancel()
@@ -252,7 +253,7 @@ class OcrEngineRoutingTest {
         context.getSharedPreferences("bookcover_online", Context.MODE_PRIVATE)
             .edit().putString("online_ocr_engine", "python").commit()
 
-        assertEquals(OcrEngineChoice.CHROME_LENS.id, OnlineSearchPrefs(context).ocrEngine)
+        assertEquals(OcrEngineChoice.PADDLE_OCR.id, OnlineSearchPrefs(context).ocrEngine)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val controller = controller(
             SwitchingOcrTextSource(current = { prefs.ocrEngine }, build = { ChromeLensPyBridge(PythonRuntime(context)) }),
@@ -273,7 +274,7 @@ class OcrEngineRoutingTest {
         store.edit().putString("online_ocr_engine", "tesseract").commit()
 
         // Reading resolves to the default engine…
-        assertEquals(OcrEngineChoice.CHROME_LENS.id, OnlineSearchPrefs(context).ocrEngine)
+        assertEquals(OcrEngineChoice.PADDLE_OCR.id, OnlineSearchPrefs(context).ocrEngine)
         // …and does not rewrite the stored value (only an explicit selection writes).
         assertEquals("tesseract", store.getString("online_ocr_engine", null))
 

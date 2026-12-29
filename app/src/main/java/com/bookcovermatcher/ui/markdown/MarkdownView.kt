@@ -145,8 +145,10 @@ private fun BadgeRow(
                     // A badge that has not loaded is still a badge: name it in place, never a wide empty box.
                     Text(
                         text = block.alt.ifBlank { "badge" },
-                        color = Palette.Muted,
-                        fontSize = baseSize * 0.85f,
+                        modifier = Modifier.background(Palette.Navy650, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        color = Palette.Text,
+                        fontSize = baseSize,
                     )
                 }
             }

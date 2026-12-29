@@ -13,7 +13,6 @@ import com.bookcovermatcher.ProviderStatusUi
 import com.bookcovermatcher.withQuery
 import com.bookcovermatcher.ToastKind
 import com.bookcovermatcher.core.online.ImageFingerprint
-import com.bookcovermatcher.core.online.OcrQueryExtractor
 import com.bookcovermatcher.core.online.OnlineAggregator
 import com.bookcovermatcher.core.online.OnlineFailure
 import com.bookcovermatcher.core.online.ProductSearchDataSource
@@ -56,15 +55,8 @@ import kotlinx.coroutines.withTimeout
  * [com.bookcovermatcher.MainViewModel]) rather than a second ViewModel, because the two halves of
  * the app have to share one captured cover and one toast channel.
  *
- * Two independent network steps, deliberately kept apart:
- *  1. **OCR** of the captured cover through the selected engine ([OcrTextSource]): the embedded
- *     `chrome-lens-py` package by default, or the native Rust PP-OCRv6 engine when the debug-only
- *     engine setting says so. Neither is used for anything else.
- *  2. **Product search** through a catalogue ([ProductSearchDataSource]) — a different service
- *     with a different failure model. `chrome-lens-py` returns no products, so nothing here asks
- *     it for any.
- *
- * Nothing runs when [OnlineSearchPrefs.enabled] is off, and no step touches the offline matcher.
+ * Capture is local. Reading text, submitting a reviewed query and sharing an image
+ * are independent actions. An OCR completion never mutates a query or starts a search.
  */
 class OnlineSearchController(
     context: Context,
@@ -91,7 +83,6 @@ class OnlineSearchController(
     private val _ui = MutableStateFlow(
         OnlineSearchUi(
             enabled = prefs.enabled,
-            autoSearch = prefs.autoSearch,
             ocrLanguage = prefs.ocrLanguage,
             targetLanguage = prefs.targetLanguage,
             ocrEngine = prefs.ocrEngine,
@@ -181,7 +172,12 @@ class OnlineSearchController(
     // Settings
     // =========================================================================================
 
+    fun openCoverTools() = _ui.update { it.copy(coverToolsRequest = it.coverToolsRequest + 1) }
+
     fun setEnabled(on: Boolean) {
+        if (on == _ui.value.enabled) return
+        job?.cancel()
+        session.invalidate()
         prefs.enabled = on
         _ui.update {
             it.copy(
@@ -193,12 +189,7 @@ class OnlineSearchController(
                 providers = providerStatuses(query = "", selected = prefs.selectedProviders),
             )
         }
-        if (on) {
-            checkBridge()
-        } else {
-            job?.cancel()
-            // switching the feature off hides the results immediately and drops the session cache
-            session.invalidate()
+        if (!on) {
             discovery?.reset("Online search is off.")
         }
     }
@@ -311,12 +302,6 @@ class OnlineSearchController(
         onMessage("Up to $sanitized online result(s) per search.", ToastKind.INFO)
     }
 
-    fun setAutoSearch(on: Boolean) {
-        if (!DistributionEdition.catalogueEnabled) return
-        prefs.autoSearch = on
-        _ui.update { it.copy(autoSearch = on) }
-    }
-
     fun setOcrLanguage(code: String) {
         prefs.ocrLanguage = code
         _ui.update { it.copy(ocrLanguage = prefs.ocrLanguage) }
@@ -336,12 +321,13 @@ class OnlineSearchController(
      * describe the engine that was used a moment ago.
      */
     fun selectOcrEngine(engine: String) {
+        if (_ui.value.ocr is OcrUi.Running) return
         val choice = OcrEngineChoice.fromId(engine)
         prefs.ocrEngine = choice.id
         OnlineSearchLog.ocrEngineSelection(choice.id, choice.label)
         _ui.update { it.copy(ocrEngine = prefs.ocrEngine, bridge = BridgeUi.Checking) }
         bridgeChecked = false
-        if (_ui.value.enabled) checkBridge()
+        checkBridge()
     }
 
     /**
@@ -358,7 +344,7 @@ class OnlineSearchController(
 
     /** Called by the main screen when the panel becomes visible for the first time. */
     fun checkBridge() {
-        if (bridgeChecked || !_ui.value.enabled) return
+        if (bridgeChecked || (!_ui.value.enabled && !OcrEngineChoice.fromId(_ui.value.ocrEngine).isPaddle)) return
         bridgeChecked = true
         // Resolve the engine this check is for: a slow availability call must not be labelled with a
         // different engine's name if the user switches while it runs.
@@ -384,7 +370,7 @@ class OnlineSearchController(
                     BridgeUi.Checking -> "checking"
                 },
             )
-            _ui.update { it.copy(bridge = status) }
+            _ui.update { if (it.ocrEngine == engine.id) it.copy(bridge = status) else it }
         }
     }
 
@@ -393,7 +379,7 @@ class OnlineSearchController(
     // Step 1 — OCR of the captured cover
     // =========================================================================================
 
-    /** A completed record must not leave a previous cover ready for a new scan. */
+    /** Stage only. No OCR, catalogue request or share is authorized by a capture. */
     fun discardCapture() {
         job?.cancel()
         session.invalidate()
@@ -401,56 +387,27 @@ class OnlineSearchController(
         discovery?.reset()
         _ui.update {
             it.copy(
+                coverRevision = it.coverRevision + 1,
                 ocr = OcrUi.Idle, catalogue = CatalogueUi.Idle,
                 query = "", providers = providerStatuses(query = "", selected = it.selectedProviders),
             )
         }
     }
 
-    /**
-     * A cover was captured (camera, Auto Scan or a picked photo). Remembers it and, when the
-     * feature is on, reads its text.
-     *
-     * [jpegBytes] is produced by
-     * [com.bookcovermatcher.vision.AndroidImageCodec.encodeJpeg] — the 224-pixel thumbnail is far
-     * too small for OCR.
-     */
     fun onCapture(jpegBytes: ByteArray) {
-        capture = jpegBytes
-        val fingerprint = ImageFingerprint.of(jpegBytes)
-        val cached = session.select(fingerprint)
-        // A different cover: the cards on screen cannot belong to it, so they are dropped at once.
-        if (cached == null) {
-            _ui.update { it.copy(catalogue = CatalogueUi.Idle) }
-            // Reverse-image candidates belong to the cover they were found from, not to the next one.
-            discovery?.reset()
-        }
-        if (!_ui.value.enabled) return
-        readCover()
-    }
-
-    /**
-     * A different cover was selected while the feature is off. Drops the previous capture's results
-     * without encoding anything: they cannot belong to the new cover.
-     */
-    fun onCoverChanged() {
+        if (capture?.contentEquals(jpegBytes) == true) return
+        job?.cancel()
         session.invalidate()
+        capture = jpegBytes
+        session.select(ImageFingerprint.of(jpegBytes))
         discovery?.reset()
-        _ui.update { it.copy(catalogue = CatalogueUi.Idle) }
-    }
-
-    /**
-     * The cover could not even be encoded, so OCR was never attempted. Reported separately on
-     * purpose: "we could not make a JPEG of this" and "Google Lens could not read this" send the
-     * user in completely different directions, and collapsing them into one message is what made
-     * this feature so hard to diagnose.
-     */
-    fun onCaptureFailed(message: String, detail: String? = null) {
-        OnlineSearchLog.warn("cover encoding failed")
         _ui.update {
-            it.copy(ocr = OcrUi.Failed("${OcrErrorMessages.detail(OcrFailure.BAD_IMAGE)}\n$message"))
+            it.copy(
+                coverRevision = it.coverRevision + 1,
+                ocr = OcrUi.Idle, catalogue = CatalogueUi.Idle, query = "",
+                providers = providerStatuses(query = "", selected = it.selectedProviders),
+            )
         }
-        onMessage(OcrErrorMessages.brief(OcrFailure.BAD_IMAGE), ToastKind.ERR)
     }
 
     /** "Read the cover text" / the retry button on a failed OCR pass. */
@@ -460,7 +417,7 @@ class OnlineSearchController(
             onMessage("Scan a book cover first.", ToastKind.ERR)
             return
         }
-        if (!_ui.value.enabled) {
+        if (!_ui.value.enabled && !OcrEngineChoice.fromId(_ui.value.ocrEngine).isPaddle) {
             onMessage("Turn online search on first.", ToastKind.INFO)
             return
         }
@@ -476,11 +433,17 @@ class OnlineSearchController(
         OnlineSearchLog.ocrEngineRequest(engine.id, engine.label, bytes.size)
 
         job?.cancel()
+        val token = session.token()
+        val options = _ui.value
+        _ui.update { it.copy(ocr = OcrUi.Running("Reading the cover with ${engine.shortLabel}…")) }
         job = scope.launch {
-            val token = session.token()
-            _ui.update { it.copy(ocr = OcrUi.Running("Reading the cover with ${engine.shortLabel}…")) }
             val result = withContext(Dispatchers.IO) {
-                runCatching { bridge.recognise(bytes, _ui.value.ocrLanguage, _ui.value.targetLanguage, OCR_TIMEOUT_SECONDS) }
+                runCatching {
+                    // Bind the tap to its chosen engine even if the preference changes before IO starts.
+                    val reader = (bridge as? com.bookcovermatcher.ocr.SwitchingOcrTextSource)
+                        ?.delegate(engine.id) ?: bridge
+                    reader.recognise(bytes, options.ocrLanguage, options.targetLanguage, OCR_TIMEOUT_SECONDS)
+                }
             }
             // An OCR call already inside Python or ONNX cannot be preempted; its answer is ignored
             // when another cover has been selected in the meantime, which is what the token checks.
@@ -518,40 +481,20 @@ class OnlineSearchController(
     }
 
     private fun applyOcrText(text: OcrText, engine: OcrEngineChoice) {
-        if (text.isEmpty) {
-            _ui.update { it.copy(ocr = OcrUi.NoText(text.libraryVersion, engine.shortLabel), query = "") }
-            onMessage("No text found on the cover.", ToastKind.INFO)
-            return
-        }
-        // The translation is searched when it was requested: a Japanese cover is more likely to be
-        // in an English-language catalogue under its translated title.
-        val searchable = text.translatedText?.takeIf { it.isNotBlank() } ?: text.text
-        val suggestion = OcrQueryExtractor.suggest(searchable, text.blockHeights)
-
-        _ui.update {
-            it.copy(
-                ocr = OcrUi.Done(
-                    searchable,
-                    text.detectedLanguage,
-                    suggestion?.query.orEmpty(),
-                    text.libraryVersion,
-                    engine.shortLabel,
-                ),
-                query = suggestion?.query.orEmpty(),
-            )
-        }
-        when {
-            suggestion == null -> onMessage("Text found, but no title could be picked out.", ToastKind.INFO)
-            prefs.autoSearch -> search(suggestion.query)
-            else -> onMessage("Cover text read.", ToastKind.OK)
-        }
+        val read = if (text.isEmpty) OcrUi.NoText(text.libraryVersion, engine.shortLabel)
+        else OcrUi.Done(
+            text = text.text, language = text.detectedLanguage,
+            translatedText = text.translatedText?.takeIf { it.isNotBlank() && it != text.text },
+            libraryVersion = text.libraryVersion, engine = engine.shortLabel,
+        )
+        _ui.update { it.copy(ocr = read) }
     }
 
     // Step 2 - catalogue (product) search
     // =========================================================================================
 
     /**
-     * "Search the providers" / auto-invoked after a successful OCR pass.
+     * Search with the query the reader reviewed.
      *
      * Routing is decided by the user's selection ([SearchRouting]) and the configured maximum
      * ([SearchLimits]):
@@ -858,8 +801,10 @@ class OnlineSearchController(
         provider = source,
         sourceDomain = ItemIdentity.domainOf(detailUrl),
         identifier = identifier ?: id,
+        isbns = isbns,
         description = description,
         price = priceText,
+        publisher = publishers.joinToString().ifBlank { null },
         availability = null,
         matchType = matchTypeLabel(),
     )

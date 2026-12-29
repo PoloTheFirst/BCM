@@ -41,6 +41,7 @@ object AuthorImageSizing {
 
     /** True when [url] is a Shields.io badge, decided by host and never by the size it happens to report. */
     fun isBadge(url: String?): Boolean {
+        if (url?.removePrefix(AuthorArtwork.ROOT)?.removePrefix("./") in AuthorArtwork.badges) return true
         val host = hostOf(url) ?: return false
         return host == BADGE_HOST
     }
@@ -59,6 +60,10 @@ object AuthorImageSizing {
             val natural = height * aspect
             val cap = width * BADGE_MAX_WIDTH_FRACTION
             return Box(widthDp = minOf(natural, cap).coerceAtLeast(1f), heightDp = height)
+        }
+        if (url?.removePrefix(AuthorArtwork.ROOT)?.removePrefix("./") == "assets/polothefirst.svg") {
+            val side = minOf(width, 92f)
+            return Box(side, side)
         }
         val height = (width / aspect).coerceAtMost(width * MAX_HEIGHT_MULTIPLE)
         return Box(widthDp = width, heightDp = height.coerceAtLeast(1f))

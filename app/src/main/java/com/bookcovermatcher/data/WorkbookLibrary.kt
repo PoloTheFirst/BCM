@@ -164,8 +164,9 @@ class WorkbookLibrary(private val dir: File) {
     fun fileOf(entry: SavedWorkbook): File = File(dir, entry.fileName)
 
     /** An index match alone cannot tell whether the stored copy is still intact. Call on IO. */
-    internal fun hasVerifiedCopy(entry: SavedWorkbook): Boolean {
-        val file = fileOf(entry)
+    internal fun hasVerifiedCopy(entry: SavedWorkbook): Boolean = matchesEntry(fileOf(entry), entry)
+
+    private fun matchesEntry(file: File, entry: SavedWorkbook): Boolean {
         if (!file.isFile || file.length() != entry.sizeBytes) return false
         val digest = MessageDigest.getInstance("SHA-256")
         return try {
@@ -221,8 +222,8 @@ class WorkbookLibrary(private val dir: File) {
 
     /** Add record promises a new, unlinked file, even if these bytes already have an index entry. */
     @Synchronized
-    fun saveRecordCopy(input: InputStream, name: String): ImportResult =
-        store(input, name, System.currentTimeMillis(), WorkbookOrigin.LOCAL, reuseExisting = false)
+    fun saveRecordCopy(input: InputStream, name: String, expectedSha: String? = null): ImportResult =
+        store(input, name, System.currentTimeMillis(), WorkbookOrigin.LOCAL, reuseExisting = false, expectedSha = expectedSha)
 
     /**
      * The staged bytes already match this entry's digest, size and source. Restore only a
@@ -249,6 +250,7 @@ class WorkbookLibrary(private val dir: File) {
         reuseExisting: Boolean,
         linked: RemoteOrigin? = null,
         document: LocalOrigin? = null,
+        expectedSha: String? = null,
     ): ImportResult {
         val cleanName = originalName.substringAfterLast('/').substringAfterLast('\\').trim()
         val format = cleanName.substringAfterLast('.', "").lowercase()
@@ -292,6 +294,10 @@ class WorkbookLibrary(private val dir: File) {
         }
 
         val sha = digest.digest().joinToString("") { "%02x".format(it) }
+        if (expectedSha != null && sha != expectedSha) {
+            tmp.delete()
+            return ImportResult.Rejected("The prepared copy changed. No workbook was added.")
+        }
         val existing = readAll()
         if (reuseExisting) {
             existing.firstOrNull { entry ->
@@ -419,11 +425,12 @@ class WorkbookLibrary(private val dir: File) {
 
     /** Stores the counts of the last successful parse, so the library can show them without parsing. */
     @Synchronized
-    fun setSummary(id: String, sheets: Int, comments: Int, images: Int): SavedWorkbook? {
+    fun setSummary(id: String, sheets: Int, comments: Int, images: Int, expectedSha: String? = null): SavedWorkbook? {
         val list = readAll()
         val index = list.indexOfFirst { it.id == id }
-        if (index < 0) return null
+        if (index < 0 || (expectedSha != null && list[index].sha256 != expectedSha)) return null
         val updated = list[index].copy(sheetCount = sheets, commentCount = comments, imageCount = images)
+        if (updated == list[index]) return updated
         val next = list.toMutableList().also { it[index] = updated }
         return if (writeAll(next)) updated else null
     }
@@ -500,20 +507,21 @@ class WorkbookLibrary(private val dir: File) {
         newBytes: File,
         remote: RemoteOrigin,
         provider: WorkbookOrigin = WorkbookOrigin.ONEDRIVE,
-    ): ReplaceResult = installRevision(id, newBytes, remote, provider)
+        expectedSha: String? = null,
+    ): ReplaceResult = installRevision(id, newBytes, remote, provider, expectedSha)
 
     @Synchronized
-    internal fun replaceDocument(source: SavedWorkbook, output: File): ReplaceResult {
+    internal fun replaceDocument(source: SavedWorkbook, output: File, expectedSha: String? = null): ReplaceResult {
         val current = byId(source.id) ?: return ReplaceResult.NotFound
         if (source.origin != WorkbookOrigin.LOCAL || current.origin != source.origin ||
             current.remote != null || source.remote != null || source.local?.retained != true ||
             current.local != source.local || current.fileName != source.fileName || current.sha256 != source.sha256)
             return ReplaceResult.Rejected("The original changed. Reopen the workbook.")
-        return installRevision(source.id, output, null, WorkbookOrigin.LOCAL)
+        return installRevision(source.id, output, null, WorkbookOrigin.LOCAL, expectedSha)
     }
 
     private fun installRevision(
-        id: String, newBytes: File, remote: RemoteOrigin?, provider: WorkbookOrigin,
+        id: String, newBytes: File, remote: RemoteOrigin?, provider: WorkbookOrigin, expectedSha: String?,
     ): ReplaceResult {
         val list = readAll()
         val index = list.indexOfFirst { it.id == id }
@@ -528,25 +536,18 @@ class WorkbookLibrary(private val dir: File) {
         val backup = File(dir, "${entry.fileName}.previous")
         val staging = File(dir, "${entry.fileName}.replacing")
 
-        // Recovery before anything else (v2.6.0-dev.1 Phase 7). A process death during an earlier
-        // replacement can leave `<file>.previous` as the **only** surviving copy of this workbook — the
-        // bytes that were about to be replaced, with the target gone. Deleting leftovers first would
-        // destroy the user's last copy, so a lone backup is put back where it belongs and then treated
-        // as the current file.
-        //
-        // If it cannot be put back, that backup *is* the last copy: it is left alone and the replacement
-        // is refused, because deleting leftovers here would destroy the only surviving bytes on a path
-        // that was reached precisely because the previous install went wrong (v2.6.0-dev.1 Phase 9).
+        // The target, backup and index can disagree after a crash. Do not overwrite a
+        // survivor with another revision until the indexed copy is accounted for.
+        if ((target.exists() && !target.isFile) || (backup.exists() && !backup.isFile))
+            return ReplaceResult.Rejected("The saved workbook could not be recovered. Both copies were kept.")
         if (!target.isFile && backup.isFile) {
-            val restored = runCatching { moveReplacing(backup, target) }.isSuccess
-            if (!restored) {
-                staging.delete()
-                return ReplaceResult.Rejected(
-                    "The saved copy of this workbook could not be recovered, so nothing was changed.",
-                )
+            if (!matchesEntry(backup, entry) || runCatching { Files.move(backup.toPath(), target.toPath()) }.isFailure) {
+                return ReplaceResult.Rejected("The saved workbook could not be recovered. The backup was kept.")
             }
         }
-        backup.delete()
+        val interrupted = backup.isFile && !hasVerifiedCopy(entry)
+        if (!interrupted && backup.isFile && !backup.delete())
+            return ReplaceResult.Rejected("The previous backup could not be cleared. The current copy was kept.")
         staging.delete()
 
         val digest = MessageDigest.getInstance("SHA-256")
@@ -583,12 +584,41 @@ class WorkbookLibrary(private val dir: File) {
 
         val sha = digest.digest().joinToString("") { "%02x".format(it) }
 
-        if (sha == entry.sha256) {
+        // Hash what was actually staged, immediately before installing it. A cloud receipt
+        // for a different revision must never authorize a replacement of the private copy.
+        if (expectedSha != null && sha != expectedSha) {
             staging.delete()
-            val updated = entry.copy(origin = provider, remote = remote)
-            val next = list.toMutableList().also { it[index] = updated }
+            return ReplaceResult.Rejected("The prepared workbook changed. The saved copy was kept.")
+        }
+
+        val updated = entry.copy(
+            sizeBytes = total,
+            sha256 = sha,
+            origin = provider,
+            remote = remote,
+            // Counts from the old bytes say nothing about the new ones.
+            sheetCount = null,
+            commentCount = null,
+            imageCount = null,
+        )
+        val next = list.toMutableList().also { it[index] = updated }
+        if (interrupted) {
+            staging.delete()
+            // A retry of that exact replacement can finish the index commit without
+            // moving either workbook. A different download would destroy evidence.
+            if (!matchesEntry(backup, entry) || !matchesEntry(target, updated))
+                return ReplaceResult.Rejected("The saved copy and backup differ. Both were kept. Open the original as a separate copy.")
+            if (!writeAll(next)) return ReplaceResult.Rejected(indexWriteFailureMessage())
+            backup.delete()
+            return ReplaceResult.Replaced(updated)
+        }
+
+        if (sha == entry.sha256 && hasVerifiedCopy(entry)) {
+            staging.delete()
+            val refreshed = entry.copy(origin = provider, remote = remote)
+            next[index] = refreshed
             return if (writeAll(next)) {
-                ReplaceResult.SameContent(updated)
+                ReplaceResult.SameContent(refreshed)
             } else {
                 ReplaceResult.Rejected(indexWriteFailureMessage())
             }
@@ -610,23 +640,12 @@ class WorkbookLibrary(private val dir: File) {
             moveReplacing(staging, target)
         } catch (e: Exception) {
             staging.delete()
-            restore(backup, target, hadOldFile)
-            return ReplaceResult.Rejected("The new workbook could not be installed; the previous copy was kept.")
+            if (!restore(backup, target, hadOldFile)) return rollbackIssue()
+            return ReplaceResult.Rejected("The new workbook could not be installed. The previous copy was kept.")
         }
 
-        val updated = entry.copy(
-            sizeBytes = total,
-            sha256 = sha,
-            origin = provider,
-            remote = remote,
-            // Counts from the old bytes say nothing about the new ones.
-            sheetCount = null,
-            commentCount = null,
-            imageCount = null,
-        )
-        val next = list.toMutableList().also { it[index] = updated }
         if (!writeAll(next)) {
-            restore(backup, target, hadOldFile)
+            if (!restore(backup, target, hadOldFile)) return rollbackIssue()
             return ReplaceResult.Rejected(indexWriteFailureMessage())
         }
         backup.delete()
@@ -647,12 +666,15 @@ class WorkbookLibrary(private val dir: File) {
         }
     }
 
-    /** Puts [backup] back as [target]; with no previous file, the new one is removed instead. */
-    private fun restore(backup: File, target: File, hadOldFile: Boolean) {
-        runCatching {
-            if (hadOldFile && backup.isFile) moveReplacing(backup, target) else target.delete()
-        }
-        backup.delete()
+    private fun rollbackIssue() = ReplaceResult.Rejected(
+        "The saved copy could not be restored. Check the original before trying again.",
+    )
+
+    /** A failed move must leave the backup alone. Never delete a target because a backup disappeared. */
+    private fun restore(backup: File, target: File, hadOldFile: Boolean): Boolean {
+        if (!hadOldFile) return !target.exists() || target.delete()
+        if (!backup.isFile) return false
+        return runCatching { moveReplacing(backup, target) }.isSuccess
     }
 
     private fun uniqueId(sha: String, existing: List<SavedWorkbook>): String {
@@ -677,7 +699,9 @@ class WorkbookLibrary(private val dir: File) {
      */
     private fun readAll(): List<SavedWorkbook> {
         indexFromNewerSchema = false
-        val file = indexFile()
+        // The non-atomic index fallback may be interrupted between its two moves.
+        // Read the surviving index until another commit safely replaces it.
+        val file = indexFile().takeIf { it.exists() } ?: File(dir, "library.json.old")
         if (!file.isFile) return emptyList()
         return try {
             val root = MiniJson.parse(file.readText(Charsets.UTF_8)) as? Map<*, *> ?: return emptyList()
@@ -846,17 +870,20 @@ class WorkbookLibrary(private val dir: File) {
      */
     private fun replaceIndex(tmp: File): Boolean {
         val target = indexFile()
-        if (atomicMove(tmp, target)) return true
-
         val backup = File(dir, "library.json.old")
-        if (backup.exists()) backup.delete()
-        val hadPrevious = target.exists()
+        if (target.exists() && !target.isFile) return false
+        if (atomicMove(tmp, target)) {
+            if (backup.isFile) backup.delete()
+            return true
+        }
+        val hadPrevious = target.isFile
+        if (hadPrevious && backup.exists() && (!backup.isFile || !backup.delete())) return false
         if (hadPrevious && !target.renameTo(backup)) {
             tmp.delete()
             return false
         }
         if (tmp.renameTo(target)) {
-            if (hadPrevious) backup.delete()
+            if (backup.isFile) backup.delete()
             return true
         }
         // The new index did not arrive: put the previous one back rather than leaving none.

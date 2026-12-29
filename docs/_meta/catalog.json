@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "aadf46c352c1e6303e21148e0006fce3b37ec6406f3db10bf526804df400026b",
+  "fingerprint": "fe0b63f578b69c9b24b3d213a6b908d56a50bee8435646bdf17c5050172d5900",
   "files": [
     {
       "path": ".agent/rules/atelier-standards.md",
@@ -90,8 +90,8 @@
     },
     {
       "path": "app/src/main/assets/author/README.md",
-      "bytes": 5038,
-      "sha256": "3a0e9efd47acfc32a6ce01244402582d995d351cfb14928ea881952c94f94ca2",
+      "bytes": 4287,
+      "sha256": "f9d53f40080645cea60e59353b017a2a73ba01136926e91ff34c2744df699dad",
       "version": "current-source",
       "category": "module-context",
       "kind": "guide",
@@ -541,8 +541,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 946,
-      "sha256": "cbe75246b53c15cf7fa6eca44b0a7000a07771938d67646c779bd592b34c935c",
+      "bytes": 3490,
+      "sha256": "018739ff69b91106e9a15d8d6ec2d205d0fd69665527abed1edb35cfb5050502",
       "version": "current-source",
       "category": "policy-and-release",
       "kind": "guide",
@@ -572,8 +572,8 @@
     },
     {
       "path": "docs/_meta/reader.json",
-      "bytes": 1665,
-      "sha256": "19c31b7cf02e8b496705791e011a3cec70ed368f85ffadba1f045e7b1f618936",
+      "bytes": 1655,
+      "sha256": "a1e39dadf20dfffca324bc23368c6a34b8ecdb65f9f8895150cc2fbe5c1f44cf",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -582,8 +582,8 @@
     },
     {
       "path": "docs/_meta/status.json",
-      "bytes": 20998,
-      "sha256": "36a565901f601b259ba6eb9adff2396f0ee9aedaa9f37f96a376928d3b97adcb",
+      "bytes": 21669,
+      "sha256": "56e866ccccf89b971bf828cef945eba5c71f5242f47d1f549df910438e1674b0",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -666,8 +666,8 @@
     },
     {
       "path": "docs/guides/USER_GUIDE.md",
-      "bytes": 54688,
-      "sha256": "2e085f27c916cb2068c574a3689e421a1ecd40e93fc02981ac43c5523e7d71e8",
+      "bytes": 57113,
+      "sha256": "d51ce37b44ffe2aa859cfe35726947c3e1d67b153081a6ebedcf1d08f1265de5",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -2749,8 +2749,8 @@
     },
     {
       "path": "docs/integrations/APP_AUTH_PROTOTYPE.md",
-      "bytes": 2789,
-      "sha256": "d94fe7dd02991d023c087f586b9c84f8d4996463b8aa19d6202880ce2827a91b",
+      "bytes": 5945,
+      "sha256": "9a3fe26f6360f2abd139b559dcc095176af42d4972288aa48b3c7d68966a48cb",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -2760,8 +2760,8 @@
     },
     {
       "path": "docs/integrations/GOOGLE_DRIVE_SETUP.md",
-      "bytes": 4295,
-      "sha256": "7fd0e1e9e9efe6cf73a5978fc8b15d376fe51bef150077292d4ed4960fabbc28",
+      "bytes": 5602,
+      "sha256": "b100cccf504e4d5b949bc5a07a7e2eda215d41a995420a950053cf28d3e66cfa",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -2771,8 +2771,8 @@
     },
     {
       "path": "docs/integrations/ONEDRIVE_SETUP.md",
-      "bytes": 3370,
-      "sha256": "d06edf6b4f9193819954185bebb2566815a465509d826e6ef8d7429448cf2217",
+      "bytes": 7513,
+      "sha256": "708ddbee525e789661d2ba8de343fb22842edb379c0eff8b7a0b85c169948813",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -2953,8 +2953,8 @@
     },
     {
       "path": "docs/reference/ARCHITECTURE.md",
-      "bytes": 77055,
-      "sha256": "78e304ddc21d2c525414c49e5dbaed362fb0ad50a1c02b70562d51f664fcef98",
+      "bytes": 66302,
+      "sha256": "074d39868b2b015b99a1d52b2c5b5504969bc442fe560c328e331640d001ad8a",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -2985,8 +2985,8 @@
     },
     {
       "path": "docs/reference/ONLINE_SEARCH.md",
-      "bytes": 51138,
-      "sha256": "49a1f8ff2ee5a67488ae42ad0d1c5836358da62390ea69a854444cd6a2dd4656",
+      "bytes": 52240,
+      "sha256": "cf5654c3a1c564ca25034b585382c33a3ab80c1ffaf318219679252d8e2dbe9d",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -3039,8 +3039,8 @@
     },
     {
       "path": "PRIVACY_POLICY.md",
-      "bytes": 22820,
-      "sha256": "768f0aef19317322187790a38fffa18240908db32955b7654d62a1c6329f0b04",
+      "bytes": 28128,
+      "sha256": "385a9b3bb315397a380cbbc39b87ebf97fae0a44eae762ecc221cc530964a2d7",
       "version": "current-source",
       "category": "policy-and-release",
       "kind": "guide",
@@ -3050,8 +3050,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 8892,
-      "sha256": "1d6fc00aec386bc9f2f775cfd3626199768645b26571b1f6efb757a2b2aee812",
+      "bytes": 10803,
+      "sha256": "8c14759db2b49ffa36a5a6ece67f3cee7039430c35623c499199b046f6252323",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -3072,8 +3072,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 23621,
-      "sha256": "2a7ffe291040d950eb7b2e872d7d4dcfeab718c8ad6b1cbd93dfb38b25103b86",
+      "bytes": 24937,
+      "sha256": "88a127220d65e0f251e3a7d9b9c3358b4e86528f14f8a62c4a2b4fcbe87bb9b8",
       "version": "current-source",
       "category": "policy-and-release",
       "kind": "guide",

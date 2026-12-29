@@ -91,6 +91,16 @@ class WorkbookLibraryReplaceTest {
         assertEquals("nothing else is left behind", listOf("${entry.fileName}", "library.json"), filesInDir())
     }
 
+    @Test fun aLateSummaryCannotDescribeANewerRevisionOfTheSameEntry() {
+        val entry = seed()
+        val updated = (library.replaceFrom(entry.id, temp(newBytes()), origin()) as ReplaceResult.Replaced).workbook
+        assertNull(library.setSummary(entry.id, 4, 5, 6, expectedSha = entry.sha256))
+        assertNull(library.byId(entry.id)?.sheetCount)
+        assertEquals(2, library.setSummary(entry.id, 2, 3, 4, expectedSha = updated.sha256)?.sheetCount)
+        assertNull(library.setSummary(entry.id, 7, 8, 9, expectedSha = entry.sha256))
+        assertEquals(2, WorkbookLibrary(dir).byId(entry.id)?.sheetCount)
+    }
+
     @Test fun theOldParseCountsAreDroppedBecauseTheyDescribedTheOldBytes() {
         val entry = seed()
         library.setSummary(entry.id, sheets = 3, comments = 7, images = 2)

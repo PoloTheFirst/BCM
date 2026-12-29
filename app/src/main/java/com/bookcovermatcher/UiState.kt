@@ -19,7 +19,7 @@ sealed interface ModelUi {
     data class Ready(val dim: Int, val sizeBytes: Long) : ModelUi
 }
 
-class WorkbookUi(val name: String, val sizeText: String)
+class WorkbookUi(val name: String, val sizeText: String, val savedKey: String? = null)
 
 /** The cover that will be searched for. */
 class TargetUi(val thumbJpeg: ByteArray, val summary: String)
@@ -265,6 +265,7 @@ data class UiState(
     val target: TargetUi? = null,
     /** Display name of the selected image file, e.g. `book_cover.jpg`. Null for a camera capture. */
     val imageName: String? = null,
+    val coverLoading: Boolean = false,
     val busy: BusyUi? = null,
 
     // offline comparison results (Search > Workbook tab)
@@ -284,6 +285,7 @@ data class UiState(
     val libraryOpen: Boolean = false,
     /** Home/Search source picker: choose an already-imported workbook to scan (v2.3.0). */
     val savedPickerOpen: Boolean = false,
+    val launchWorkbookKey: String? = null,
     val libraryBusy: Boolean = false,
     val libraryBytes: Long = 0L,
     val cacheBytes: Long = 0L,
@@ -335,7 +337,7 @@ data class UiState(
     val prompt: PromptUi? = null,
     val toast: ToastUi? = null,
 ) {
-    val isBusy: Boolean get() = busy != null
+    val isBusy: Boolean get() = busy != null || coverLoading
 
     val offlineMatches: List<ResultUi>
         get() = (results as? ResultsUi.Ranked)?.items.orEmpty()

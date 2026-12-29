@@ -19,9 +19,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -35,6 +39,7 @@ import com.bookcovermatcher.MainViewModel
 import com.bookcovermatcher.UiState
 import com.bookcovermatcher.WorkbookRecordController
 import com.bookcovermatcher.WorkbookRecordUi
+import com.bookcovermatcher.core.excel.comments.CatalogueField
 import com.bookcovermatcher.core.excel.comments.CatalogueTable
 import com.bookcovermatcher.core.excel.comments.SheetCells
 
@@ -78,11 +83,11 @@ internal fun WorkbookRecordEditor(vm: MainViewModel) {
             onDismissRequest = controller::keepEditing,
             title = { Text("Review separate copy") },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Save row ${(draft.editRow ?: draft.sheet?.row ?: 0) + 1} on ${draft.sheet?.sheet?.name} in ${draft.copyName}.")
                     if (draft.otherEditedSheets.isNotEmpty())
                         Text("Other unsaved changes will be discarded on ${draft.otherEditedSheets.joinToString()}.")
-                    ExpansionReview(draft, controller)
+                    ExpansionReview(draft, controller::acceptExpansion)
                 }
             },
             confirmButton = {
@@ -182,7 +187,7 @@ private fun ReviewRecordChanges(draft: WorkbookRecordUi, controller: WorkbookRec
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Row ${row + 1} · ${sheet.sheet.name}", style = MaterialTheme.typography.titleMedium)
-                Text("Save as ${draft.copyName}. Your original workbook stays unchanged.")
+                Text("Save as ${draft.copyName}. This saves only a local copy.")
                 if (others.isNotEmpty()) Text(
                     "Other unsaved changes will be discarded on ${others.joinToString()}.",
                     color = MaterialTheme.colorScheme.error,
@@ -203,77 +208,161 @@ private fun ReviewRecordChanges(draft: WorkbookRecordUi, controller: WorkbookRec
 }
 
 @Composable
-private fun ExpansionReview(draft: WorkbookRecordUi, controller: WorkbookRecordController) {
+private fun ReviewCheck(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    hint: String? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleSmall)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun ExpansionReview(draft: WorkbookRecordUi, onChange: ((Boolean) -> Unit)? = null) {
     val cells = draft.includedCells
     if (cells.isEmpty()) return
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
         Column(Modifier.fillMaxWidth().padding(WorkspaceSpacing.card), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
-            Text("Keep existing cells in place", style = MaterialTheme.typography.titleSmall)
+            Text("Keep existing cells in place", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
             Text("BCM found data below the table. It can add your record on row ${requireNotNull(draft.sheet).row + 1} without moving or replacing these cells.")
             cells.forEach { (address, value) -> Text("$address · $value") }
             Text("Existing links stay attached. Sorting, filters and table formulas can include these rows.")
-            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(
-                value = draft.expansionAccepted, role = Role.Checkbox, onValueChange = controller::acceptExpansion,
-            ), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
-                Checkbox(checked = draft.expansionAccepted, onCheckedChange = null)
-                Text("Include these rows in the table", Modifier.weight(1f))
-            }
+            if (onChange != null) ReviewCheck("Include these rows in the table", draft.expansionAccepted, onChange)
         }
     }
 }
 
 @Composable
 private fun ReviewCloudRecord(draft: WorkbookRecordUi, controller: WorkbookRecordController, submit: () -> Unit) {
+    Dialog(
+        onDismissRequest = controller::keepEditing,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
+            WorkbookUpdateReview(draft, controller::keepEditing, controller::acceptExpansion, controller::scanNext, submit)
+        }
+    }
+}
+
+/** Keep the file and worksheet in view while checking long lists of changed or protected cells. */
+@Composable
+internal fun WorkbookUpdateReview(
+    draft: WorkbookRecordUi,
+    keepEditing: () -> Unit,
+    acceptExpansion: (Boolean) -> Unit,
+    scanNext: (Boolean) -> Unit,
+    submit: () -> Unit,
+) {
     val file = draft.linked ?: return
-    val link = file.remote
     val sheet = draft.sheet ?: return
-    val row = (draft.editRow ?: sheet.row) + 1
-    val edit = draft.activeEdit
     val provider = draft.provider ?: return
+    val row = (draft.editRow ?: sheet.row) + 1
+    val action = if (draft.editRow == null) "Add" else "Edit"
+    val rowLabel = "$action row $row · ${sheet.sheet.name}"
     val typography = MaterialTheme.typography
     val colors = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = controller::keepEditing,
-        title = { Text("Update $provider?") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(link?.path?.takeIf { it.isNotBlank() } ?: file.local?.location ?: file.originalName, style = typography.titleMedium)
-                val action = if (edit == null) "Add" else "Edit"
-                Text("$action row $row · ${sheet.sheet.name}", color = colors.primary, style = typography.titleSmall)
-                Text("BCM will replace the linked Excel file and refresh its saved copy.")
-                if (link == null) Text("Android Files will write to the original. Avoid editing it elsewhere until the provider finishes syncing.")
-                if (file.origin == com.bookcovermatcher.data.WorkbookOrigin.ONEDRIVE) {
-                    Text("Microsoft requests read and write access to your files. BCM will update only this workbook.")
+    val scroll = rememberScrollState()
+    var longName by remember(file.originalName) { mutableStateOf(false) }
+    var longRow by remember(rowLabel) { mutableStateOf(false) }
+
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        // In landscape or at a large font scale, let the actions scroll with the details
+        // instead of squeezing the list of changes into an unusable sliver.
+        val pinActions = maxHeight >= 380.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val actions: @Composable () -> Unit = {
+            HorizontalDivider()
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = WorkspaceSpacing.card, vertical = WorkspaceSpacing.content),
+                verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
+            ) {
+                val cells = draft.includedCells
+                if (cells.isNotEmpty()) {
+                    val scope = cells.keys.singleOrNull() ?: "${cells.size} existing cells"
+                    ReviewCheck(
+                        "Include these rows in the table", draft.expansionAccepted, acceptExpansion,
+                        "$scope · Required to update $provider",
+                    )
                 }
-                if (draft.otherEditedSheets.isNotEmpty()) Text(
-                    "Unsaved changes on ${draft.otherEditedSheets.joinToString()} will be discarded.",
-                    color = colors.error,
-                )
-                ExpansionReview(draft, controller)
-                if (edit == null && draft.cover != null) Text("Attach cover at ${SheetCells.cellRef(sheet.row, sheet.coverColumn)}")
-                for (field in sheet.fields) {
-                    val column = field.column
-                    val value = draft.values[column].orEmpty().trim()
-                    if (edit?.changed(column) == false || edit == null && value.isEmpty()) continue
-                    HorizontalDivider()
-                    Text("${field.letter}$row · ${field.label}", style = typography.titleSmall)
-                    if (edit != null) Text(edit.original[column].orEmpty().ifEmpty { "(empty)" }, color = colors.onSurfaceVariant)
-                    Text(value.ifEmpty { "(clear cell)" }, color = colors.primary)
-                }
-                if (edit == null) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = draft.scanNext, onCheckedChange = controller::scanNext)
-                    Column(Modifier.weight(1f)) {
-                        Text("Scan next cover")
-                        if (link != null) Text("Reuse access to this workbook for up to 10 min.", style = typography.bodySmall)
+                WorkspaceActionPair { width ->
+                    Button(
+                        onClick = submit, enabled = draft.expansionReady && !draft.busy && draft.appendProblem == null,
+                        modifier = width, contentPadding = PaddingValues(WorkspaceSpacing.content),
+                    ) { Text("Update $provider", textAlign = TextAlign.Center) }
+                    OutlinedButton(onClick = keepEditing, modifier = width) {
+                        Text("Keep editing", textAlign = TextAlign.Center)
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = submit, enabled = draft.expansionReady, modifier = Modifier.heightIn(min = 50.dp)) { Text("Update $provider") }
-        },
-        dismissButton = { TextButton(onClick = controller::keepEditing) { Text("Keep editing") } },
-    )
+        }
+
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = WorkspaceSpacing.card, vertical = WorkspaceSpacing.content)) {
+                Text("Update $provider?", Modifier.semantics { heading() }, style = typography.titleMedium)
+                Text(file.originalName, style = typography.titleSmall, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, onTextLayout = { longName = it.hasVisualOverflow })
+                Text(rowLabel, color = colors.primary, style = typography.titleSmall, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, onTextLayout = { longRow = it.hasVisualOverflow })
+            }
+            HorizontalDivider()
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(WorkspaceSpacing.card),
+                    verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SavedWorkbookIdentity(file, originalInHeading = !longName)
+                    }
+                    if (longRow) Text(rowLabel)
+                    Text("BCM will replace the entire linked Excel file, including all sheets, and refresh its saved copy.")
+                    if (file.remote == null) Text("Android Files will write to the original. Avoid editing it elsewhere until the provider finishes syncing.")
+                    if (file.origin == com.bookcovermatcher.data.WorkbookOrigin.ONEDRIVE) {
+                        Text("Microsoft requests read and write access to your files. BCM will update only this workbook.")
+                    }
+                    if (draft.otherEditedSheets.isNotEmpty()) Text(
+                        "Unsaved changes on ${draft.otherEditedSheets.joinToString()} will be discarded.",
+                        color = colors.error,
+                    )
+                    ExpansionReview(draft)
+                    val edit = draft.activeEdit
+                    if (edit == null && draft.cover != null) Text("Attach cover at ${SheetCells.cellRef(sheet.row, sheet.coverColumn)}")
+                    for (field in sheet.fields) {
+                        val column = field.column
+                        val value = draft.values[column].orEmpty().trim()
+                        if (edit?.changed(column) == false || edit == null && value.isEmpty()) continue
+                        HorizontalDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.nestedPanel)) {
+                            Text("${field.letter}$row · ${field.label}", style = typography.titleSmall)
+                            if (edit != null) {
+                                Text("Before  ${edit.original[column].orEmpty().ifEmpty { "(empty)" }}", color = colors.onSurfaceVariant)
+                                Text("After  ${edit.revised(column).ifEmpty { "(clear cell)" }}", color = colors.primary)
+                            } else Text(value, color = colors.primary)
+                        }
+                    }
+                    if (edit == null) {
+                        HorizontalDivider()
+                        ReviewCheck(
+                            "Scan next cover", draft.scanNext, scanNext,
+                            if (file.remote != null) "Reuse access to this workbook for up to 10 min." else null,
+                        )
+                    }
+                }
+                if (!pinActions) actions()
+            }
+            if (pinActions) actions()
+        }
+    }
 }
 
 @Composable
@@ -286,7 +375,6 @@ private fun RecordFields(
     val sheet = draft.sheet
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    val values = draft.values
     val row = draft.editRow
     val focus = LocalFocusManager.current
     var choosingRow by rememberSaveable(draft.selected) { mutableStateOf(false) }
@@ -294,9 +382,10 @@ private fun RecordFields(
         controller.selectRow(it)
         choosingRow = false
     }
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    val formHeading: @Composable () -> Unit = {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp),
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -306,17 +395,63 @@ private fun RecordFields(
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            TextButton(onClick = onClose, enabled = !draft.busy || sheet == null) { Text("Cancel") }
+            TextButton(onClick = onClose, enabled = !draft.busy || sheet == null, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel")
+            }
         }
-        val listState = key(draft.selected, row) { androidx.compose.foundation.lazy.rememberLazyListState() }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
-        ) {
-            item {
-                Text(draft.source.displayName, style = typography.titleMedium)
+    }
+    val actions: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
+            (draft.error ?: draft.appendProblem)?.let {
+                Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.error, style = typography.bodyMedium)
+            }
+            draft.progress?.let {
+                Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = typography.bodyMedium)
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            if (sheet != null && !draft.busy && draft.appendProblem == null) {
+                if (draft.provider != null) {
+                    Button(onClick = { focus.clearFocus(); controller.reviewCloud() },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Text("Review ${draft.provider} update", textAlign = TextAlign.Center)
+                    }
+                    TextButton(onClick = { focus.clearFocus(); controller.save() },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(if (row == null) "Save a separate copy" else "Review a separate copy", textAlign = TextAlign.Center)
+                    }
+                } else Button(onClick = { focus.clearFocus(); controller.save() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text(if (row == null) "Save a copy and open" else "Review changes", textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val pinHeading = maxHeight >= 220.dp * scale
+        val pinActions = maxHeight >= 400.dp * scale && WindowInsets.ime.getBottom(LocalDensity.current) == 0
+        Column(Modifier.fillMaxSize()) {
+            if (pinHeading) Box(Modifier.padding(horizontal = WorkspaceSpacing.card)) { formHeading() }
+            RecordFieldList(
+                draft = draft,
+                change = controller::change,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                footer = if (pinActions) null else actions,
+            ) {
+                if (!pinHeading) formHeading()
+                draft.recoveryNotice?.let { message ->
+                    Surface(shape = MaterialTheme.shapes.large, color = colors.errorContainer) {
+                        Column(Modifier.fillMaxWidth().padding(WorkspaceSpacing.card),
+                            verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.nestedPanel)) {
+                            Text("Check the original", Modifier.semantics { heading() }, style = typography.titleMedium)
+                            Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, style = typography.bodyMedium)
+                            Text("Reopen the original before sending another update.", style = typography.bodyMedium)
+                        }
+                    }
+                }
+                val linked = draft.linked
+                if (linked == null) Text(draft.source.displayName, style = typography.titleMedium)
+                else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { SavedWorkbookIdentity(linked) }
                 if (sheet != null) {
                     WorkspaceActionPair { width ->
                         if (row == null) {
@@ -344,112 +479,180 @@ private fun RecordFields(
                         },
                         style = typography.bodyMedium, color = colors.onSurfaceVariant,
                     )
+                    if (row == null) RecordCoverCard(draft, onPick, controller::removePhoto)
+                    if (draft.suggestions.isNotEmpty()) {
+                        FilledTonalButton(
+                            onClick = controller::fillEmpty, enabled = !draft.busy,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        ) { Text("Fill empty fields (${draft.suggestions.size})", textAlign = TextAlign.Center) }
+                    }
                 }
             }
-            if (sheet != null) {
-                if (row == null) item {
-                    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainer) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(WorkspaceSpacing.content),
-                            horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            draft.cover?.let { bytes ->
-                                val image = remember(bytes) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
-                                if (image != null) Image(
-                                    image, "Cover preview", Modifier.size(76.dp, 106.dp), contentScale = ContentScale.Fit,
-                                )
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    if (draft.cover == null) "Optional cover"
-                                    else "Cover note at ${SheetCells.cellRef(sheet.row, sheet.coverColumn)}",
-                                    style = typography.titleSmall,
-                                )
-                                OutlinedButton(onClick = onPick, enabled = !draft.busy, modifier = Modifier.heightIn(min = 48.dp)) {
-                                    Text(if (draft.cover == null) "Choose photo" else "Change photo")
-                                }
-                                if (draft.cover != null) TextButton(onClick = controller::removePhoto, enabled = !draft.busy) {
-                                    Text("Remove cover")
-                                }
-                            }
-                        }
+            if (pinActions) Box(Modifier.padding(horizontal = WorkspaceSpacing.card, vertical = WorkspaceSpacing.content)) {
+                actions()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RecordCoverCard(draft: WorkbookRecordUi, onPick: () -> Unit, onRemove: () -> Unit) {
+    val sheet = draft.sheet ?: return
+    val gap = WorkspaceSpacing.content
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        FlowRow(
+            Modifier.fillMaxWidth().padding(WorkspaceSpacing.card),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            draft.cover?.let { bytes ->
+                val image = remember(bytes) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
+                if (image != null) Image(image, "Cover preview", Modifier.size(76.dp, 106.dp), contentScale = ContentScale.Fit)
+            }
+            Column(
+                Modifier.widthIn(min = 180.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).weight(1f),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                Text(
+                    if (draft.cover == null) "Optional cover"
+                    else "Cover note at ${SheetCells.cellRef(sheet.row, sheet.coverColumn)}",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    OutlinedButton(onClick = onPick, enabled = !draft.busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(if (draft.cover == null) "Choose photo" else "Change photo", textAlign = TextAlign.Center)
+                    }
+                    if (draft.cover != null) TextButton(onClick = onRemove, enabled = !draft.busy,
+                        modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Remove cover", textAlign = TextAlign.Center)
                     }
                 }
-                if (draft.suggestions.isNotEmpty()) item {
-                    FilledTonalButton(onClick = controller::fillEmpty, enabled = !draft.busy) {
-                        Text("Fill empty fields (${draft.suggestions.size})")
-                    }
-                }
-                // Use the workbook's own aliases and absolute column numbers. Moving an input
-                // to the top of the form must never move its value to a different Excel cell.
-                val (calculated, editable) = sheet.fields.partition { it.column in sheet.calculatedColumns }
-                val table = CatalogueTable(sheet.sheet.name, sheet.header, editable, emptyList())
-                val first = listOfNotNull(sheet.title?.takeIf { it in editable }, table.authorField, table.circleField)
-                val fields = (first + editable).distinctBy { it.column }
-                if (row == null && fields.any { it.column in draft.initialValues[draft.selected].orEmpty() }) item {
+            }
+        }
+    }
+}
+
+/** Only column numbers are kept here. The controller owns the complete draft for editing and review. */
+@Composable
+internal fun RecordFieldList(
+    draft: WorkbookRecordUi,
+    change: (Int, String) -> Unit,
+    modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
+    header: @Composable () -> Unit = {},
+) {
+    val sheet = draft.sheet
+    val row = draft.editRow
+    val values = draft.values
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val focus = LocalFocusManager.current
+    val gap = WorkspaceSpacing.content
+    val listState = key(draft.selected, row) { androidx.compose.foundation.lazy.rememberLazyListState() }
+    LaunchedEffect(draft.recoveryNotice) {
+        if (draft.recoveryNotice != null) listState.scrollToItem(0)
+    }
+    val (calculated, fields) = remember(sheet) {
+        if (sheet == null) emptyList<CatalogueField>() to emptyList<CatalogueField>()
+        else {
+            val (formulas, editable) = sheet.fields.partition { it.column in sheet.calculatedColumns }
+            val table = CatalogueTable(sheet.sheet.name, sheet.header, editable, emptyList())
+            val first = listOfNotNull(sheet.title?.takeIf { it in editable }, table.authorField, table.circleField)
+            formulas to (first + editable).distinctBy { it.column }
+        }
+    }
+    // Snapshot blank columns on selection. A live filter would remove the active editor at the first keystroke.
+    var snapshot by rememberSaveable(draft.selected, row) { mutableStateOf<IntArray?>(null) }
+    val columns = remember(snapshot) { snapshot?.toSet() }
+    val title = sheet?.title?.takeIf { it in fields }
+    val missing = fields.count { values[it.column].isNullOrBlank() }
+    val visible = if (columns == null) fields else fields.filter {
+        it == title || it.column in columns || values[it.column].orEmpty().length > 32767
+    }
+    val invalid = if (draft.error == null) null else when {
+        title != null && values[title.column].isNullOrBlank() -> title
+        else -> visible.firstOrNull { values[it.column].orEmpty().length > 32767 }
+    }
+    var focusColumn by remember(draft.selected, row) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(draft.error, invalid) {
+        // The first lazy item holds all preamble controls. The title can be above the current viewport.
+        if (invalid != null) {
+            listState.scrollToItem(1 + visible.indexOf(invalid))
+            focusColumn = invalid.column
+        }
+    }
+
+    LazyColumn(
+        state = listState, modifier = modifier,
+        contentPadding = PaddingValues(horizontal = WorkspaceSpacing.card, vertical = gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        item {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                header()
+                if (row == null && fields.any { it.column in draft.initialValues[draft.selected].orEmpty() }) {
                     Text("Check the suggested values and fill in any missing details.",
                         style = typography.bodyMedium, color = colors.primary)
                 }
-                items(fields, key = { "${draft.selected}-$row-${it.column}" }) { field ->
-                    val required = sheet.title == field
-                    val text = values[field.column].orEmpty()
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { controller.change(field.column, it) },
-                        label = { Text("${field.letter}  ·  ${field.label}" + if (required) " (required)" else "") },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !draft.busy,
-                        maxLines = 5,
-                        isError = text.length > 32767 || (draft.error != null && required && text.isBlank()),
-                        shape = MaterialTheme.shapes.medium,
-                    )
-                }
-                if (calculated.isNotEmpty()) item {
-                    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainer) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(WorkspaceSpacing.card),
-                            verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.nestedPanel),
-                        ) {
-                            Text("Calculated by Excel", Modifier.semantics { heading() }, style = typography.titleSmall)
-                            calculated.forEach { field ->
-                                Text("${field.letter}  ·  ${field.label}",
-                                    style = typography.bodyMedium, color = colors.onSurfaceVariant)
-                            }
-                        }
+                if (fields.size >= 6) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                        FilterChip(
+                            selected = columns == null,
+                            onClick = { focus.clearFocus(); snapshot = null },
+                            label = { Text("All fields") }, enabled = !draft.busy, modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                        FilterChip(
+                            selected = columns != null,
+                            onClick = {
+                                focus.clearFocus()
+                                snapshot = fields.filter { values[it.column].isNullOrBlank() }.map { it.column }.toIntArray()
+                            },
+                            label = { Text("Unfilled ($missing)") }, enabled = !draft.busy && missing > 0,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
                     }
                 }
-                item {
-                    Text(
-                        if (draft.linked != null) "A separate copy stays on this device. Only Update changes the linked workbook."
-                        else "Saved workbooks will contain a new local copy named ${draft.copyName}. Your original file stays unchanged.",
-                        style = typography.bodyMedium, color = colors.onSurfaceVariant,
-                    )
+            }
+        }
+        items(visible, key = { "${draft.selected}-$row-${it.column}" }) { field ->
+            val required = title == field
+            val text = values[field.column].orEmpty()
+            val requester = remember { FocusRequester() }
+            if (focusColumn == field.column) LaunchedEffect(field.column) {
+                requester.requestFocus()
+                focusColumn = null
+            }
+            OutlinedTextField(
+                value = text, onValueChange = { change(field.column, it) },
+                label = { Text("${field.letter}  ·  ${field.label}" + if (required) " (required)" else "") },
+                modifier = Modifier.fillMaxWidth().focusRequester(requester),
+                enabled = !draft.busy, maxLines = 5,
+                isError = text.length > 32767 || field == invalid,
+                shape = MaterialTheme.shapes.medium,
+            )
+        }
+        if (calculated.isNotEmpty()) item {
+            Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainer) {
+                Column(
+                    Modifier.fillMaxWidth().padding(WorkspaceSpacing.card),
+                    verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.nestedPanel),
+                ) {
+                    Text("Calculated by Excel", Modifier.semantics { heading() }, style = typography.titleSmall)
+                    calculated.forEach { field ->
+                        Text("${field.letter}  ·  ${field.label}", style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            (draft.error ?: draft.appendProblem)?.let {
-                Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.error, style = typography.bodyMedium)
-            }
-            draft.progress?.let {
-                Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = typography.bodyMedium)
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            if (sheet != null && !draft.busy && draft.appendProblem == null && draft.provider != null) {
-                Button(onClick = { focus.clearFocus(); controller.reviewCloud() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text("Review ${draft.provider} update")
-                }
-                TextButton(onClick = { focus.clearFocus(); controller.save() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(if (row == null) "Save a separate copy" else "Review a separate copy")
-                }
-            } else if (sheet != null && !draft.busy && draft.appendProblem == null) Button(onClick = { focus.clearFocus(); controller.save() },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text(if (row == null) "Save a copy and open" else "Review changes")
-            }
+        if (sheet != null) item {
+            Text(
+                if (draft.linked != null) "A separate copy stays on this device. Only Update changes the linked workbook."
+                else "Save a copy creates a local file named ${draft.copyName} in Saved workbooks.",
+                style = typography.bodyMedium, color = colors.onSurfaceVariant,
+            )
         }
+        if (footer != null) item { footer() }
     }
 }
 

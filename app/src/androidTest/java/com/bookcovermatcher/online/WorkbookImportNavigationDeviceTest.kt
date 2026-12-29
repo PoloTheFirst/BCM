@@ -120,7 +120,7 @@ class WorkbookImportNavigationDeviceTest {
                     vm.selectTab(AppTab.HOME)
                 }
                 waitUntil { vm.ui.value.model is ModelUi.Ready }
-                screen.onLabel("Android Files") { label ->
+                screen.onLabel("Choose file") { label ->
                     val button = generateSequence(label) { it.parent }.first { SemanticsActions.OnClick in it.config }
                     assertFalse(SemanticsProperties.Disabled in button.config)
                     assertNull(vm.ui.value.workbook)

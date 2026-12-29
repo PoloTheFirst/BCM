@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -91,14 +93,20 @@ internal fun PackagedDocumentReader(
     val scroll = rememberScrollState()
 
     // Read once per document; assets never change while the app runs.
+    val noticeScroll = rememberLazyListState()
     val loaded by produceState<LoadedDocument>(LoadedDocument.Loading, current) {
+        value = LoadedDocument.Loading
         value = withContext(Dispatchers.IO) {
             runCatching {
-                context.assets.open(current.assetPath).bufferedReader().use { it.readText() }
-            }.fold(
-                onSuccess = { LoadedDocument.Ready(Markdown.parse(it)) },
-                onFailure = { LoadedDocument.Failed },
-            )
+                context.assets.open(current.assetPath).bufferedReader().use { reader ->
+                    if (current.assetPath == LicenseDocuments.AUTH.assetPath) {
+                        // Keep the third-party text literal. Compose only the lines in view.
+                        LoadedDocument.Notices(reader.readLines())
+                    } else {
+                        LoadedDocument.Ready(Markdown.parse(reader.readText()))
+                    }
+                }
+            }.getOrElse { LoadedDocument.Failed }
         }
     }
 
@@ -134,9 +142,8 @@ internal fun PackagedDocumentReader(
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 // On short windows, scroll the header with the document so it cannot consume the reading area.
                 val scrollHeader = maxHeight < 360.dp * LocalDensity.current.fontScale
-                Column(
-                    Modifier.fillMaxSize().then(if (scrollHeader) Modifier.verticalScroll(scroll) else Modifier),
-                ) {
+                val document = loaded
+                val header: @Composable () -> Unit = {
                     Header(
                         document = current,
                         fullScreen = fullScreen,
@@ -145,7 +152,31 @@ internal fun PackagedDocumentReader(
                     Spacer(Modifier.height(8.dp))
                     DocumentTabs(documents, current) { currentIndex = documents.indexOf(it) }
                     Spacer(Modifier.height(8.dp))
-                    when (val document = loaded) {
+                }
+                val scrollTogether = scrollHeader && document !is LoadedDocument.Notices
+                Column(Modifier.fillMaxSize().then(if (scrollTogether) Modifier.verticalScroll(scroll) else Modifier)) {
+                    if (!scrollHeader || document !is LoadedDocument.Notices) header()
+                    when (document) {
+                        is LoadedDocument.Notices -> LazyColumn(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            state = noticeScroll,
+                        ) {
+                            if (scrollHeader) item { header() }
+                            items(document.lines.size) { index ->
+                                val line = document.lines[index]
+                                val isHeading = line.startsWith("# ") || line.startsWith("## ")
+                                Text(
+                                    text = if (isHeading) line.substringAfter(' ') else line,
+                                    color = Palette.Text,
+                                    style = when {
+                                        isHeading -> MaterialTheme.typography.titleMedium
+                                        fullScreen -> MaterialTheme.typography.bodyLarge
+                                        else -> MaterialTheme.typography.bodyMedium
+                                    },
+                                    modifier = if (isHeading) Modifier.semantics { heading() } else Modifier,
+                                )
+                            }
+                        }
                         LoadedDocument.Loading -> Text("Reading ${current.title}…", color = Palette.Muted)
                         LoadedDocument.Failed -> Text(
                             "This document could not be read from the APK, so nothing is shown rather than a " +
@@ -185,6 +216,8 @@ private sealed interface LoadedDocument {
     data object Loading : LoadedDocument
 
     data object Failed : LoadedDocument
+
+    data class Notices(val lines: List<String>) : LoadedDocument
 
     data class Ready(val blocks: List<com.bookcovermatcher.core.markdown.MdBlock>) : LoadedDocument
 }

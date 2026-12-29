@@ -3,8 +3,6 @@
 package com.bookcovermatcher.camera
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.os.SystemClock
 import android.util.Size
 import androidx.camera.core.Camera
@@ -13,115 +11,135 @@ import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.view.doOnAttach
+import androidx.core.view.doOnLayout
 import androidx.lifecycle.LifecycleOwner
-import com.bookcovermatcher.core.Config
-import com.bookcovermatcher.core.vision.GuideGeometry
-import com.bookcovermatcher.core.vision.ImageOps
+import com.bookcovermatcher.core.autoscan.AutoScanEngine
+import com.bookcovermatcher.core.autoscan.Boundary
+import com.bookcovermatcher.core.autoscan.Corner
+import com.bookcovermatcher.core.autoscan.CoverAppearance
+import com.bookcovermatcher.core.autoscan.CoverDetector
+import com.bookcovermatcher.core.autoscan.Luma
+import com.bookcovermatcher.core.autoscan.ScanTick
 import com.bookcovermatcher.core.vision.PixelImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeout
 
-/**
- * Receives Auto Scan ticks on the camera's analysis thread.
- * [frame] converts the current camera frame to the guide crop; call it only if the frame is needed
- * (during the cooldown it is skipped, so no work is wasted). It must not be called after `onTick` returns.
- */
+/** Return false when the active screen cannot consume this sample. */
 fun interface AutoScanSink {
-    fun onTick(nowMs: Long, frame: () -> PixelImage?)
+    fun onTick(tick: ScanTick, image: PixelImage?): Boolean
 }
 
 /**
- * CameraX wrapper: live preview plus a throttled analysis stream.
- *
- * Replaces v1's `camera.js` (`getUserMedia` + `grabVideoFrame`). Frames are cropped to the same guide
- * rectangle as in v1 (see [GuideGeometry]); manual captures and Auto Scan ticks both come from the
- * analysis stream, so the picture that is matched is the one that was on screen.
+ * A single CameraX viewport feeds both preview and detection. The color image is decoded only
+ * when the shutter fires, from the same buffer whose corners were just measured.
  */
 class CameraController(context: Context) {
-
     private val appContext = context.applicationContext
     private val analysisExecutor = Executors.newSingleThreadExecutor()
-    private val pendingManual = AtomicReference<CompletableDeferred<PixelImage>?>(null)
-
-    /** Aspect (width / height) of the on-screen viewfinder; set by the UI so the crop matches what is shown. */
-    @Volatile var viewAspect: Float = 0.75f
-
+    private val pending = AtomicReference<CompletableDeferred<PixelImage>?>(null)
+    private val outline = MutableStateFlow<Boundary?>(null)
+    internal val edges = outline.asStateFlow()
     @Volatile var autoSink: AutoScanSink? = null
-    @Volatile var autoIntervalMs: Long = 400L
+    @Volatile var fullFrame: Boolean = false
+    @Volatile private var session = 0L
 
-    private var lastAutoTickAt = 0L          // analysis thread only
     private var provider: ProcessCameraProvider? = null
+    private var preview: Preview? = null
+    private var analysis: ImageAnalysis? = null
     private var camera: Camera? = null
     private var previewView: PreviewView? = null
 
-    private val analyzer = ImageAnalysis.Analyzer { image ->
-        try {
-            handleFrame(image)
-        } catch (t: Throwable) {
-            pendingManual.getAndSet(null)?.completeExceptionally(t)
-        } finally {
-            image.close()
-        }
-    }
+    // Accessed exclusively by analysisExecutor. Keep the most recent print across rebinds.
+    private val shutter = AutoScanEngine()
+    private var lastAnalysis = 0L
+    private var prior: Boundary? = null
 
-    // ---------- lifecycle ----------
-
-    /** Binds preview + analysis to [owner]; CameraX pauses and resumes them with the lifecycle. */
     fun start(owner: LifecycleOwner, view: PreviewView, onLive: () -> Unit, onError: (String) -> Unit) {
+        stop()
+        val current = session
         previewView = view
         val future = ProcessCameraProvider.getInstance(appContext)
         future.addListener({
-            try {
-                val p = future.get()
-                provider = p
-                val selector = when {
-                    p.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
-                    p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
-                    else -> null
+            if (current != session) return@addListener
+            view.doOnAttach {
+                view.doOnLayout {
+                    if (current != session) return@doOnLayout
+                    try {
+                        val p = future.get()
+                        provider = p
+                        val front = !p.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
+                        val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                        check(p.hasCamera(selector)) { "No camera found on this device." }
+                        val resolution = ResolutionSelector.Builder()
+                            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                            .setResolutionStrategy(ResolutionStrategy(
+                                Size(1600, 1200), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                            ))
+                            .build()
+                        val rotation = view.display.rotation
+                        val live = Preview.Builder().setResolutionSelector(resolution).setTargetRotation(rotation).build()
+                        live.setSurfaceProvider(view.surfaceProvider)
+                        val frames = ImageAnalysis.Builder()
+                            .setTargetRotation(rotation)
+                            .setResolutionSelector(resolution)
+                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .build()
+                        frames.setAnalyzer(analysisExecutor) { image ->
+                            try {
+                                if (current == session) handleFrame(image, current, front)
+                            } catch (e: Exception) {
+                                if (current == session) {
+                                    pending.get()?.completeExceptionally(e)
+                                    outline.value = null
+                                    shutter.interrupt()
+                                }
+                            } finally {
+                                image.close()
+                            }
+                        }
+                        val group = UseCaseGroup.Builder()
+                            .setViewPort(checkNotNull(view.viewPort) { NOT_READY })
+                            .addUseCase(live).addUseCase(frames).build()
+                        preview = live
+                        analysis = frames
+                        camera = p.bindToLifecycle(owner, selector, group)
+                        onLive()
+                    } catch (e: Exception) {
+                        stop()
+                        onError(e.message ?: e.javaClass.simpleName)
+                    }
                 }
-                if (selector == null) {
-                    onError("No camera found on this device.")
-                } else {
-                    val resolution = ResolutionSelector.Builder()
-                        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-                        .setResolutionStrategy(
-                            ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
-                        )
-                        .build()
-                    val preview = Preview.Builder().setResolutionSelector(resolution).build()
-                    preview.setSurfaceProvider(view.surfaceProvider)
-                    val analysis = ImageAnalysis.Builder()
-                        .setResolutionSelector(resolution)
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                        .build()
-                    analysis.setAnalyzer(analysisExecutor, analyzer)
-
-                    p.unbindAll()
-                    camera = p.bindToLifecycle(owner, selector, preview, analysis)
-                    onLive()
-                }
-            } catch (e: Exception) {
-                onError(e.message ?: e.javaClass.simpleName)
             }
         }, ContextCompat.getMainExecutor(appContext))
     }
 
     fun stop() {
-        pendingManual.getAndSet(null)?.cancel()
-        provider?.unbindAll()
+        session++
+        pending.getAndSet(null)?.cancel()
+        analysis?.clearAnalyzer()
+        provider?.unbind(*listOfNotNull(preview, analysis).toTypedArray())
+        preview = null
+        analysis = null
         camera = null
+        previewView = null
+        outline.value = null
+        if (!analysisExecutor.isShutdown) analysisExecutor.execute {
+            shutter.interrupt()
+            prior = null
+        }
     }
 
     fun shutdown() {
@@ -129,91 +147,78 @@ class CameraController(context: Context) {
         analysisExecutor.shutdown()
     }
 
-    /** Tap-to-focus; [x], [y] are in the preview view's pixel coordinates. */
     fun focusAt(x: Float, y: Float) {
         val view = previewView ?: return
         val cam = camera ?: return
         try {
             val point = view.meteringPointFactory.createPoint(x, y)
             cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
-        } catch (e: Exception) {
-            // focusing is best effort
+        } catch (_: Exception) {
+            // Devices without touch focus can still use the shutter.
         }
     }
 
-    // ---------- frames ----------
-
-    /** Waits for the next camera frame and returns its guide crop (v1: `grabVideoFrame`). */
-    suspend fun grabGuideFrame(timeoutMs: Long = 2500L): PixelImage {
-        if (camera == null) throw IllegalStateException(NOT_READY)
+    suspend fun captureCover(timeoutMs: Long = 2500L): PixelImage {
+        check(camera != null) { NOT_READY }
         val request = CompletableDeferred<PixelImage>()
-        pendingManual.set(request)
+        check(pending.compareAndSet(null, request)) { "Finishing the previous cover." }
         try {
             return withTimeout(timeoutMs) { request.await() }
-        } catch (e: TimeoutCancellationException) {
+        } catch (_: TimeoutCancellationException) {
             throw IllegalStateException(NOT_READY)
         } finally {
-            pendingManual.compareAndSet(request, null)
+            request.cancel()
+            pending.compareAndSet(request, null)
         }
     }
 
-    private fun handleFrame(image: ImageProxy) {
-        val manual = pendingManual.getAndSet(null)
+    private fun handleFrame(image: ImageProxy, current: Long, front: Boolean) {
+        val manual = pending.get()?.takeIf { it.isActive }
         val now = SystemClock.elapsedRealtime()
-        val sink = autoSink
-        val autoDue = sink != null && now - lastAutoTickAt >= autoIntervalMs
-        if (manual == null && !autoDue) return
+        if (manual == null && now - lastAnalysis < 140) return
+        lastAnalysis = now
+        val crop = image.cropRect
+        val rotation = image.imageInfo.rotationDegrees
+        val y = image.planes.first()
+        val luma = Luma.camera(y.buffer, y.rowStride, y.pixelStride,
+            crop.left, crop.top, crop.width(), crop.height(), rotation)
+        val raw = CoverDetector(luma).detect()
+        val print = raw?.let { CoverAppearance.read(luma, it) }
+        if (current != session) return
+        // Two successive detections must agree before drawing a guide. A stale overlay never crops.
+        val confirmed = raw?.takeIf { (prior?.movement(it) ?: 1f) < .055f }
+        prior = raw
+        outline.value = if (front) confirmed?.let { b ->
+            Boundary(b.points.map { Corner(1 - it.x, it.y) })
+        } else confirmed
 
-        var cached: PixelImage? = null
-        var failure: Throwable? = null
-        val provide: () -> PixelImage? = {
-            if (cached == null && failure == null) {
-                try {
-                    cached = guideCrop(image)
-                } catch (t: Throwable) {
-                    failure = t
-                }
+        fun capture(boundary: Boundary): PixelImage {
+            val bitmap = image.toBitmap()
+            return try {
+                bitmap.straighten(crop, rotation, boundary)
+            } finally {
+                bitmap.recycle()
             }
-            cached
         }
-
         if (manual != null) {
-            val img = provide()
-            if (img != null) manual.complete(img)
-            else manual.completeExceptionally(failure ?: IllegalStateException(NOT_READY))
+            val boundary = if (fullFrame) Boundary.FULL else confirmed ?: Boundary.FULL
+            val result = capture(boundary)
+            if (current == session && manual.complete(result)) shutter.captured(now, print)
+            return
         }
-        if (autoDue && sink != null) {
-            lastAutoTickAt = now
-            sink.onTick(now, provide)
-        }
-    }
 
-    private fun guideCrop(image: ImageProxy): PixelImage {
-        val raw = image.toBitmap()
-        var upright = raw
-        try {
-            val rotation = image.imageInfo.rotationDegrees
-            if (rotation != 0) {
-                val m = Matrix()
-                m.postRotate(rotation.toFloat())
-                upright = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
-            }
-            val g = GuideGeometry.guideRect(upright.width, upright.height, viewAspect)
-            val px = IntArray(g.w * g.h)
-            upright.getPixels(px, 0, g.w, g.x, g.y, g.w, g.h)
-            return limitSize(PixelImage(px, g.w, g.h))
-        } finally {
-            if (upright !== raw) upright.recycle()
-            raw.recycle()
+        val sink = autoSink
+        if (sink == null || SystemClock.elapsedRealtime() - now > 300) {
+            shutter.interrupt()
+            return
         }
-    }
-
-    private fun limitSize(img: PixelImage): PixelImage {
-        val s = GuideGeometry.downscale(img.width, img.height, Config.MAX_IMAGE_DECODE)
-        if (s >= 1f) return img
-        val w = max(1, (img.width * s).roundToInt())
-        val h = max(1, (img.height * s).roundToInt())
-        return PixelImage(ImageOps.areaResizeArgb(img.argb, img.width, img.height, w, h), w, h)
+        val tick = shutter.step(now, raw, print, luma.mean)
+        val result = if (tick.capture) capture(checkNotNull(raw)) else null
+        if (current != session || autoSink !== sink || pending.get() != null || !sink.onTick(tick, result)) {
+            shutter.interrupt()
+        } else if (result != null) {
+            shutter.captured(SystemClock.elapsedRealtime(), print)
+        }
     }
 
     companion object {

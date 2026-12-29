@@ -44,6 +44,7 @@ class CatalogueAppendTest {
     private fun fixture(
         after: String = occupied, extra: String = "", note: String = "B2", secondTable: Boolean = false,
         reservation: Reservation? = null, tableEnd: Int = 127,
+        rewrite: (String) -> String = { it },
     ): File {
         val header = headings.mapIndexed { i, label -> text(SheetCells.cellRef(0, i), label) }.joinToString("")
         val columns = headings.mapIndexed { i, label ->
@@ -103,7 +104,10 @@ class CatalogueAppendTest {
             ZipOutputStream(file.outputStream()).use { archive ->
                 for (name in book.entryNames) {
                     archive.putNextEntry(ZipEntry(name))
-                    archive.write(requireNotNull(book.read(name)))
+                    val bytes = requireNotNull(book.read(name))
+                    if (name.endsWith(".xml") || name.endsWith(".rels") || name.endsWith(".vml")) {
+                        archive.write(rewrite(bytes.toString(Charsets.UTF_8)).toByteArray())
+                    } else archive.write(bytes)
                     archive.closeEntry()
                 }
             }
@@ -167,12 +171,17 @@ class CatalogueAppendTest {
         assertEquals(128, target.row)
         assertEquals(setOf("B128"), target.includedCovers)
         assertTrue(target.includedCells.isEmpty())
+        WorkbookRecordWriter.preflight(source, before, target, null, values, TestWorkbooks.JPEG)
+        assertEquals(before, sha(source))
         val out = temp.newFile()
         assertThrows(RecordIssue::class.java) {
             WorkbookRecordWriter.append(source, before, out, target, values, TestWorkbooks.JPEG)
         }
         for (forged in listOf(target.copy(includedCovers = emptySet()), target.copy(includedCovers = setOf("C128")),
             target.copy(row = 127), target.copy(includedCells = mapOf("B128" to "invented")))) {
+            assertThrows(RecordIssue::class.java) {
+                WorkbookRecordWriter.preflight(source, before, forged, null, values, TestWorkbooks.JPEG)
+            }
             assertThrows(RecordIssue::class.java) {
                 WorkbookRecordWriter.append(source, before, out, forged, values, TestWorkbooks.JPEG, includeExisting = true)
             }
@@ -254,6 +263,61 @@ class CatalogueAppendTest {
             assertEquals(0L, out.length())
             assertEquals(before, sha(source))
         }
+    }
+
+    @Test fun aFallbackOrAmbiguousCoverColumnCannotAuthorizeAnExistingNote() {
+        val cases = listOf(
+            fixture("", reservation = Reservation(cell = "A128")) { it.replace("ブック名", "Other") },
+            fixture("", reservation = Reservation()) { it.replace("ブック名", "Subtitle") },
+            fixture("", reservation = Reservation()) { it.replace("作者", "Title") },
+            fixture("", reservation = Reservation()) { it.replace("ブック名", "Cover").replace("作者", "Image") },
+            fixture("", reservation = Reservation(cell = "E128")) { it.replace("出版年", "Cover") },
+        )
+        for ((i, source) in cases.withIndex()) {
+            assertNotNull("Unsafe heading $i", WorkbookRecordWriter.inspect(source).single().appendProblem)
+        }
+    }
+
+    @Test fun aPartialOrAmbiguousDrawingCannotReserveARowEvenWithApproval() {
+        val cases = listOf(
+            """<legacyDrawing r:id="rId2"/>""" to "",
+            """<legacyDrawing r:id="rId2"/>""" to """<legacyDrawing r:id="rId1"/>""",
+            """Id="rId1" Type="$R_NS/comments"""" to """Id="rId2" Type="$R_NS/comments"""",
+            "<text><t/></text>" to "",
+            "<text><t/></text>" to "<text>Keep this</text>",
+            "<text><t/></text>" to "<text><t/></text><text><t/></text>",
+            "<text><t/></text>" to "<text><t/><t/></text>",
+            """authorId="0"""" to """authorId="9"""",
+            "_x0000_s1026" to "_x0000_s1025",
+            "<x:Row>127" to "<x:Row>8</x:Row><x:Row>127",
+            """<v:fill type="frame" o:relid="oldImage"/>""" to """<v:fill type="frame"/>""",
+            """o:relid="oldImage"""" to """o:relid=""""",
+            """o:relid="oldImage"""" to """o:relid="oldImage"/><v:fill o:relid="oldImage"""",
+            "</xml>" to "",
+        )
+        for ((from, to) in cases) {
+            val source = fixture("", reservation = Reservation()) { it.replace(from, to) }
+            val target = WorkbookRecordWriter.inspect(source).single()
+            assertNotNull("Unsafe replacement $from → $to", target.appendProblem)
+            val out = temp.newFile()
+            assertThrows(RecordIssue::class.java) {
+                WorkbookRecordWriter.append(source, sha(source), out, target, values, null, includeExisting = true)
+            }
+            assertEquals(0L, out.length())
+        }
+    }
+
+    @Test fun anEmptyRichTextNoteWithAPlainColourKeepsItsAddress() {
+        val source = fixture("", reservation = Reservation()) {
+            it.replace("<text><t/></text>", """<text><r><rPr><sz val="9"/></rPr><t/></r></text>""")
+                .replace("""<v:fill type="frame" o:relid="oldImage"/>""", """<v:fill color2="ivory"/>""")
+        }
+        val target = WorkbookRecordWriter.inspect(source).single()
+        assertNull(target.appendProblem)
+        assertEquals(setOf("B128"), target.includedCovers)
+        val out = temp.newFile()
+        WorkbookRecordWriter.append(source, sha(source), out, target, values, TestWorkbooks.JPEG, includeExisting = true)
+        assertEquals("New book", WorkbookRecordWriter.inspect(out).single().existingValues(128)[1])
     }
 
     @Test fun aLaterPictureDoesNotCauseAnAppendToSkipABlankGap() {

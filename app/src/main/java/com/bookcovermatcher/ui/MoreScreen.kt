@@ -40,6 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import com.bookcovermatcher.core.author.AuthorArtwork
+import com.bookcovermatcher.data.author.AuthorImageDecoder
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -82,23 +86,16 @@ fun MoreScreen(ui: UiState, vm: MainViewModel, onOpenUrl: (String) -> Unit) {
         Spacer(Modifier.height(12.dp))
 
         DisplayButton()
+        WorkspacePicker()
         Spacer(Modifier.height(12.dp))
 
         Panel("Online search settings") {
             SettingSwitch(
                 title = "Use online services",
-                subtitle = if (DistributionEdition.catalogueEnabled) "Off by default. Uses the selected OCR engine and catalogue providers." else "PaddleOCR runs on device. Choosing Chrome Lens sends covers to Google for text recognition.",
+                subtitle = if (DistributionEdition.catalogueEnabled) "Enable source and catalogue searches. Each transfer needs a separate action." else "PaddleOCR runs on device. Choosing Chrome Lens sends covers to Google for text recognition.",
                 checked = ui.online.enabled,
                 onChange = vm.online::setEnabled,
             )
-            if (DistributionEdition.catalogueEnabled) {
-            SettingSwitch(
-                title = "Search after reading the cover",
-                subtitle = "When off, the recognised text is shown and you press Search yourself.",
-                checked = ui.online.autoSearch,
-                onChange = vm.online::setAutoSearch,
-            )
-            }
             Spacer(Modifier.height(8.dp))
             Text("Chrome Lens languages", style = MaterialTheme.typography.titleSmall)
             if (ui.online.ocrEngine != OcrEngineChoice.CHROME_LENS.id) {
@@ -253,10 +250,29 @@ private fun PanelsAuthor(ui: UiState, onOpenUrl: (String) -> Unit) {
     }
     val markdown = ui.author.markdown.ifBlank { bundled.orEmpty() }
     val blocks = remember(markdown) { if (markdown.isBlank()) null else Markdown.parse(markdown) }
-    val pictures = remember(ui.author.images) {
-        ui.author.images.mapValues { (_, image) ->
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val density = LocalDensity.current.density
+    // Decode only while the page is composed. A fresh install has no network cache.
+    val localPictures by produceState<Map<String, MarkdownImage>>(emptyMap(), blocks, dark, density) {
+        value = withContext(Dispatchers.IO) {
+            val pictures = mutableMapOf<String, MarkdownImage>()
+            blocks.orEmpty().filterIsInstance<MdBlock.Image>().forEach { block ->
+                val path = AuthorArtwork.asset(block.url, dark) ?: return@forEach
+                val image = runCatching {
+                    val bytes = context.assets.open(path).use { it.readBytes() }
+                    AuthorImageDecoder.decode(bytes, density = density)
+                }.getOrNull() ?: return@forEach
+                pictures[block.url] = MarkdownImage(image.bitmap.asImageBitmap(), image.aspectRatio, image.animation)
+            }
+            pictures
+        }
+    }
+    val pictures = remember(localPictures, ui.author.images, dark) {
+        val refreshed = ui.author.images.mapValues { (_, image) ->
             MarkdownImage(image.bitmap, image.aspectRatio, image.animation)
         }
+        // The background refresh selects the dark source. Keep the matching light artwork on Parchment.
+        localPictures + refreshed.filterKeys { dark || it !in AuthorArtwork.badges || it !in localPictures }
     }
 
     Panel("Author") {
@@ -335,7 +351,7 @@ private fun PanelsAuthor(ui: UiState, onOpenUrl: (String) -> Unit) {
             colors = Palette.AccentGradient,
             contentColor = Palette.OnAccent2,
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            minHeight = 42.dp,
+            minHeight = 48.dp,
         ) { ButtonLabel("Visit GitHub Profile", Palette.OnAccent2, 12.5f) }
 
         Text(

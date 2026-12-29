@@ -2,12 +2,15 @@
 package com.bookcovermatcher.data
 
 import com.bookcovermatcher.WorkbookRecordUi
+import com.bookcovermatcher.core.TestWorkbooks
 import com.bookcovermatcher.core.excel.RecordIssue
 import com.bookcovermatcher.core.excel.RecordSheet
 import com.bookcovermatcher.core.excel.comments.*
 import com.bookcovermatcher.core.remote.AccessToken
 import com.bookcovermatcher.data.googledrive.SelectedDriveFile
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -18,12 +21,143 @@ class CloudRecordSyncTest {
     @get:Rule val temp = TemporaryFolder()
     private val token = AccessToken.of("synthetic")
     private val library by lazy { WorkbookLibrary(temp.newFolder()) }
-    private val revised by lazy { temp.newFile("record.tmp").apply { writeBytes("PK\u0003\u0004new".toByteArray()) } }
+    private val revised by lazy { temp.newFile("record.tmp").apply { writeBytes(TestWorkbooks.xlsxBytes("Revised")) } }
 
     private fun original(origin: WorkbookOrigin): SavedWorkbook {
-        val added = library.saveRecordCopy("PK\u0003\u0004old".byteInputStream(), "Books.xlsx") as ImportResult.Added
+        val added = library.saveRecordCopy(TestWorkbooks.xlsxBytes("Old").inputStream(), "Books.xlsx") as ImportResult.Added
         val account = if (origin == WorkbookOrigin.ONEDRIVE) "microsoft:account" else SelectedDriveFile.GRANT_KEY
         return library.setRemote(added.workbook.id, RemoteOrigin("abc", accountKey = account), origin)!!
+    }
+
+    private suspend fun recover(sync: CloudRecordSync, entry: SavedWorkbook): RecordRecovery = try {
+        sync.update(entry, revised, token) { true }
+        throw AssertionError("An unconfirmed update must not report success")
+    } catch (issue: RecordRecovery) { issue }
+
+    @Test fun oneDriveBackgroundCheckDoesNotInvalidateAnOpenForm() = runBlocking {
+        val source = original(WorkbookOrigin.ONEDRIVE)
+        val link = source.remote!!
+        library.setRemote(source.id, link.copy(checkedAt = 1200))
+        val sync = CloudRecordSync(library) { _, _, _, _, current ->
+            library.setRemote(source.id, link.copy(checkedAt = 1400))
+            assertTrue(current())
+            CloudRecordResult.Written(link.copy(eTag = "new"))
+        }
+        val updated = sync.update(source, revised, token) { true }
+        assertEquals("new", updated.remote?.eTag)
+        assertArrayEquals(revised.readBytes(), library.fileOf(updated).readBytes())
+    }
+
+    @Test fun checkTimestampToleranceDoesNotRelaxRevisionChecks() = runBlocking {
+        val source = original(WorkbookOrigin.ONEDRIVE)
+        val changed = source.remote!!.copy(checkedAt = 1200, eTag = "other")
+        library.setRemote(source.id, changed)
+        val sync = CloudRecordSync(library) { _, _, _, _, _ -> error("Upload should not start") }
+        try {
+            sync.update(source, revised, token) { true }
+            fail("Revision changed")
+        } catch (issue: RecordIssue) {
+            assertFalse(issue is RecordRecovery)
+        }
+        assertEquals(changed, library.byId(source.id)?.remote)
+    }
+
+    @Test fun uncertainUpdatesKeepOneIndependentVerifiedRevisionWithoutRebindingOrShadowing() = runBlocking {
+        val source = original(WorkbookOrigin.GOOGLE_DRIVE)
+        val existing = (library.saveRecordCopy(TestWorkbooks.xlsxBytes("Other").inputStream(),
+            "Recovered revision.xlsx") as ImportResult.Added).workbook
+        val duplicate = (library.saveRecordCopy(revised.inputStream(), "Different cloud file.xlsx") as ImportResult.Added).workbook
+        val linked = library.setRemote(duplicate.id, source.remote!!.copy(itemId = "another"), source.origin)!!
+        val originalBytes = library.fileOf(source).readBytes()
+        var calls = 0
+        val sync = CloudRecordSync(library) { _, _, _, _, _ ->
+            calls++
+            CloudRecordResult.Failed("Unverified", mayHaveWritten = true)
+        }
+        val first = recover(sync, source)
+        assertEquals(1, calls)
+        val copy = requireNotNull(library.byId(requireNotNull(first.recoveryId)))
+        assertEquals("Recovered revision 2.xlsx", copy.displayName)
+        assertTrue(first.message.orEmpty().contains(copy.displayName))
+        assertEquals(WorkbookOrigin.LOCAL, copy.origin)
+        assertNull(copy.remote)
+        assertNull(copy.local)
+        assertFalse(copy.pinned)
+        assertArrayEquals(revised.readBytes(), library.fileOf(copy).readBytes())
+        assertEquals(first.recoveryId, recover(sync, source).recoveryId)
+        assertEquals(2, calls)
+        assertEquals(setOf(existing, linked, source, copy), library.list().toSet())
+        assertArrayEquals(originalBytes, library.fileOf(source).readBytes())
+    }
+
+    @Test fun aDefiniteRejectionKeepsOnlyTheOriginalAndTheDraft() = runBlocking {
+        val source = original(WorkbookOrigin.ONEDRIVE)
+        val sync = CloudRecordSync(library) { _, _, _, _, _ -> CloudRecordResult.Failed("Conflict") }
+        try {
+            sync.update(source, revised, token) { true }
+            fail("Expected conflict")
+        } catch (issue: RecordIssue) {
+            assertFalse(issue is RecordRecovery)
+            assertEquals("Conflict", issue.message)
+        }
+        assertEquals(listOf(source), library.list())
+    }
+
+    @Test fun anAcceptedWriteWithAChangedLinkNeverInstallsOverTheNewBinding() = runBlocking {
+        val source = original(WorkbookOrigin.ONEDRIVE)
+        val moved = source.remote!!.copy(itemId = "moved")
+        val originalBytes = library.fileOf(source).readBytes()
+        val sync = CloudRecordSync(library) { _, _, _, _, _ ->
+            library.setRemote(source.id, moved, source.origin)
+            CloudRecordResult.Written(source.remote.copy(eTag = "fresh"))
+        }
+        val issue = recover(sync, source)
+        assertNotNull(issue.recoveryId)
+        assertEquals(moved, library.byId(source.id)?.remote)
+        assertArrayEquals(originalBytes, library.fileOf(source).readBytes())
+        assertArrayEquals(revised.readBytes(), library.fileOf(library.byId(issue.recoveryId!!)!!).readBytes())
+    }
+
+    @Test fun aDifferentTemporaryFileCannotReplaceTheSourceOrBecomeARecoveryCopy() = runBlocking {
+        val source = original(WorkbookOrigin.GOOGLE_DRIVE)
+        val originalBytes = library.fileOf(source).readBytes()
+        val sync = CloudRecordSync(library) { _, _, file, _, _ ->
+            file.writeBytes(TestWorkbooks.xlsxBytes("Different"))
+            CloudRecordResult.Written(source.remote!!.copy(eTag = "fresh"))
+        }
+        val issue = recover(sync, source)
+        assertNull(issue.recoveryId)
+        assertTrue(issue.message.orEmpty().contains("separate copy"))
+        assertEquals(listOf(source), library.list())
+        assertArrayEquals(originalBytes, library.fileOf(source).readBytes())
+    }
+
+    @Test fun simultaneousSubmissionsForTheSameItemAreNotQueuedOrRepeated() = runBlocking {
+        val source = original(WorkbookOrigin.ONEDRIVE)
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var calls = 0
+        val first = CloudRecordSync(library) { _, _, _, _, _ ->
+            calls++
+            started.complete(Unit)
+            release.await()
+            CloudRecordResult.Written(source.remote!!.copy(eTag = "fresh"))
+        }
+        val second = CloudRecordSync(library) { _, _, _, _, _ ->
+            throw AssertionError("The second request reached the provider")
+        }
+        val pending = async { first.update(source, revised, token) { true } }
+        started.await()
+        try {
+            second.update(source, revised, token) { true }
+            fail("Expected a concurrent submission to be rejected")
+        } catch (issue: RecordIssue) {
+            assertTrue(issue.message.orEmpty().contains("already in progress"))
+        } finally {
+            release.complete(Unit)
+        }
+        assertEquals(source.id, pending.await().id)
+        assertEquals(1, calls)
     }
 
     @Test fun validatedReceiptsKeepTheSameBindingForTheNextScan() = runBlocking {

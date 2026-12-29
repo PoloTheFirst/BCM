@@ -26,7 +26,7 @@ object AuthorProfile {
     const val README_RAW_URL = "https://raw.githubusercontent.com/PoloTheFirst/PoloTheFirst/main/README.md"
 
     /** When the bundled README snapshot was retrieved (UTC date). */
-    const val README_RETRIEVED = "2026-11-09"
+    const val README_RETRIEVED = "2026-12-27"
 
     /** Where the snapshot lives inside the APK. */
     const val README_ASSET = "author/README.md"

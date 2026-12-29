@@ -7,17 +7,21 @@ import android.content.Context
 import com.bookcovermatcher.core.remote.AccessToken
 import com.bookcovermatcher.core.remote.TokenResult
 import com.bookcovermatcher.data.DocumentRecordSync
+import com.bookcovermatcher.data.RecordRecovery
 import com.bookcovermatcher.data.CloudRecordSync
 import com.bookcovermatcher.data.WorkbookOrigin
 import com.bookcovermatcher.data.auth.BrowserAuthSessions
 import com.bookcovermatcher.data.canUpdateCloud
+import com.bookcovermatcher.data.launchKey
 import android.net.Uri
 import com.bookcovermatcher.core.Config
 import com.bookcovermatcher.core.excel.RecordIssue
 import com.bookcovermatcher.core.excel.RecordSheet
 import com.bookcovermatcher.core.excel.WorkbookRecordWriter
 import com.bookcovermatcher.data.ImportResult
+import com.bookcovermatcher.data.NextRecordSheet
 import com.bookcovermatcher.data.SavedWorkbook
+import com.bookcovermatcher.data.matchesCopy
 import com.bookcovermatcher.data.StagedWorkbook
 import com.bookcovermatcher.data.WorkbookLibrary
 import com.bookcovermatcher.vision.AndroidImageCodec
@@ -59,6 +63,7 @@ internal data class WorkbookRecordUi(
     val cover: ByteArray?,
     val progress: String? = "Reading worksheet headings…",
     val error: String? = null,
+    val recoveryNotice: String? = null,
     val edited: Boolean = false,
 ) {
     val sheet get() = sheets.getOrNull(selected)
@@ -95,6 +100,13 @@ internal data class WorkbookRecordUi(
         }
     }
 
+    /** Preserve all input but never retry a potentially committed update from this draft. */
+    fun afterUnconfirmedUpdate(message: String) = copy(
+        linked = null, progress = null, cloudReview = false, expansionAccepted = false,
+        confirmSingleSheet = false, reviewing = false, scanNext = false, edited = true,
+        error = null, recoveryNotice = message,
+    )
+
     fun chooseRow(row: Int): WorkbookRecordUi {
         val target = sheet ?: throw RecordIssue("This worksheet cannot be edited.")
         val key = selected to row
@@ -109,6 +121,7 @@ internal class WorkbookRecordController(
     private val context: Context,
     private val scope: CoroutineScope,
     private val library: WorkbookLibrary,
+    private val onUnconfirmed: () -> Unit = {},
     private val onSaved: (SavedWorkbook, RecordSheet, String, Boolean) -> Unit,
 ) {
     private val state = MutableStateFlow<WorkbookRecordUi?>(null)
@@ -127,6 +140,8 @@ internal class WorkbookRecordController(
         identifier: String? = null,
         price: String? = null,
         publisher: String? = null,
+        isbns: List<String> = emptyList(),
+        nextSheet: NextRecordSheet? = null,
     ) {
         if (state.value != null) return
         val initial = WorkbookRecordUi(source, "", cover = photo, editRow = editRow)
@@ -137,6 +152,9 @@ internal class WorkbookRecordController(
                     val candidate = source.entryId?.let(library::byId)?.takeIf {
                         it.sha256 == source.sha256 && (it.canUpdateCloud() || DocumentRecordSync(context, library).supported(it))
                     }
+                    if (nextSheet != null && (candidate == null || nextSheet.resolve(candidate) == null ||
+                            library.fileOf(candidate) != source.file || !candidate.matchesCopy(source.file)))
+                        throw RecordIssue("The saved workbook changed. Reopen it before adding the next record.")
                     val sheets = WorkbookRecordWriter.inspect(source.file)
                     val ext = if (format.equals("xlsm", true)) "xlsm" else "xlsx"
                     val stem = source.displayName.substringBeforeLast('.').trim()
@@ -144,11 +162,15 @@ internal class WorkbookRecordController(
                     val names = library.list().map { it.displayName }.toSet() + source.displayName
                     Triple(sheets, generateSequence(1) { it + 1 }.map { "$stem · copy $it.$ext" }.first { it !in names }, candidate)
                 }
-                val drafts = sheets.indices.associateWith { sheets[it].initialValues(title, author, circle, url, identifier, price, publisher) }
+                val drafts = sheets.indices.associateWith {
+                    sheets[it].initialValues(title, author, circle, url, identifier, price, publisher, isbns)
+                }
                 // The viewer's “all sheets” filter is unambiguous only for a single editable sheet.
-                val index = if (selectedSheet == null && sheets.size == 1) 0
-                    else sheets.indexOfFirst { it.sheet.name == selectedSheet }
-                if (editRow != null && index < 0) throw RecordIssue("This worksheet cannot be edited. Reopen the workbook.")
+                val requestedSheet = selectedSheet ?: nextSheet?.resolve(linked)
+                val index = if (requestedSheet == null && sheets.size == 1) 0
+                    else sheets.indices.singleOrNull { sheets[it].sheet.name == requestedSheet } ?: -1
+                if ((requestedSheet != null || nextSheet != null || editRow != null) && index < 0)
+                    throw RecordIssue("The selected worksheet cannot be edited. Choose an editable sheet and try again.")
                 val draft = initial.copy(
                     copyName = name,
                     linked = linked,
@@ -171,9 +193,13 @@ internal class WorkbookRecordController(
         if (state.value?.busy != true || state.value?.sheet == null) state.value = null
     }
 
-    private fun edit(change: (WorkbookRecordUi) -> WorkbookRecordUi) {
-        val current = state.value ?: return
-        if (!current.busy) state.value = change(current).copy(error = null)
+    private fun edit(retainReview: Boolean = false, change: (WorkbookRecordUi) -> WorkbookRecordUi) {
+        val current = state.value?.takeUnless { it.busy } ?: return
+        val revised = change(current).copy(error = null)
+        // A check and a confirmation only apply to the draft shown at that moment.
+        state.value = if (retainReview) revised else revised.copy(
+            cloudReview = false, expansionAccepted = false, reviewing = false, confirmSingleSheet = false,
+        )
     }
 
     fun select(index: Int) = edit { it.copy(selected = index, expansionAccepted = false, editRow = null, reviewing = false) }
@@ -194,7 +220,8 @@ internal class WorkbookRecordController(
 
     fun pick(uri: Uri) {
         val current = state.value?.takeUnless { it.busy || it.editRow != null } ?: return
-        state.value = current.copy(progress = "Preparing cover…", error = null)
+        val cleared = current.copy(cloudReview = false, expansionAccepted = false, confirmSingleSheet = false, reviewing = false)
+        state.value = cleared.copy(progress = "Preparing cover…", error = null)
         scope.launch {
             try {
                 val jpeg = withContext(Dispatchers.IO) {
@@ -213,13 +240,13 @@ internal class WorkbookRecordController(
                     val image = requireNotNull(codec.decodePhoto(bytes.toByteArray(), Config.MAX_IMAGE_DECODE))
                     codec.encodeJpeg(image, Config.MAX_IMAGE_DECODE)
                 }
-                state.value = current.copy(cover = jpeg, edited = true, coverEdited = true, error = null)
+                state.value = cleared.copy(cover = jpeg, edited = true, coverEdited = true, error = null)
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { failed(current, e, "Could not read this photo. Choose another one.") }
+            catch (e: Exception) { failed(cleared, e, "Could not read this photo. Choose another one.") }
         }
     }
 
-    fun acceptExpansion(accepted: Boolean) = edit {
+    fun acceptExpansion(accepted: Boolean) = edit(retainReview = true) {
         if ((it.cloudReview || it.confirmSingleSheet) && it.includedCells.isNotEmpty())
             it.copy(expansionAccepted = accepted) else it
     }
@@ -230,7 +257,7 @@ internal class WorkbookRecordController(
         state.value?.suggestions?.forEach { (column, value) -> change(column, value) }
     }
 
-    fun scanNext(enabled: Boolean) = edit { it.copy(scanNext = enabled) }
+    fun scanNext(enabled: Boolean) = edit(retainReview = true) { it.copy(scanNext = enabled) }
 
     fun reviewCloud() {
         val current = state.value?.takeUnless { it.busy } ?: return
@@ -239,7 +266,30 @@ internal class WorkbookRecordController(
         val error = current.appendProblem ?: sheet.validate(current.values) ?: current.activeEdit?.let { draft ->
             if (draft.values.keys.none(draft::changed)) "Change at least one field before saving." else null
         }
-        state.value = current.copy(expansionAccepted = false, cloudReview = error == null, error = error)
+        val clean = current.copy(expansionAccepted = false, cloudReview = false, error = error)
+        if (error != null) {
+            state.value = clean
+            return
+        }
+        val checking = clean.copy(progress = "Checking the proposed changes…")
+        state.value = checking
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val saved = library.byId(current.linked.id)
+                    if (saved == null || saved.launchKey() != current.linked.launchKey() ||
+                        saved.sha256 != current.source.sha256 || library.fileOf(saved) != current.source.file)
+                        throw RecordIssue("The saved workbook changed. Reopen it before updating.")
+                    WorkbookRecordWriter.preflight(current.source.file, current.source.sha256, sheet,
+                        current.editRow, current.values, current.cover)
+                }
+                if (state.value === checking) state.value = clean.copy(cloudReview = true)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (state.value === checking) failed(clean, e,
+                    "Could not check this workbook. Your draft is still here. No update was sent.")
+            }
+        }
     }
 
     private var awaiting: WorkbookRecordUi? = null
@@ -386,6 +436,11 @@ internal class WorkbookRecordController(
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 forgetAccess()
+                if (e is RecordRecovery) {
+                    state.value = current.afterUnconfirmedUpdate(e.message ?: "Check the original before trying again.")
+                    onUnconfirmed()
+                    return@launch
+                }
                 failed(current, e, if (token != null || document) "Could not confirm the update. Check the original before retrying."
                     else "Could not save the copy. Check storage and workbook permissions, then retry.")
                 return@launch

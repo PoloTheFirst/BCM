@@ -1,22 +1,18 @@
 {
-  "reviewedOn": "2026-12-28",
+  "reviewedOn": "2026-12-29",
   "timeZone": "Asia/Hong_Kong",
   "facts": [
     {
-      "subject": "Standard BCM artwork",
-      "value": "BCM uses a white tile in light mode and dark plum in dark mode. Look for one rose glint on the right page. BCM Plus adds gilt edges, a gold ribbon and a second star."
+      "subject": "Working version",
+      "value": "Unreleased 3.0.0 series, Android preview 3.0.0-dev.11 (code 2999911). The two Android editions share PoloTheFirst/BCM."
     },
     {
-      "subject": "Working version",
-      "value": "Unreleased development build 3.0.0-dev.11 (code 2999911). The two Android editions share PoloTheFirst/BCM."
+      "subject": "Local Android preview",
+      "value": "Three workspace layouts, four-edge capture and crop review, optional OCR, author artwork and offline badges. Add or edit an Excel row, review changes and update a linked workbook through Google Picker, personal OneDrive or a writable Android Files document. Choose file and Open Android Files share one document-linking flow. Google Picker uses per-file access. Picker omits optional filters and validates one Excel workbook on return. Excel import accepts prefixed sheet elements. OneDrive checks the workbook before and after a single conditional upload. AppAuth handles OneDrive only. Excel Tables can include up to eight existing rows and 32 plain cells after review and approval, then grow to the first empty row without moving cells. Home can reopen a chosen saved workbook on launch. The form can show unfilled fields. Review checks the proposed changes in memory before any provider authorization for the update. The chooser and review identify saved copies by date and size. If a write cannot be confirmed, BCM tries to keep an independent local copy and blocks resubmission from that draft. Store IDs and ISBNs stay separate. Scan next cover remembers the verified worksheet during a session. The live provider checks remain separate from the offline tests."
     },
     {
       "subject": "Published version",
       "value": "GitHub Latest remains v2.7.0. Both editions share the dev.9 preview release. Through dev.9, a separate Plus tag identified the second source commit. Future releases use one shared tag and record the other edition’s commit by SHA."
-    },
-    {
-      "subject": "Workbook access in BCM dev.11",
-      "value": "The unreleased google_play checkout uses Google Picker for a selected Drive file and Android Files for an individual document. Personal OneDrive keeps browser sign-in and requests write consent separately. These changes apply to BCM. Live authorization, policy and licensing review remain open."
     },
     {
       "subject": "Earlier snapshot · Configured Android baseline",
@@ -184,7 +180,7 @@
     }
   ],
   "nextSteps": [
-    "Confirm Google Picker configuration and review the per-file scope before publication. The earlier owner-reported OAuth review is still unconfirmed for this build.",
+    "Monitor the OAuth review correspondence; owner-reported status is under review, not approved.",
     "Review the private Play preparation package; confirm account type, app/upload state, countries, pricing and signing setup.",
     "Resolve provider-content/distribution review, reviewer access, Data safety, public URL access and remaining authentication/runtime gates before uploading a final signed AAB. Preserve existing-install compatibility and do not bypass verifyAuthPublicationEligibility.",
     "Review the local distribution split; sign with the existing release key and verify cross-edition updates/data retention on an isolated test installation. Review Chrome Lens data disclosures, saved external links and edition-specific declarations/policies before any publication. See docs/guides/DISTRIBUTION_VARIANTS.md."

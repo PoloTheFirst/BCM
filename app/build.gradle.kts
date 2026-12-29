@@ -435,12 +435,38 @@ val preparePaddleOcrAssets = tasks.register("preparePaddleOcrAssets") {
 
 val licenseAssetDir = layout.projectDirectory.dir("src/main/assets/licenses").asFile
 
+// Use the actual release graph for this checkout. The two distribution flavors share auth.
+val authFlavor = if ("  id: bookcovermatcher-play" in rootProject.file("atelier.yaml").readLines()) "play" else "github"
+val authVariant = authFlavor.replaceFirstChar { it.uppercase() }
+val authArtifacts = providers.provider {
+    configurations.getByName("${authFlavor}ReleaseRuntimeClasspath").incoming.artifactView {
+        componentFilter { id ->
+            id is org.gradle.api.artifacts.component.ModuleComponentIdentifier &&
+                id.group in setOf("net.openid", "com.google.android.gms", "com.microsoft.identity",
+                    "com.microsoft.identity.client", "com.microsoft.device.display")
+        }
+    }.files.files
+}
+val authVerifier = rootProject.file("tools/preview_auth.py")
+val authNotices = layout.buildDirectory.file("generated/authNotices/AUTH_NOTICES.md")
+val generateAuthNotices = tasks.register<Exec>("generateAuthNotices") {
+    inputs.file(authVerifier)
+    inputs.files(authArtifacts)
+    outputs.file(authNotices)
+    doFirst {
+        commandLine(versionPython + listOf(authVerifier.absolutePath, "generate", authNotices.get().asFile.absolutePath) +
+            authArtifacts.get().map { it.absolutePath })
+    }
+}
+
 val syncLicenseAssets = tasks.register("syncLicenseAssets") {
+    dependsOn(generateAuthNotices)
     group = "build"
     description = "Copies LICENSE and THIRD_PARTY_NOTICES.md into the APK assets."
     val root = rootProject.projectDir
     val sources = listOf(
         root.resolve("LICENSE") to "GPL-3.0.txt",
+        authNotices.get().asFile to "AUTH_NOTICES.md",
         root.resolve("THIRD_PARTY_NOTICES.md") to "THIRD_PARTY_NOTICES.md",
         root.resolve("PRIVACY_POLICY.md") to "PRIVACY_POLICY.md",
         root.resolve("TERMS_AND_CONDITIONS.md") to "TERMS_AND_CONDITIONS.md",
@@ -598,6 +624,31 @@ val generateAzureAppConfig = tasks.register("generateAzureAppConfig") {
 
 tasks.named("preBuild") { dependsOn(generateAzureAppConfig) }
 
+// The Android renderer tests already carry the original public profile artwork. Package only
+// these five reviewed files so the screen and its rendering tests use byte-identical SVGs.
+abstract class CopyProfileIllustrations : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val images: ConfigurableFileCollection
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction fun copyArt() {
+        val target = output.get().dir("author").asFile
+        target.mkdirs()
+        check(images.files.size == 5) { "Missing profile artwork" }
+        images.files.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
+    }
+}
+androidComponents.onVariants { variant ->
+    val artwork = tasks.register<CopyProfileIllustrations>("copy${variant.name.replaceFirstChar(Char::uppercase)}ProfileIllustrations") {
+        images.from(fileTree("src/androidTest/assets/author") {
+            include("badge-bash.svg", "badge-git.svg", "badge-java.svg", "badge-kotlin.svg",
+                "pacman-contribution-graph-dark.svg")
+        })
+        output.set(layout.buildDirectory.dir("generated/profileAssets/${variant.name}"))
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(artwork, CopyProfileIllustrations::output)
+}
+
 // Any packaging task (and therefore every ordinary build) needs the assets in place first.
 tasks.named("preBuild") { dependsOn(preparePaddleOcrAssets) }
 
@@ -642,8 +693,29 @@ dependencies {
 
 // Publication review is separate from producing a local APK for device testing.
 // Invoke this explicit check before any publication workflow; local build tasks must remain usable.
-val verifyAuthPublicationEligibility = tasks.register("verifyAuthPublicationEligibility") {
-    doLast { throw GradleException("Publication blocked: AppAuth prototype requires remaining lifecycle, policy and licensing verification. Local APK builds are allowed. See docs/integrations/APP_AUTH_PROTOTYPE.md.") }
+val verifyAuthPublicationEligibility = tasks.register<Exec>("verifyAuthPublicationEligibility") {
+    group = "verification"
+    description = "Check offline GitHub preview evidence. Store publication and live OAuth approval remain separate."
+    val tests = "test${authVariant}DebugUnitTest"
+    dependsOn(tests, "assemble${authVariant}Release")
+    val reports = layout.buildDirectory.dir("test-results/$tests")
+    val apks = layout.buildDirectory.dir("outputs/apk/$authFlavor/release")
+    val reviewed = providers.gradleProperty("bcmReviewedApk")
+    doFirst {
+        val prefix = if (authFlavor == "play") "BCM" else "BCM-Plus"
+        val name = "$prefix-v$releaseVersionName"
+        val target = if (reviewed.isPresent) {
+            File(reviewed.get()).also {
+                require(it.isAbsolute && it.name == "$name.apk") { "Use the absolute signed path for $name.apk" }
+            }
+        } else {
+            apks.get().asFile.listFiles().orEmpty().single {
+                it.name == "$name.apk" || it.name == "$name-unsigned.apk"
+            }
+        }
+        commandLine(versionPython + listOf(authVerifier.absolutePath, "verify", target.absolutePath) +
+            authArtifacts.get().map { it.absolutePath } + listOf("--reports", reports.get().asFile.absolutePath))
+    }
 }
 
 tasks.register("verifyPlayPublicationEligibility") {

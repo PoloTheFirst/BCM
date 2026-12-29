@@ -2,44 +2,22 @@
 
 package com.bookcovermatcher.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
-import com.bookcovermatcher.ui.components.ScreenHeading
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.bookcovermatcher.MainViewModel
 import com.bookcovermatcher.ToastKind
@@ -47,6 +25,7 @@ import com.bookcovermatcher.UiState
 import com.bookcovermatcher.core.format.Formatting
 import com.bookcovermatcher.data.SavedWorkbook
 import com.bookcovermatcher.ui.components.GradientButton
+import com.bookcovermatcher.ui.components.ScreenHeading
 import com.bookcovermatcher.ui.theme.Palette
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -65,10 +44,6 @@ fun WorkbookLibraryScreen(ui: UiState, vm: MainViewModel) {
     val pickWorkbook = rememberLauncherForActivityResult(OpenWorkbookDocument) { uri ->
         if (uri != null) vm.importWorkbook(uri, validateDocument = true)
     }
-    var renameId by remember { mutableStateOf<String?>(null) }
-    var renameText by remember { mutableStateOf("") }
-    var removeId by remember { mutableStateOf<String?>(null) }
-
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().systemBarsPadding(),
@@ -76,7 +51,7 @@ fun WorkbookLibraryScreen(ui: UiState, vm: MainViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         ScreenHeading("Saved workbooks")
                         Text(
@@ -88,29 +63,29 @@ fun WorkbookLibraryScreen(ui: UiState, vm: MainViewModel) {
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
                     Button(
                         onClick = {
                             if (!launchWorkbookDocument { pickWorkbook.launch(it) }) {
                                 vm.showToast("Android Files is unavailable. Try Google Picker or OneDrive.", ToastKind.ERR)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(), enabled = !ui.libraryBusy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !ui.libraryBusy,
                     ) { Text("Import") }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WorkspaceActionPair { width ->
                         GradientButton(
                             onClick = vm::openOneDriveBrowser,
                             colors = Palette.NavyGradient, contentColor = Palette.Text,
-                            modifier = Modifier.weight(1f), contentPadding = 8.dp,
+                            modifier = width, contentPadding = WorkspaceSpacing.nestedPanel,
                             enabled = !ui.libraryBusy && ui.oneDrive.entryEnabled,
                         ) {
                             CloudImportLabel("OneDrive", ui.oneDrive.accountLabel, ui.oneDrive.signedIn,
                                 ui.oneDrive.expired, ui.oneDrive.signingIn)
                         }
-                        androidx.compose.material3.FilledTonalButton(
-                            onClick = openDrive, modifier = Modifier.weight(1f),
+                        FilledTonalButton(
+                            onClick = openDrive, modifier = width, contentPadding = PaddingValues(WorkspaceSpacing.content),
                             enabled = !ui.libraryBusy && !ui.workbookLoading,
-                        ) { Text("Google Drive") }
+                        ) { Text("Google Drive", textAlign = TextAlign.Center) }
                     }
                 }
             }
@@ -125,53 +100,29 @@ fun WorkbookLibraryScreen(ui: UiState, vm: MainViewModel) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth()
                         .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.large)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(WorkspaceSpacing.card),
+                    horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.nestedPanel),
+                    verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${ui.comparison.selection.size}/2 selected for comparison", color = Palette.Text)
+                    Text("${ui.comparison.selection.size}/2 selected for comparison", color = MaterialTheme.colorScheme.onPrimaryContainer)
                     LibraryAction("Compare") { vm.runComparison() }
                     LibraryAction("Clear", Palette.Muted) { vm.clearComparisonSelection() }
                 }
             }
             items(ui.savedWorkbooks, key = { it.id }) { entry ->
-                LibraryRow(
+                SavedWorkbookCard(
                     entry = entry,
-                    ui = ui,
-                    vm = vm,
                     selectedForComparison = ui.comparison.isSelected(entry.id),
                     onOpen = { vm.openSavedWorkbook(entry.id) },
                     onCompare = { vm.toggleComparisonSelection(entry.id) },
-                    onRename = { renameId = entry.id; renameText = entry.displayName },
+                    onRename = { vm.renameSavedWorkbook(entry.id, it) },
                     onPin = { vm.setSavedWorkbookPinned(entry.id, !entry.pinned) },
-                    onRemove = { removeId = entry.id },
+                    onRemove = { vm.removeSavedWorkbook(entry.id) },
+                    sourceDetails = { WorkbookSourceInfo(entry, ui, vm) },
                 )
             }
             item { StoragePanel(ui, vm) }
-        }
-
-        renameId?.let { id ->
-            TextInputDialog(
-                title = "Rename workbook",
-                hint = "Display name (the file itself is not renamed)",
-                value = renameText,
-                onChange = { renameText = it },
-                confirmLabel = "Rename",
-                onConfirm = { vm.renameSavedWorkbook(id, renameText); renameId = null },
-                onDismiss = { renameId = null },
-            )
-        }
-
-        removeId?.let { id ->
-            val entry = ui.savedWorkbooks.firstOrNull { it.id == id }
-            ConfirmDialog(
-                title = "Remove from the library?",
-                body = "\u201C${entry?.displayName ?: "This workbook"}\u201D will be removed together with the " +
-                    "app's private copy and its parsed cache. The original file you imported is not touched.",
-                confirmLabel = "Remove",
-                onConfirm = { vm.removeSavedWorkbook(id); removeId = null },
-                onDismiss = { removeId = null },
-            )
         }
 
         // The OneDrive import panel (v2.6.0-dev.1 Phase 4). A dialog over this screen, so Back closes it
@@ -181,72 +132,103 @@ fun WorkbookLibraryScreen(ui: UiState, vm: MainViewModel) {
 }
 
 @Composable
-private fun LibraryRow(
+internal fun SavedWorkbookCard(
     entry: SavedWorkbook,
-    ui: UiState,
-    vm: MainViewModel,
     selectedForComparison: Boolean,
     onOpen: () -> Unit,
     onCompare: () -> Unit,
-    onRename: () -> Unit,
+    onRename: (String) -> Unit,
     onPin: () -> Unit,
     onRemove: () -> Unit,
+    sourceDetails: @Composable () -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.large
-    Column(
-        Modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-            .then(if (selectedForComparison || entry.pinned) Modifier.border(1.dp, Palette.Accent, shape) else Modifier)
-            .padding(16.dp),
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    var renameText by remember(entry.id, entry.displayName) { mutableStateOf<String?>(null) }
+    var confirmingRemoval by remember(entry.id, entry.sha256) { mutableStateOf(false) }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.large,
+        border = if (selectedForComparison || entry.pinned) BorderStroke(1.dp, colors.primary) else null,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                entry.displayName, color = Palette.Text, style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
-            )
-            if (entry.pinned) {
-                Text("PINNED", color = Palette.Accent, fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold)
+        Column(Modifier.padding(WorkspaceSpacing.card), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SavedWorkbookIdentity(entry)
+                Text(
+                    entry.lastOpenedAt?.let { "Last opened ${stamp(it)}" } ?: "Never opened in this app",
+                    color = colors.onSurfaceVariant, style = typography.bodySmall,
+                )
+                Text(
+                    savedWorkbookCounts(entry) ?: "Counts appear after the first open",
+                    color = colors.onSurfaceVariant, style = typography.bodySmall,
+                )
+            }
+            sourceDetails()
+            WorkspaceActionPair { width ->
+                Button(onClick = onOpen, modifier = width) { Text("Open") }
+                FilledTonalButton(onClick = onCompare, modifier = width) {
+                    Text(if (selectedForComparison) "Unselect" else "Compare")
+                }
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.nestedPanel),
+                verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
+            ) {
+                LibraryAction(if (entry.pinned) "Unpin" else "Pin", onClick = onPin)
+                LibraryAction("Rename") { renameText = entry.displayName }
+                LibraryAction("Remove", colors.error) { confirmingRemoval = true }
             }
         }
-        Text(
-            "${entry.originalName} \u00B7 ${entry.format.uppercase()} \u00B7 ${Formatting.fileSize(entry.sizeBytes)}",
-            color = Palette.Muted, style = MaterialTheme.typography.bodySmall,
-        )
-        WorkbookSourceInfo(entry, ui, vm)
-        Text(
-            entry.lastOpenedAt?.let { "Last opened ${stamp(it)}" } ?: "Never opened in this app",
-            color = Palette.Muted, style = MaterialTheme.typography.bodySmall,
-        )
-        Text(
-            if (entry.sheetCount != null) {
-                "${entry.sheetCount} sheet(s) \u00B7 ${entry.commentCount ?: 0} comment(s) \u00B7 " +
-                    "${entry.imageCount ?: 0} image(s)"
-            } else {
-                "Counts appear after the first open"
-            },
-            color = Palette.Muted, style = MaterialTheme.typography.bodySmall,
-        )
-        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            LibraryAction("Open", onClick = onOpen)
-            LibraryAction(if (selectedForComparison) "Unselect" else "Compare", onClick = onCompare)
-            LibraryAction("Rename", onClick = onRename)
-            LibraryAction(if (entry.pinned) "Unpin" else "Pin", onClick = onPin)
-            LibraryAction("Remove", Palette.Danger, onClick = onRemove)
+    }
+
+    renameText?.let { name ->
+        LibraryDialog(
+            title = "Rename workbook",
+            confirmLabel = "Rename",
+            enabled = name.isNotBlank(),
+            onDismiss = { renameText = null },
+            onConfirm = { renameText = null; onRename(name) },
+        ) {
+            Text(savedSourceName(entry), color = colors.primary, style = typography.labelLarge)
+            SavedCopyDetails(entry)
+            OutlinedTextField(
+                value = name, onValueChange = { renameText = it }, singleLine = true,
+                label = { Text("Display name") }, modifier = Modifier.fillMaxWidth(),
+                supportingText = { Text("The original filename stays the same.") },
+            )
+        }
+    }
+
+    if (confirmingRemoval) {
+        LibraryDialog(
+            title = "Remove from the library?",
+            confirmLabel = "Remove saved copy",
+            destructive = true,
+            onDismiss = { confirmingRemoval = false },
+            onConfirm = { confirmingRemoval = false; onRemove() },
+        ) {
+            SavedWorkbookIdentity(entry)
+            Text(
+                "BCM will delete this saved copy and its cache. Any changes saved only in this copy will be lost. " +
+                    "The original file stays unchanged.",
+                style = typography.bodyMedium, color = colors.onSurfaceVariant,
+            )
         }
     }
 }
 
 @Composable
 private fun StoragePanel(ui: UiState, vm: MainViewModel) {
-    Column(Modifier.fillMaxWidth().padding(4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Storage", color = Palette.Text, style = MaterialTheme.typography.titleMedium)
-        Text("Saved workbook copies: ${Formatting.fileSize(ui.libraryBytes)}", color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
-        Text("Parsed caches (regenerable): ${Formatting.fileSize(ui.cacheBytes)}", color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
-        Row(Modifier.padding(top = 4.dp)) {
-            LibraryAction("Clear parsed caches") { vm.clearParseCaches() }
-        }
+        Text("${Formatting.fileSize(ui.libraryBytes)} in saved workbooks", color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+        Text("${Formatting.fileSize(ui.cacheBytes)} in parsed caches", color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+        LibraryAction("Clear parsed caches") { vm.clearParseCaches() }
         Text(
-            "Clearing caches never deletes a saved workbook; they are rebuilt on the next open.",
+            "Clearing caches keeps your saved workbooks. BCM rebuilds each cache when you open the workbook.",
             color = Palette.Muted, style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -255,74 +237,48 @@ private fun StoragePanel(ui: UiState, vm: MainViewModel) {
 @Composable
 private fun LibraryAction(
     label: String,
-    color: androidx.compose.ui.graphics.Color = Palette.Accent,
+    color: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit,
 ) {
-    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 8.dp)) {
-        Text(label, color = color)
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(WorkspaceSpacing.nestedPanel)) {
+        Text(label, color = color, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
-private fun TextInputDialog(
+private fun LibraryDialog(
     title: String,
-    hint: String,
-    value: String,
-    onChange: (String) -> Unit,
     confirmLabel: String,
-    onConfirm: () -> Unit,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
     onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    content: @Composable () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.clip(RoundedCornerShape(14.dp)).background(Palette.Navy800)
-                .border(1.dp, Palette.Line, RoundedCornerShape(14.dp)).padding(14.dp),
+        Surface(
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = colors.surfaceContainerHigh,
         ) {
-            Text(title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-            Spacer(Modifier.height(8.dp))
-            Text(hint, color = Palette.Muted, fontSize = 9.sp)
-            Box(
-                Modifier.fillMaxWidth().padding(top = 4.dp)
-                    .clip(RoundedCornerShape(9.dp)).background(Palette.Navy700)
-                    .border(1.dp, Palette.Line, RoundedCornerShape(9.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(WorkspaceSpacing.card),
+                verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
             ) {
-                BasicTextField(
-                    value = value,
-                    onValueChange = onChange,
-                    singleLine = true,
-                    textStyle = TextStyle(color = Palette.Text, fontSize = 12.sp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Row(Modifier.padding(top = 10.dp)) {
-                LibraryAction("Cancel", Palette.Muted) { onDismiss() }
-                Spacer(Modifier.width(14.dp))
-                LibraryAction(confirmLabel) { onConfirm() }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ConfirmDialog(
-    title: String,
-    body: String,
-    confirmLabel: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.clip(RoundedCornerShape(14.dp)).background(Palette.Navy800)
-                .border(1.dp, Palette.Line, RoundedCornerShape(14.dp)).padding(14.dp),
-        ) {
-            Text(title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-            Text(body, color = Palette.Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
-            Row(Modifier.padding(top = 10.dp)) {
-                LibraryAction("Cancel", Palette.Muted) { onDismiss() }
-                Spacer(Modifier.width(14.dp))
-                LibraryAction(confirmLabel, Palette.Danger) { onConfirm() }
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                content()
+                WorkspaceActionPair { width ->
+                    OutlinedButton(onClick = onDismiss, modifier = width) { Text("Cancel") }
+                    Button(
+                        onClick = onConfirm, enabled = enabled, modifier = width,
+                        colors = if (destructive) ButtonDefaults.buttonColors(
+                            containerColor = colors.error, contentColor = colors.onError,
+                        ) else ButtonDefaults.buttonColors(),
+                    ) {
+                        Text(confirmLabel, textAlign = TextAlign.Center)
+                    }
+                }
             }
         }
     }

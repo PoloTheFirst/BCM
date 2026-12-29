@@ -20,6 +20,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_AUTO_SCAN, false)
         set(value) { sp.edit().putBoolean(KEY_AUTO_SCAN, value).apply() }
 
+    internal var launchWorkbookKey: String?
+        get() = sp.getString("launch_workbook_v1", null)
+        set(value) { sp.edit().putString("launch_workbook_v1", value).apply() }
+
     var range: String
         get() = sp.getString(KEY_RANGE, null) ?: com.bookcovermatcher.core.Config.DEFAULT_RANGE
         set(value) { sp.edit().putString(KEY_RANGE, value).apply() }

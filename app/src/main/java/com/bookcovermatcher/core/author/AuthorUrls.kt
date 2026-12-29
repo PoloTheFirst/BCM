@@ -40,6 +40,8 @@ object AuthorUrls {
     fun resolve(url: String?): String? {
         val trimmed = url?.trim().orEmpty()
         if (trimmed.isEmpty()) return null
+        val relative = trimmed.removePrefix("./")
+        if (relative in AuthorArtwork.paths) return AuthorArtwork.ROOT + relative
         val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
         if (!uri.scheme.equals("https", ignoreCase = true)) return null
         if (uri.userInfo != null) return null
