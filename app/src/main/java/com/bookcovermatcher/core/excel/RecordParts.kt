@@ -2,6 +2,7 @@
 
 package com.bookcovermatcher.core.excel
 
+import com.bookcovermatcher.core.excel.comments.OoxmlRelationship
 import com.bookcovermatcher.core.excel.comments.OoxmlRelationships
 import com.bookcovermatcher.core.excel.comments.SheetCells
 import java.io.ByteArrayOutputStream
@@ -118,6 +119,30 @@ internal class RecordParts(private val zip: ZipSource) {
         }
     }
 
+    // Both the cell notes and a print header/footer logo use the vmlDrawing relationship type.
+    // Follow the worksheet's explicit references and leave the print drawing and its links opaque.
+    private fun noteDrawing(source: String, rels: List<OoxmlRelationship>): String? {
+        val sheet = xml(source)
+        val paths = mutableSetOf<String>()
+        val error = "Cannot distinguish worksheet notes from print images. Save without a cover."
+        fun resolve(role: String): String? {
+            val nodes = sheet.elements(role)
+            requireRecord(nodes.size <= 1 && nodes.size == sheet.getElementsByTagNameNS("*", role).length, error)
+            val node = nodes.singleOrNull() ?: return null
+            val id = node.getAttributeNS(OFFICE, "id")
+            requireRecord(node.namespaceURI == sheet.namespaceURI && id.isNotBlank(), error)
+            val rel = rels.singleOrNull { it.id == id }?.takeIf { it.shortType == "vmldrawing" }
+                ?: throw RecordIssue(error)
+            val path = OoxmlRelationships.targetPath(source, rel) ?: throw RecordIssue(error)
+            requireRecord(path.startsWith("xl/") && zip.contains(path) && paths.add(path), error)
+            return path
+        }
+        val notes = resolve("legacyDrawing")
+        resolve("legacyDrawingHF")
+        requireRecord(paths.size == rels.count { it.shortType == "vmldrawing" }, error)
+        return notes
+    }
+
     /** Use a legacy picture note, the association understood by both the offline matcher and catalogue. */
     fun attachCover(target: RecordSheet, jpeg: ByteArray) {
         requireRecord(ImageMime.sniff(jpeg) == "image/jpeg", "Choose a valid cover image.")
@@ -149,9 +174,8 @@ internal class RecordParts(private val zip: ZipSource) {
             add("text").add("t").textContent = "Cover"
         }
 
-        val drawing = existing("vmldrawing") ?: fresh("xl/drawings/vmlDrawing", ".vml").also {
+        val drawing = noteDrawing(source, rels) ?: fresh("xl/drawings/vmlDrawing", ".vml").also {
             val sheet = xml(source)
-            requireRecord(sheet.child("legacyDrawing") == null, "Could not read the sheet drawing. Save without a cover.")
             val relId = relationship(source, "vmlDrawing", it)
             val later = setOf("legacyDrawingHF", "picture", "oleObjects", "controls", "webPublishItems", "tableParts", "extLst")
             val before = sheet.elements().firstOrNull { node -> node.localName in later }

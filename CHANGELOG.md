@@ -21,6 +21,7 @@ Android development preview
 ### Fixed
 
 - Existing notes, formulas, links and other protected cells are checked before appending. The review identifies any existing rows that would join an Excel table and requires approval.
+- Worksheet covers and printed header or footer logos use separate drawings. Ambiguous drawing links stop a cover write.
 - An uncertain save stops a repeat submission from that draft. Check the original and look in **Saved workbooks** for the recovery copy mentioned in the warning.
 - Store IDs stay out of ISBN columns. A follow-up scan retains the selected sheet for the verified workbook during the current session.
 - A delayed OneDrive status check no longer blocks an unchanged draft. Switching workbooks no longer transfers preview counts between copies.
