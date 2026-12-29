@@ -5,6 +5,7 @@ package com.bookcovermatcher.core.excel
 import com.bookcovermatcher.core.excel.comments.CatalogueReader
 import com.bookcovermatcher.core.excel.comments.CommentImageScanner
 import com.bookcovermatcher.core.excel.comments.CommentScanResult
+import com.bookcovermatcher.core.excel.comments.OoxmlRelationships
 import com.bookcovermatcher.core.excel.comments.SheetCells
 import com.bookcovermatcher.data.ImportResult
 import com.bookcovermatcher.data.WorkbookLibrary
@@ -52,6 +53,100 @@ class WorkbookRecordWriterTest {
         return file
     }
     private fun digest(file: File) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+
+    private val printDrawing = "xl/drawings/vmlDrawing1.vml"
+    private val printLinks = "xl/drawings/_rels/vmlDrawing1.vml.rels"
+    private val printRef = """<legacyDrawingHF xmlns:r="$document" r:id="rId7"/>"""
+
+    private fun printedBook(refs: String = printRef, extraLink: String = "") = workbook(
+        tail = """<headerFooter><oddHeader>&amp;L&amp;G</oddHeader></headerFooter>$refs""",
+        extras = mapOf(
+            "xl/worksheets/_rels/sheet1.xml.rels" to """<Relationships xmlns="$rel">
+                <Relationship Id="rId7" Type="$document/vmlDrawing" Target="../drawings/vmlDrawing1.vml"/>
+                $extraLink</Relationships>""".trimIndent(),
+            printDrawing to """<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+                <v:shape id="LH"><v:imagedata o:relid="rId1"/></v:shape></xml>""".trimIndent(),
+            printLinks to """<Relationships xmlns="$rel"><Relationship Id="rId1" Type="$document/image" Target="../media/old.png"/></Relationships>""",
+            "xl/vbaProject.bin" to "opaque macro bytes",
+        ),
+    )
+
+    @Test fun printedLogoStaysSeparateAcrossCoverAppendsAndEdit() {
+        val source = printedBook()
+        val hash = digest(source)
+        fun add(input: File, title: String): File {
+            val target = WorkbookRecordWriter.inspect(input).single()
+            val values = mapOf(1 to title)
+            val out = temp.newFile()
+            WorkbookRecordWriter.preflight(input, digest(input), target, null, values, jpeg)
+            WorkbookRecordWriter.append(input, digest(input), out, target, values, jpeg)
+            return out
+        }
+        fun verify(file: File, cells: List<String>) {
+            JavaZipSource(ZipFile(file)).use { zip ->
+                val sheet = RecordParts(zip).xml(path)
+                val print = sheet.elements("legacyDrawingHF").single()
+                assertEquals("rId7", print.getAttributeNS(document, "id"))
+                assertEquals("Expected a separate worksheet note drawing", 1, sheet.elements("legacyDrawing").size)
+                val notes = sheet.elements("legacyDrawing").single()
+                assertTrue(sheet.elements().indexOf(notes) < sheet.elements().indexOf(print))
+                val drawings = OoxmlRelationships.of(zip, path).filter { it.shortType == "vmldrawing" }
+                assertEquals(2, drawings.size)
+                val targets = drawings.associate { it.id to OoxmlRelationships.targetPath(path, it) }
+                assertEquals(printDrawing, targets["rId7"])
+                assertEquals("xl/drawings/vmlDrawing2.vml", targets[notes.getAttributeNS(document, "id")])
+                JavaZipSource(ZipFile(source)).use { original ->
+                    for (part in listOf(printDrawing, printLinks, "xl/media/old.png", "xl/vbaProject.bin", "xl/worksheets/sheet2.xml")) {
+                        assertArrayEquals(part, original.read(part), zip.read(part))
+                    }
+                }
+                val matches = WorkbookImageExtractor.extractAll(zip, CellRange.parse("A1:Z99")) { it.bytes }
+                assertEquals(cells, matches.map { it.cell })
+                matches.forEach { assertArrayEquals(jpeg, it.payload) }
+            }
+        }
+        val first = add(source, "First")
+        verify(first, listOf("B4"))
+        val second = add(first, "Second")
+        verify(second, listOf("B4", "B5"))
+        val edited = temp.newFile()
+        WorkbookRecordWriter.update(second, digest(second), edited, WorkbookRecordWriter.inspect(second).single(),
+            3, mapOf(3 to "Edited author"))
+        verify(edited, listOf("B4", "B5"))
+        JavaZipSource(ZipFile(edited)).use { zip ->
+            val table = CatalogueReader.read(zip, path, "Books")!!
+            assertEquals("Old", table.recordAt(2)!!.values.first())
+            assertEquals(listOf("First", "", "Edited author", ""), table.recordAt(3)!!.values)
+            assertEquals("Second", table.recordAt(4)!!.values.first())
+            assertTrue(zip.readText(path)!!.contains("<f>1+1</f>"))
+        }
+        assertEquals(hash, digest(source))
+    }
+
+    @Test fun ambiguousDrawingLinksBlockCoverWrites() {
+        val worksheet = """<legacyDrawing xmlns:r="$document" r:id="rId7"/>"""
+        val alias = """<Relationship Id="rId8" Type="$document/vmlDrawing" Target="../drawings/vmlDrawing1.vml"/>"""
+        for (source in listOf(
+            printedBook(""),
+            printedBook(worksheet + printRef),
+            printedBook(worksheet + printRef.replace("rId7", "rId8"), alias),
+            printedBook(printRef.replace("rId7", "rId8")),
+            printedBook(printRef + printRef),
+        )) {
+            val hash = digest(source)
+            val sheet = WorkbookRecordWriter.inspect(source).single()
+            val values = mapOf(1 to "New")
+            val output = temp.newFile()
+            assertThrows(RecordIssue::class.java) {
+                WorkbookRecordWriter.preflight(source, hash, sheet, null, values, jpeg)
+            }
+            assertThrows(RecordIssue::class.java) {
+                WorkbookRecordWriter.append(source, hash, output, sheet, values, jpeg)
+            }
+            assertEquals(0L, output.length())
+            assertEquals(hash, digest(source))
+        }
+    }
 
     @Test fun roundTripGappedColumnsAndCoverPreservesOriginalAndReindexesBothVersions() {
         val source = workbook(tail = """<autoFilter ref="B2:F3"/>""")
