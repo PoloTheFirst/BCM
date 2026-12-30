@@ -159,7 +159,7 @@ internal object LensPage {
             const target = document.elementFromPoint(x, y);
             if (!target) return null;
             const links = new Map(), redirects = new Map();
-            let box = null, picked = null, caption = '';
+            let box = null, picked = null, scope = null;
             const imageSelector = 'img,[role="img"]';
             function inspectImage(el) {
                 if (el.matches('[role="img"]') && el.querySelector('img')) return false;
@@ -170,7 +170,6 @@ internal object LensPage {
                     box = [(r.left-v.offsetLeft)/v.width,(r.top-v.offsetTop)/v.height,
                            (r.right-v.offsetLeft)/v.width,(r.bottom-v.offsetTop)/v.height];
                     picked = el;
-                    caption = (el.getAttribute('alt') || el.getAttribute('aria-label') || '').trim().slice(0,300);
                 }
                 return r.width >= 48 && r.height >= 48;
             }
@@ -182,40 +181,58 @@ internal object LensPage {
                 if (photos.length > 12 || Array.from(photos).filter(inspectImage).length > 1) break;
                 const children = node.querySelectorAll(selector);
                 if (children.length > 12) break;
+                scope = node;
                 read(node, links, redirects);
                 for (const child of children) read(child, links, redirects);
                 if ((links.size || redirects.size) && box) break;
                 if (node.matches('article,[role="listitem"],[data-snc]') ||
                     node.querySelector(':scope > [data-is-server-presized-tile]')) break;
             }
-            function title(a) {
-                const heading = a.querySelector('h3,[role="heading"]');
-                if (heading && heading.getClientRects().length && heading.innerText) return heading.innerText.trim().slice(0,300);
-                return (a.getAttribute('aria-label') || (a.getClientRects().length && a.innerText) || '')
-                    .trim().slice(0,300);
+            // All and Images can put the source in a zero-sized link, with the
+            // caption in a different anchor. Never borrow a neighbour's title.
+            const placeholder = /^${LensCaption.boilerplate.pattern}$/i;
+            function usable(value) {
+                const text = (value || '').trim();
+                return text.length >= 2 && text.length <= 300 && !placeholder.test(text) &&
+                    !/[\r\n…⋯]|\.{3}|:\/\//.test(text) ? text : '';
             }
-            // A selected photo may lead only to an opaque Google redirect. Keep
-            // this out of background scans, page links and unrelated selections.
-            if (picked && !picked.closest('header,form[role="search"]') && !links.size && redirects.size === 1) {
-                const [redirect, anchor] = redirects.entries().next().value;
-                return {links: [], box, caption: caption || title(anchor), redirect};
+            function rendered(el) {
+                return el.getClientRects().length && getComputedStyle(el).visibility === 'visible';
             }
-            // Visual matches sometimes leave alt blank. Only use a caption from
-            // the same card and the same destination as the selected photo.
-            const card = picked && picked.closest('[data-snc]');
-            if (!caption && card && links.size === 1) {
-                const page = links.keys().next().value;
-                for (const a of Array.from(card.querySelectorAll('a[href]')).slice(0,12)) {
-                    const own = new Map();
-                    read(a, own);
-                    if (own.size !== 1 || !own.has(page)) continue;
-                    caption = title(a);
-                    if (caption) break;
+            function selectedCaption() {
+                if (!picked || !scope) return '';
+                const fallback = usable(picked.getAttribute('alt')) ||
+                    usable(picked.getAttribute('aria-label')) || usable(picked.getAttribute('title'));
+                const card = scope.closest('[data-snc],article,figure,[role="listitem"]') || scope;
+                const photos = card.querySelectorAll(imageSelector);
+                if (photos.length > 12 || Array.from(photos).filter(inspectImage).length > 1) return fallback;
+                const targets = [card, ...card.querySelectorAll(selector)];
+                if (targets.length > 13) return fallback;
+                let label = '';
+                for (const el of targets) {
+                    const pages = new Map(), jumps = new Map();
+                    read(el, pages, jumps);
+                    if ([...pages.keys()].some(url => !links.has(url)) ||
+                        [...jumps.keys()].some(url => !redirects.has(url))) return fallback;
+                    if (!pages.size && !jumps.size) continue;
+                    if (rendered(el) && el.matches('a,area')) {
+                        label = label || usable(el.getAttribute('aria-label')) ||
+                            usable(el.getAttribute('title')) || usable(el.innerText);
+                    }
                 }
-                const label = picked.closest('[aria-label]');
-                if (!caption && label && card.contains(label)) caption = label.getAttribute('aria-label').trim().slice(0,300);
+                const headings = Array.from(card.querySelectorAll('h2,h3,h4,[role="heading"],figcaption'))
+                    .filter(rendered).map(el => usable(el.innerText)).filter(Boolean);
+                if (headings.length === 1) return headings[0];
+                const labelled = picked.closest('[aria-label]');
+                return fallback || label || (labelled && card.contains(labelled) ?
+                    usable(labelled.getAttribute('aria-label')) : '');
             }
-            return {links: links.size === 1 ? Array.from(links.values()) : [], box, caption};
+            // Opaque first-party redirects stay transient until a single pick is resolved.
+            if (picked && !picked.closest('header,form[role="search"]') && !links.size && redirects.size === 1) {
+                return {links: [], box, caption: selectedCaption(), redirect: redirects.keys().next().value};
+            }
+            const single = links.size === 1;
+            return {links: single ? Array.from(links.values()) : [], box, caption: single ? selectedCaption() : ''};
         })()"""
     }
 

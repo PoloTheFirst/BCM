@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="STATUS.md">Release guide</a> · <a href="VERSIONS.md">Versions</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.14](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.15](../README.md)
 
 Find a document by path. The [catalog](_meta/catalog.json) records its exact size and SHA-256.
 
@@ -203,6 +203,7 @@ Find a document by path. The [catalog](_meta/catalog.json) records its exact siz
 | [docs/history/cross-version/publication/reports/changelog-current-release-ag.md](history/cross-version/publication/reports/changelog-current-release-ag.md) | cross-version | publication | report |
 | [docs/history/cross-version/qa/prompts/test_phone.md](history/cross-version/qa/prompts/test_phone.md) | cross-version | qa | prompt |
 | [docs/history/cross-version/qa/reports/test_phone-ag.md](history/cross-version/qa/reports/test_phone-ag.md) | cross-version | qa | report |
+| [docs/history/v3.0.0-dev.14/CHANGELOG.md](history/v3.0.0-dev.14/CHANGELOG.md) | 3.0.0-dev.14 | release | report |
 | [docs/integrations/APP_AUTH_PROTOTYPE.md](integrations/APP_AUTH_PROTOTYPE.md) | current-source | reference | guide |
 | [docs/integrations/GOOGLE_DRIVE_SETUP.md](integrations/GOOGLE_DRIVE_SETUP.md) | current-source | reference | guide |
 | [docs/integrations/ONEDRIVE_SETUP.md](integrations/ONEDRIVE_SETUP.md) | current-source | reference | guide |
@@ -228,6 +229,8 @@ Find a document by path. The [catalog](_meta/catalog.json) records its exact siz
 | [docs/prompts/v3.0.0-dev.13/INDEX.md](prompts/v3.0.0-dev.13/INDEX.md) | current-source | governance | guide |
 | [docs/prompts/v3.0.0-dev.14/01-release.md](prompts/v3.0.0-dev.14/01-release.md) | 3.0.0-dev.14 | governance | prompt |
 | [docs/prompts/v3.0.0-dev.14/INDEX.md](prompts/v3.0.0-dev.14/INDEX.md) | current-source | governance | guide |
+| [docs/prompts/v3.0.0-dev.15/01-release.md](prompts/v3.0.0-dev.15/01-release.md) | 3.0.0-dev.15 | governance | prompt |
+| [docs/prompts/v3.0.0-dev.15/INDEX.md](prompts/v3.0.0-dev.15/INDEX.md) | current-source | governance | guide |
 | [docs/reference/ARCHITECTURE.md](reference/ARCHITECTURE.md) | current-source | reference | guide |
 | [docs/reference/ARCHIVE_REBUILDS.md](reference/ARCHIVE_REBUILDS.md) | current-source | reference | guide |
 | [docs/reference/NATIVE_OCR_ANDROID.md](reference/NATIVE_OCR_ANDROID.md) | current-source | reference | guide |

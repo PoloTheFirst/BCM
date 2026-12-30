@@ -751,3 +751,10 @@ In More > Author, choose **App Website** below **Visit GitHub Profile** to open 
 In BCM Plus, **Plugins** sits next to **More**. The **Plugin Marketplace** and its five groups start enabled on a fresh install. The marketplace switch pauses all groups while keeping their individual choices. Group switches control which tools appear under **Search → Online**. Online access has a separate switch.
 
 Use the bin and confirm **Remove** to remove a group. Restore the marketplace first if necessary, then restore the group and turn it on. Restoring a bundled plugin works offline. **Import plugin** accepts supported descriptors. See the [plugin guide](BUNDLED_PLUGINS.md) for group ordering and standalone builds.
+
+
+## Reviewing a cover before saving
+
+**Saved copy · not open** means the workbook is available locally. Tap **Open saved copy** to use it. In the record form, check the provider, filename and row. A sheet without an editable URL field can show the source website for reference, but the link will stay out of the workbook.
+
+In BCM Plus, choose **Pick result** and select the source under the matching preview. BCM looks for a title on that card. If there is no usable caption, an exact minne, Creema, BOOTH, Mercari Japan or Amazon Japan listing can supply the title. BCM checks only the selected product ID. A catalogue match still takes priority. If the shop blocks access or cannot confirm the product, check the source and enter the missing title yourself. **Cancel lookup** leaves the link available for review.

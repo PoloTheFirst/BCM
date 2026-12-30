@@ -5,12 +5,12 @@
 <p align="center"><strong>Compare cover photos with your workbook and save promising matches.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/version.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/version.svg"><img src="https://img.shields.io/badge/source-3.0.0--dev.14-563545?style=flat&amp;labelColor=80435c" alt="Source 3.0.0-dev.14"></picture></a>
+  <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/version.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/version.svg"><img src="https://img.shields.io/badge/source-3.0.0--dev.15-563545?style=flat&amp;labelColor=80435c" alt="Source 3.0.0-dev.15"></picture></a>
   <a href="#editions"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/feature.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/feature.svg"><img src="https://img.shields.io/badge/Edition-Plus-fcdde6?style=flat&amp;labelColor=80435c" alt="Edition Plus"></picture></a>
   <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/platform.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/platform.svg"><img src="https://img.shields.io/badge/Android-fff1dc?style=flat&amp;labelColor=80435c" alt="Android"></picture></a>
 </p>
 
-<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.14"><strong>Preview v3.0.0-dev.14</strong></a> · Stable 3.0.0 is unreleased · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
+<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.15"><strong>Preview v3.0.0-dev.15</strong></a> · Stable 3.0.0 is unreleased · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
 <p align="center">Pronounce BCM <strong>/ˈbek.əm/</strong>, like Beckham in British English.</p>
 
@@ -75,7 +75,7 @@ Check which plugins ship with Plus and which online lookups you want to use.
 
 ## Editions
 
-[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.14](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.14)
+[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.15](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.15)
 
 The two editions use the same Android app ID. Back up your data before switching. A v3 preview may have a higher version code than the stable APK.
 
@@ -97,6 +97,8 @@ If Android rejects an update, keep the installed app and its data. Check the sig
 <summary>Development prereleases</summary>
 
 ### Development prereleases
+
+**v3.0.0-dev.15** helps BCM Plus fill missing titles from a selected Lens card or a supported shop listing. Both editions distinguish saved copies from open workbooks and explain when a source link cannot be stored. [Preview notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.15).
 
 **v3.0.0-dev.14** links each APK to its own annotated source tag. In BCM Plus, pick a cover in All or Images to review its source and suggested title. Check Google’s saved SafeSearch choice inside Lens. [Preview notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.14).
 

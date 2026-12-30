@@ -20,8 +20,12 @@ internal object LensCaption {
     private val creemaItem = Regex("""/item/[1-9][0-9]*/detail/?""")
     private val yahooPrefix = Regex("""^Yahoo!オークション\s*[-–—]\s*""")
     private val seller = Regex("""の通販 by .{1,80}｜ラクマ$""")
-    private val boilerplate = Regex(
+    // Also embedded as a JS regex literal so a placeholder never suppresses a better heading.
+    internal val boilerplate = Regex(
         """(?:google(?: lens| images)?|images?|all|visit(?: site)?|see more|more|open|cover|thumbnail|visual matches|exact matches|""" +
+            """(?:view|open|visit|select|see|show)(?: the)? (?:image|page|website|result)|(?:book|product) (?:cover|photo|image)|""" +
+            """(?:image|photo|result) ?(?:#?[0-9]+|from .*)|preview|photo|picture|shop|website|source|sponsored|""" +
+            """amazon(?: japan)?|minne|creema|booth|mercari|画像を表示|表紙|サムネイル|サイトにアクセス|""" +
             """画像|すべて|検索結果|同人誌|中古|商品詳細|メルカリ|ラクマ|Yahoo!.*|DLsite|駿河屋|\d+\s*[×x]\s*\d+|""" +
             """(?:.* · )?[a-z]{0,8}\d{4,}|[a-z0-9.-]+\.[a-z]{2,})""",
         RegexOption.IGNORE_CASE,
@@ -40,7 +44,7 @@ internal object LensCaption {
         if (text.contains("Yahoo!", true) && host != "yahoo.co.jp" && !host.endsWith(".yahoo.co.jp")) return ""
         val booth = boothHost.matches(uri.host.lowercase())
         val zineListing = (host == "minne.com" && minneItem.matches(uri.rawPath)) ||
-            (host == "creema.jp" && creemaItem.matches(uri.rawPath))
+            (host in setOf("creema.jp", "tw.creema.net") && creemaItem.matches(uri.rawPath))
         if (zineListing && text.startsWith("同人誌") && '「' in text) {
             text = quotedZine.matchEntire(text)?.groupValues?.get(1)?.trim() ?: return ""
         } else if (text.endsWith(" - BOOTH", ignoreCase = true) || (booth && text.startsWith("同人誌"))) {

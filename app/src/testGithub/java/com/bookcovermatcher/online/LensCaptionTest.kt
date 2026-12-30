@@ -10,7 +10,8 @@ class LensCaptionTest {
 
     @Test fun quotedZineTitlesRequireCompleteListingCaptions() {
         val caption = "同人誌　「ゆるっと一人旅8　台湾 2024.4」"
-        for (url in listOf("https://minne.com/items/39918102", "https://www.creema.jp/item/17616944/detail")) {
+        for (url in listOf("https://minne.com/items/39918102", "https://www.creema.jp/item/17616944/detail",
+            "https://tw.creema.net/item/17616944/detail")) {
             assertEquals("ゆるっと一人旅8 台湾 2024.4", LensCaption.title(caption, url))
             assertEquals("", LensCaption.title("$caption + 「別冊」", url))
             assertEquals("", LensCaption.title("同人誌「=SUM(A1)」", url))
@@ -58,6 +59,7 @@ class LensCaptionTest {
     @Test fun refusesPartialAdsLabelsIdentifiersUnsafeTextAndOversizeCaptions() {
         for (text in listOf(
             "", " ", "Google Lens", "Suruga-ya · ZHORO14531", "MyAnimeList · 99724", "画像", "Visit", "Yahoo!オークション", "駿河屋", "ZHORO14531", "RJ12345678",
+            "Result 3", "Image from example.org", "Product image", "Book cover", "Visit page", "minne", "Creema",
             "¥3,000", "720 × 1280", "2026", "www.suruga-ya.jp", "marketplace.jp", "https://example.org/title",
             "中国嫁日記 同人誌…", "希有馬屋 ... 総集編", "日本の ⋯", "Title | Other book", "Title\nAdvertisement",
             "=SUM(A1)", "Title\u202E123", "Title\u0000", "<script>Title", "本".repeat(181), "本".repeat(800),

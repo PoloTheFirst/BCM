@@ -14,7 +14,7 @@ maintenance:
   cadence: standard
   release_track: edition
   purpose: general
-  docs_synced_version: "3.0.0-dev.14"
+  docs_synced_version: "3.0.0-dev.15"
   standards:
     agent_surface: android
     backend: kotlin

@@ -25,7 +25,7 @@ After installation, [set up BCM Plus and compare your first cover](BCM_PLUS.md).
 
 ## Development and published builds
 
-The [release index](../reference/RELEASE_INDEX.md) lists the published versions by date. **3.0.0-dev.14** (2999914) is the published preview for both editions. See the [dev.14 preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.14) for the APKs. The previous [shared preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.13) is **3.0.0-dev.13** (2999913). A phone with a newer development build should keep it. Do not uninstall it to force a downgrade.
+The [release index](../reference/RELEASE_INDEX.md) lists the published versions by date. **3.0.0-dev.15** (2999915) is the published preview for both editions. See the [dev.15 preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.15) for the APKs. The previous [shared preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.14) is **3.0.0-dev.14** (2999914). A phone with a newer development build should keep it. Do not uninstall it to force a downgrade.
 
 For **v3.0.0-dev.9 (2999909)**, choose `BCM-v3.0.0-dev.9.apk` for the standard edition or `BCM-Plus-v3.0.0-dev.9.apk` for BCM Plus. Code **2999909** updates either dev.8 code when signed with the same release key.
 

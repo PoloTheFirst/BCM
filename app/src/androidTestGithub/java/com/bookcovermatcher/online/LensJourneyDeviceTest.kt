@@ -89,6 +89,12 @@ class LensJourneyDeviceTest {
     @Test fun verifiedProductTitleTakesPriorityOverCardCaption() =
         journey(selected = true, caption = "Different cover title")
 
+    private val zine = "https://minne.com/items/39918102"
+    @Test fun missingCardTitleChecksOnlySelectedListingAndOpensDriveReview() =
+        journey(selected = true, reopen = true, page = zine, caption = "Image")
+    @Test fun missingShopMetadataKeepsOriginalLinkAndEditableDraft() =
+        journey(selected = false, page = zine, caption = "Image")
+
     private fun journey(selected: Boolean, reopen: Boolean = false, page: String = url, caption: String? = null) {
         assumeTrue(InstrumentationRegistry.getArguments().getString("lensJourney") == "true")
         assumeTrue(Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish" || Build.MODEL.startsWith("sdk_gphone"))
@@ -167,6 +173,10 @@ class LensJourneyDeviceTest {
                                         queries.add(Triple(source.name, query, limit))
                                         listing(query)
                                     },
+                                    productTitle = { link ->
+                                        queries.add(Triple("listing", link, 1))
+                                        if (selected) "ゆるっと一人旅8 台湾 2024.4" else ""
+                                    },
                                     browser = { _, pick, _, close ->
                                         LensResultControls(matches, checked = true, error = false,
                                             pick = { if (caption == null) pick(it) else pick(it, caption) },
@@ -194,7 +204,12 @@ class LensJourneyDeviceTest {
                         assertEquals(SearchResultsTab.ONLINE, ui.value.searchTab)
                         assertEquals(page, online.ui.value.reverse.candidates.single().sourceUrl)
                         val expected = mapOf(4 to url, 7 to id)
-                        if (page == marketPage) {
+                        if (page == zine) {
+                            assertEquals(listOf(Triple("listing", zine, 1)), queries.toList())
+                            val values = if (selected) mapOf(0 to "ゆるっと一人旅8 台湾 2024.4", 4 to zine) else mapOf(4 to zine)
+                            assertEquals(values, form.values)
+                            assertEquals(values[0].orEmpty(), online.ui.value.reverse.candidates.single().title)
+                        } else if (page == marketPage) {
                             assertTrue(queries.isEmpty())
                             assertEquals(mapOf(0 to "中国嫁日記 同人誌 総集編", 4 to marketPage), form.values)
                         } else if (selected) {

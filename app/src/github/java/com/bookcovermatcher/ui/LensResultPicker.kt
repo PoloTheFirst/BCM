@@ -125,6 +125,8 @@ internal fun LensSelectionDialog(
                     if (selection.caption.isNotBlank()) {
                         Text(selection.caption, style = MaterialTheme.typography.titleMedium)
                         Text("Import this link and review the suggested details.")
+                    } else if (selection.sources.any { com.bookcovermatcher.online.LensProductTitle.supports(it.url) }) {
+                        Text("Choose a source to import. BCM checks supported shops for a missing title using the product ID.")
                     } else Text("Choose a source to import. Exact products can fill the record.")
                     selection.sources.forEach { source ->
                         OutlinedButton({ pick(source.url) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

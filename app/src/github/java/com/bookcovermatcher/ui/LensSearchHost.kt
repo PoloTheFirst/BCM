@@ -41,6 +41,7 @@ import com.bookcovermatcher.ToastKind
 import com.bookcovermatcher.core.online.ProductSearchDataSource
 import com.bookcovermatcher.core.online.ProductSearchOutcome
 import com.bookcovermatcher.online.DiscoveryRecord
+import com.bookcovermatcher.online.LensProductTitle
 import com.bookcovermatcher.online.LensCaption
 import com.bookcovermatcher.online.LensPage
 import com.bookcovermatcher.online.LensNavigation
@@ -70,6 +71,7 @@ internal class LensImport(private val select: (String, String) -> Unit) : (Strin
 internal fun LensSearchHost(
     vm: MainViewModel,
     lookup: (ProductSearchDataSource, String, Int) -> ProductSearchOutcome = ProductSearchDataSource::search,
+    productTitle: suspend (String) -> String = LensProductTitle::lookup,
     browser: (@Composable (ReverseDiscovery.LensSearch, LensImport, () -> Unit, () -> Unit) -> Unit)? = null,
 ) {
     val discovery = vm.online.discovery ?: return
@@ -125,7 +127,7 @@ internal fun LensSearchHost(
                     finish()
                     return@LaunchedEffect
                 }
-                val caption = LensCaption.title(picked?.second.orEmpty(), url)
+                var caption = LensCaption.title(picked?.second.orEmpty(), url)
                 val record = discovery.sourceLink(url, "")?.let(DiscoveryRecord::prepare)
                 if (record == null || !discovery.addSourceLink(url, caption)) {
                     vm.showToast("Could not use that page. Choose another result.", ToastKind.INFO)
@@ -139,6 +141,21 @@ internal fun LensSearchHost(
                 vm.selectTab(AppTab.SEARCH)
                 val request = DiscoveryRecord.request(record)
                 val source = request?.let { vm.online.selectedRecordSource(it.providerId) }
+                // Publish the link before any network request so cancellation keeps a usable result.
+                // Only the explicitly chosen public item can supply a missing caption.
+                if (request == null && caption.isBlank() && LensProductTitle.supports(url) && stillSelected()) {
+                    val resolved = try {
+                        productTitle(url)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) { "" }
+                    if (!stillSelected() || vm.ui.value.tab != AppTab.SEARCH) {
+                        finish()
+                        return@LaunchedEffect
+                    }
+                    if (resolved.isNotBlank() && discovery.addSourceLink(url, resolved)) caption = resolved
+                    else vm.showToast("Link imported. No title found on the product page.", ToastKind.INFO)
+                }
                 if (workbook != null && request != null && stillSelected()) {
                     // An exact product link can fill the URL and item ID locally even when a
                     // provider is disabled. Only an explicitly selected provider receives a query.
@@ -155,7 +172,7 @@ internal fun LensSearchHost(
                         vm.openRecordEditor(item.title.ifBlank { caption }, item.author, item.circle, item.sourceUrl,
                             identifier = item.productId, price = item.price, publisher = item.publisher)
                     }
-                } else if (workbook != null && caption.isNotBlank() && stillSelected() &&
+                } else if (workbook != null && (caption.isNotBlank() || LensProductTitle.supports(url)) && stillSelected() &&
                     vm.ui.value.tab == AppTab.SEARCH) {
                     vm.openRecordEditor(title = caption, url = record.sourceUrl)
                 }
@@ -178,7 +195,7 @@ internal fun LensSearchHost(
                         }
                     } else {
                         Column(Modifier.safeDrawingPadding().padding(WorkspaceSpacing.section), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
-                            Text("Checking the selected page…", style = MaterialTheme.typography.titleMedium)
+                            Text(if (LensProductTitle.supports(url)) "Checking the selected shop for a title…" else "Checking the selected page…", style = MaterialTheme.typography.titleMedium)
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                             TextButton(onClick = { finish() }) { Text("Cancel lookup") }
                         }
