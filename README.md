@@ -10,7 +10,7 @@
   <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/platform.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/platform.svg"><img src="https://img.shields.io/badge/Android-fff1dc?style=flat&amp;labelColor=80435c" alt="Android"></picture></a>
 </p>
 
-<p align="center">Unreleased 3.0.0 · dev.12 preview · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
+<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.12"><strong>Preview v3.0.0-dev.12</strong></a> · Stable 3.0.0 is unreleased · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
 <p align="center">Pronounce BCM <strong>/ˈbek.əm/</strong>, like Beckham in British English.</p>
 
@@ -18,7 +18,7 @@
 
 ### Try the development build
 
-Open **Google Drive → Google Picker**, select one Excel workbook and tap **Insert**. For OneDrive, choose **OneDrive**. **Choose file** opens Android Files. Check the source above the workbook name in **Saved**, especially if two copies share a name. With one pinned copy, tap **Open saved copy** on Home. Turn on **Open on launch** to use that copy next time.
+Open **Google Drive → Google Picker**, select one Excel workbook and tap **Insert**. For OneDrive, choose **OneDrive**. **Choose file** opens Android Files. Check the source above the workbook name in **Saved**, especially if two copies share a name. A pin adds a shortcut. To open a workbook automatically, open the correct copy on Home and enable **Open on launch**. [Check the Drive link and try a record without saving](docs/guides/USER_GUIDE.md#update-a-linked-catalogue).
 
 Tap **Choose image** to check the corners of a photo or **Camera** to capture a new cover. Use **Add record** for a new row or **Edit existing** for an existing one. On long forms, **Unfilled** keeps blank fields together. Review checks the proposed change against the local workbook. Choose **Keep editing** to return without updating the original. **Clear cover and results** keeps the workbook active.
 

@@ -13,6 +13,7 @@ from android_version import resolve_version
 from git_runner import output
 
 ROOT = Path(__file__).resolve().parents[1]
+FIRST_SHARED_PREVIEW = resolve_version("3.0.0-dev.11")[1]
 # id, branch, flavor, tag pattern, published asset prefix
 EDITIONS = {
     "plus": ("bookcovermatcher", "main", "github", "v*[0-9]", "BCM-Plus"),
@@ -70,6 +71,38 @@ def check_publication(plan: dict, publication: dict, commit: str, apk: Path | No
                 raise ValueError("APK digest mismatch")
 
 
+def shared_preview(plan: dict) -> bool:
+    return plan["channel"] == "development" and plan["versionCode"] >= FIRST_SHARED_PREVIEW
+
+
+def check_preview_assets(tag: str, assets: list[dict]) -> None:
+    """Verify both uploads. Each edition receipt independently pins its own digest."""
+    expected = {f"{prefix}-{tag}.apk" for *_, prefix in EDITIONS.values()}
+    digests = set()
+    for asset in assets:
+        name = asset.get("name")
+        if not isinstance(name, str) or not name:
+            raise ValueError("Missing release asset name")
+        if not name.lower().endswith(".apk"):
+            continue
+        digest = asset.get("digest")
+        size = asset.get("size")
+        if (
+            name not in expected
+            or asset.get("state") != "uploaded"
+            or type(size) is not int
+            or size <= 0
+            or not isinstance(digest, str)
+            or not re.fullmatch(r"sha256:[a-f0-9]{64}", digest)
+            or digest in digests
+        ):
+            raise ValueError("Expected two distinct, complete BCM and BCM Plus APK uploads")
+        expected.remove(name)
+        digests.add(digest)
+    if expected:
+        raise ValueError(f"Missing preview APK: {', '.join(sorted(expected))}")
+
+
 def check_release(plan: dict, publication: dict, receipt: dict) -> None:
     """Check a saved GitHub API response for the shared preview, never a stable Latest."""
     url = f"https://github.com/PoloTheFirst/BCM/releases/tag/{plan['releaseTag']}"
@@ -87,6 +120,12 @@ def check_release(plan: dict, publication: dict, receipt: dict) -> None:
     assets = receipt.get("assets")
     if not isinstance(assets, list) or not all(isinstance(a, dict) for a in assets):
         raise ValueError("Missing GitHub release assets")
+    if shared_preview(plan):
+        notes = output(["cat-file", "blob", f"refs/tags/{plan['releaseTag']}:CHANGELOG.md"], cwd=ROOT)
+        body = receipt.get("body")
+        if not isinstance(body, str) or body.encode("utf-8") != notes:
+            raise ValueError("GitHub release notes differ from the tagged CHANGELOG.md")
+        check_preview_assets(plan["releaseTag"], assets)
     matches = [a for a in assets if a.get("name") == plan["asset"]]
     if (
         len(matches) != 1
@@ -119,27 +158,45 @@ def publication_commit(plan: dict, record: dict, requested: str | None) -> str:
         raise ValueError("Expected an annotated shared release tag")
     play_manifest = output(["show", tagged + ":atelier.yaml"], cwd=ROOT, text=True)
     select("play", play_manifest, plan["version"], plan["releaseTag"])
-    if plan["flavor"] == "play":
-        return tagged
     pin = record.get("commit")
+    if shared_preview(plan):
+        notes = output(["cat-file", "blob", tagged + ":CHANGELOG.md"], cwd=ROOT)
+        pins = re.findall(
+            rb"\[BCM Plus source\]\(https://github\.com/PoloTheFirst/BCM/tree/([a-f0-9]{40})\)", notes
+        )
+        if len(pins) != 1 or notes.count(b"[BCM Plus source](") != 1:
+            raise ValueError("Expected one exact BCM Plus source link in the tagged CHANGELOG.md")
+        pin = pins[0].decode("ascii")
+        if plan["flavor"] == "github" and record.get("commit") != pin:
+            raise ValueError("BCM Plus receipt disagrees with the tagged source link")
+        if output(["cat-file", "-t", pin], cwd=ROOT, text=True).strip() != "commit":
+            raise ValueError("BCM Plus source must link directly to a commit")
+    elif plan["flavor"] == "play":
+        return tagged
     if not isinstance(pin, str) or not re.fullmatch("[0-9a-f]{40}", pin):
         raise ValueError("Expected the full Plus build commit")
     if output(["show", pin + version_file], cwd=ROOT, text=True).strip() != plan["version"]:
         raise ValueError("Plus commit version disagrees with the shared tag")
-    output(["merge-base", "--is-ancestor", pin, "HEAD"], cwd=ROOT, text=True)
+    if plan["flavor"] == "github":
+        output(["merge-base", "--is-ancestor", pin, "HEAD"], cwd=ROOT, text=True)
     manifest = output(["show", pin + ":atelier.yaml"], cwd=ROOT, text=True)
     select("plus", manifest, plan["version"], plan["releaseTag"])
-    return pin
+    return pin if plan["flavor"] == "github" else tagged
 
 
 def check(args: argparse.Namespace) -> dict:
     manifest = (ROOT / "atelier.yaml").read_text(encoding="utf-8")
     current = (ROOT / "gradle/android-version.txt").read_text(encoding="utf-8").strip()
     if not args.published:
-        if args.apk or args.release_json:
-            raise ValueError("Use --published to check an APK or GitHub release")
+        if args.apk or args.release_json or args.receipt:
+            raise ValueError("Use --published to check an edition receipt, APK or GitHub release")
         return {**select(args.edition, manifest, current, args.source_tag), "evidence": "source-only"}
-    record = json.loads((ROOT / "tools/edition-release.json").read_text(encoding="utf-8"))
+    receipt = args.receipt or ROOT / "tools/edition-release.json"
+    if not receipt.is_file() or receipt.is_symlink():
+        raise ValueError("Use a regular edition receipt file")
+    record = json.loads(receipt.read_text(encoding="utf-8"))
+    if not isinstance(record, dict) or not isinstance(record.get("version"), str):
+        raise ValueError("Expected an edition receipt with a version")
     plan = select(args.edition, manifest, record["version"])
     commit = publication_commit(plan, record, args.source_tag)
     check_publication(plan, record, commit, args.apk)
@@ -155,6 +212,11 @@ def main() -> int:
     parser.add_argument("--edition", choices=EDITIONS, required=True)
     parser.add_argument("--source-tag", help="Require the shared tag or the recorded historical source tag")
     parser.add_argument("--published", action="store_true", help="Check the recorded development release")
+    parser.add_argument(
+        "--receipt",
+        type=Path,
+        help="With --published, use an archived receipt instead of tools/edition-release.json",
+    )
     parser.add_argument(
         "--apk", type=Path, help="Also check a local signed download against its pinned SHA-256"
     )

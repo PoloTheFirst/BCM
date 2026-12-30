@@ -23,6 +23,7 @@ import com.bookcovermatcher.data.RemoteOrigin
 import com.bookcovermatcher.data.WorkbookLibrary
 import com.bookcovermatcher.data.WorkbookOrigin
 import com.bookcovermatcher.data.googledrive.SelectedDriveFile
+import com.bookcovermatcher.data.launchKey
 import com.bookcovermatcher.ui.LensResultControls
 import com.bookcovermatcher.ui.LensSearchHost
 import com.bookcovermatcher.ui.theme.BookCoverTheme
@@ -79,8 +80,10 @@ class LensJourneyDeviceTest {
 
     @Test fun selectedProviderEnrichesOnlyTheTappedMatch() = journey(selected = true)
     @Test fun deselectedProviderKeepsOnlyLinkAndIdWithoutLookup() = journey(selected = false)
+    @Test fun launchChoiceSurvivesPinnedOneDriveTwinAndLensReviewLeavesBothIntact() =
+        journey(selected = true, reopen = true)
 
-    private fun journey(selected: Boolean) {
+    private fun journey(selected: Boolean, reopen: Boolean = false) {
         assumeTrue(InstrumentationRegistry.getArguments().getString("lensJourney") == "true")
         assumeTrue(Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish" || Build.MODEL.startsWith("sdk_gphone"))
         val base = inst.targetContext
@@ -100,6 +103,12 @@ class LensJourneyDeviceTest {
             val bytes = fixture.workbook(1)
             val entry = (library.importLinked(bytes.inputStream(), "Sample.xlsm", 2L, WorkbookOrigin.GOOGLE_DRIVE,
                 RemoteOrigin("fixture-only", accountKey = SelectedDriveFile.GRANT_KEY)) as ImportResult.Added).workbook
+            // Match the filename and contents exactly. Neither is enough to identify a destination.
+            val twin = if (reopen) {
+                val other = (library.importLinked(bytes.inputStream(), "Sample.xlsm", 3L, WorkbookOrigin.ONEDRIVE,
+                    RemoteOrigin("fixture-twin", accountKey = "test-account")) as ImportResult.Added).workbook
+                requireNotNull(library.setPinned(other.id, true))
+            } else null
             val index = File(directory, "library.json")
             val before = index.readBytes()
             val files = requireNotNull(directory.list()).toSet()
@@ -115,10 +124,17 @@ class LensJourneyDeviceTest {
                 lateinit var host: ComponentActivity
                 screen.onActivity { host = it }
                 runBlocking {
+                    if (twin != null) fixture.withViewModel(app) {
+                        chooseSavedCopy(entry)
+                        val visible = requireNotNull(ui.first { !it.workbookLoading && it.workbook != null }.workbook)
+                        setLaunchWorkbook(visible, true)
+                        assertEquals(entry.launchKey(), ui.value.launchWorkbookKey)
+                    }
                     fixture.withViewModel(app) {
                         val vm = this
-                        chooseSavedCopy(entry)
+                        if (reopen) openLaunchWorkbook() else chooseSavedCopy(entry)
                         val book = requireNotNull(ui.first { !it.workbookLoading && it.workbook != null }.workbook)
+                        assertEquals(entry.launchKey(), book.savedKey)
                         onImagePicked(Uri.fromFile(png))
                         val crop = requireNotNull(cropReview.first { it != null })
                         finishCrop(crop.image)
@@ -187,6 +203,25 @@ class LensJourneyDeviceTest {
                         assertFalse(form.cloudReview)
                         assertFalse(form.afterSave.continues)
                         assertFalse(form.edited)
+                        if (reopen) {
+                            // Check a hand-filled field alongside the real imported suggestions.
+                            records.change(5, "Review only")
+                            records.reviewCloud()
+                            val review = requireNotNull(records.ui.first { it != null && !it.busy })
+                            assertNull(review.error)
+                            assertTrue(review.cloudReview)
+                            assertEquals("Google Drive", review.provider)
+                            assertEquals(entry.launchKey(), review.linked?.launchKey())
+                            assertEquals(entry.launchKey(), ui.value.launchWorkbookKey)
+                            assertEquals(form.values + (5 to "Review only"), review.values)
+                            assertArrayEquals(jpeg, review.cover)
+                            assertNull(review.editRow)
+                            assertFalse(review.expansionAccepted)
+                            val sheet = requireNotNull(review.sheet)
+                            assertEquals("Books", sheet.sheet.name)
+                            assertEquals(129, sheet.row + 1)
+                            assertEquals("Existing volume 128", sheet.records.last().values.first())
+                        }
                         // No record editor submit callback, picker or authorization launcher is mounted.
                         host.setContent {}
                     }
@@ -195,6 +230,7 @@ class LensJourneyDeviceTest {
             assertEquals(files, requireNotNull(directory.list()).toSet())
             assertArrayEquals(before, index.readBytes())
             assertArrayEquals(bytes, library.fileOf(entry).readBytes())
+            if (twin != null) assertArrayEquals(bytes, library.fileOf(twin).readBytes())
         } finally {
             RemoteDiagnostics.sink = oldSink
             try { app.dispose() } finally { root.deleteRecursively() }

@@ -21,6 +21,9 @@ class LensCardDeviceTest {
         val result = CompletableFuture<List<String>>()
         val first = "https://www.suruga-ya.jp/product/detail/ZHORE000001"
         val unrelated = "https://www.suruga-ya.jp/product/detail/ZHORE000002"
+        val card = "https://www.suruga-ya.jp/product/detail/ZHORO46645"
+        val longLink = "https://www.suruga-ya.jp/product/detail/ZHORE000003"
+        val thumbnail = "https://cdn.example.org/cover.jpg?token=" + "x".repeat(5000)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val browser = WebView(activity)
@@ -40,9 +43,15 @@ class LensCardDeviceTest {
                     <button>Sample book</button>
                     <a hidden aria-hidden="true" href="/imgres?imgurl=$unrelated&amp;imgrefurl=$first&amp;w=357"></a>
                     <a hidden href="$unrelated"></a>
+                    <div data-lpage="$card">Rendered product card</div>
+                    <div hidden data-lpage="$unrelated">Unrelated hidden card</div>
+                    <a hidden href="/imgres?imgurl=$thumbnail&amp;imgrefurl=$longLink"></a>
+                    <a hidden href="/imgres?imgurl=$unrelated"></a>
+                    <a hidden href="/imgres?imgrefurl=$unrelated&amp;imgrefurl=$first"></a>
+                    <a hidden href="https://other.example.org/imgres?imgrefurl=$unrelated"></a>
                 """.trimIndent(), "text/html", "UTF-8", null)
             }
-            assertEquals(listOf(first), result.get(15, TimeUnit.SECONDS))
+            assertEquals(listOf(first, card, longLink), result.get(15, TimeUnit.SECONDS))
         }
     }
 

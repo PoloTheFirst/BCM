@@ -48,15 +48,31 @@ internal object LensPage {
 
     // Lens draws a clickable card above its /imgres anchor. The real anchor can have zero
     // layout bounds. Read the page URL in imgrefurl, never the CDN thumbnail in imgurl.
-    // Repeated navigation links should not exhaust the bounded result list before reaching
-    // the image cards. Ignore same-page Google controls before sending candidate URLs to Kotlin.
+    // Some cards carry the landing page on the card itself. Only read that field on
+    // rendered cards. Do not inspect image sources, text, scripts or page state.
     const val RESULT_LINKS = """(() => {
         const links = new Set();
-        for (const a of document.links) {
-            if (a.protocol !== 'https:' || a.href.length > 4096) continue;
-            const wrapped = a.pathname === '/imgres' || a.pathname === '/url';
-            if (!wrapped && (a.origin === location.origin || !a.getClientRects().length)) continue;
-            links.add(a.href);
+        for (const card of document.querySelectorAll('a[href], area[href], [data-lpage]')) {
+            const landing = card.getAttribute('data-lpage');
+            if (landing && landing.length <= 2048 && landing.startsWith('https://') &&
+                card.getClientRects().length) {
+                links.add(landing);
+                if (links.size >= 160) break;
+            }
+            if (card.protocol !== 'https:' || card.username || card.password) continue;
+            if (card.pathname === '/imgres' || card.pathname === '/url') {
+                // A long thumbnail or tracking query can dwarf the actual page link.
+                // Keep the wrapper origin and the single raw destination for route()
+                // to validate and decode once. Never turn imgurl into a product link.
+                if (card.href.length > 32768) continue;
+                const keys = card.pathname === '/imgres' ? ['imgrefurl'] : ['url', 'q'];
+                const fields = card.search.slice(1).split('&').filter(p => keys.includes(p.split('=', 1)[0]));
+                if (fields.length !== 1) continue;
+                const wrapped = card.origin + card.pathname + '?' + fields[0];
+                if (wrapped.length <= 4096) links.add(wrapped);
+            } else if (card.origin !== location.origin && card.href.length <= 2048 && card.getClientRects().length) {
+                links.add(card.href);
+            }
             if (links.size >= 160) break;
         }
         return Array.from(links);

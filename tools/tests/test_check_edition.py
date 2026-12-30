@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import hashlib
+import json
 import sys
 import tempfile
 import unittest
+from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch as mock_patch
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "docs"))
-from check_edition import EDITIONS, check_publication, check_release, publication_commit, select  # noqa: E402  # Import after adding the local tools directory.
+from check_edition import EDITIONS, check, check_publication, check_release, publication_commit, select  # noqa: E402  # Import after adding the local tools directory.
 from release_title import check_event, check_payload  # noqa: E402  # Project tools are on the path.
 
 
@@ -19,6 +21,10 @@ def manifest(edition):
         f"project:\n  id: {project}\n  expected_branch: {branch}\n"
         f'  release_tag_pattern: "{pattern}"\n  github: PoloTheFirst/BCM\n'
     )
+
+
+def preview_notes(pin):
+    return f"Verified · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/{pin})\n".encode()
 
 
 class SelectEdition(unittest.TestCase):
@@ -70,21 +76,82 @@ class SelectEdition(unittest.TestCase):
         plan = select("plus", manifest("plus"), version)
         pin, tagged = "a" * 40, "b" * 40
         record = {**plan, "commit": pin}
-        responses = [tagged, version, "tag", manifest("play"), version, "", manifest("plus")]
+        notes = preview_notes(pin)
+        responses = [tagged, version, "tag", manifest("play"), notes, "commit", version, "", manifest("plus")]
         with mock_patch("check_edition.output", side_effect=responses) as git:
             self.assertEqual(publication_commit(plan, record, plan["releaseTag"]), pin)
-            self.assertEqual(git.call_args_list[5].args[0], ["merge-base", "--is-ancestor", pin, "HEAD"])
+            self.assertEqual(git.call_args_list[4].args[0], ["cat-file", "blob", tagged + ":CHANGELOG.md"])
+            self.assertEqual(git.call_args_list[7].args[0], ["merge-base", "--is-ancestor", pin, "HEAD"])
         for index, value in (
             (1, "3.0.0-dev.8"),
             (2, "commit"),
             (3, manifest("plus")),
-            (4, "3.0.0"),
-            (6, manifest("play")),
+            (4, b""),
+            (4, notes + notes),
+            (4, notes + preview_notes(pin[:8])),
+            (4, preview_notes("c" * 40)),
+            (4, preview_notes(pin[:10])),
+            (4, notes.replace(b"PoloTheFirst", b"Other")),
+            (5, "tag"),
+            (6, "3.0.0"),
+            (8, manifest("play")),
         ):
             wrong = responses.copy()
             wrong[index] = value
             with mock_patch("check_edition.output", side_effect=wrong), self.assertRaises(ValueError):
                 publication_commit(plan, record, None)
+
+    def test_play_tag_verifies_the_source_link_into_the_separate_plus_history(self):
+        version = "3.0.0-dev.12"
+        plan = select("play", manifest("play"), version)
+        pin, tagged = "a" * 40, "b" * 40
+        responses = [tagged, version, "tag", manifest("play"), preview_notes(pin), "commit", version]
+        with mock_patch("check_edition.output", side_effect=[*responses, manifest("plus")]) as git:
+            self.assertEqual(publication_commit(plan, {"commit": tagged}, None), tagged)
+            self.assertEqual(git.call_args_list[-1].args[0], ["show", pin + ":atelier.yaml"])
+        with (
+            mock_patch("check_edition.output", side_effect=[*responses, manifest("play")]),
+            self.assertRaises(ValueError),
+        ):
+            publication_commit(plan, {"commit": tagged}, None)
+
+    def test_legacy_plus_receipt_uses_its_historical_tag(self):
+        version = "3.0.0-dev.9"
+        plan = select("plus", manifest("plus"), version)
+        tag = f"v{version}-plus"
+        with mock_patch("check_edition.output", side_effect=["a" * 40, version]) as git:
+            self.assertEqual(publication_commit(plan, {"sourceTag": tag}, tag), "a" * 40)
+            self.assertEqual(git.call_args_list[0].args[0][-1], "refs/tags/" + tag + "^{commit}")
+            self.assertEqual(plan["releaseTag"], f"v{version}")
+
+    def test_external_receipt_is_only_used_for_publication_checks(self):
+        with tempfile.TemporaryDirectory() as tmp, mock_patch("check_edition.ROOT", Path(tmp)):
+            root = Path(tmp)
+            (root / "atelier.yaml").write_text(manifest("plus"))
+            (root / "gradle").mkdir()
+            (root / "gradle/android-version.txt").write_text("3.0.0-dev.13")
+            receipt = root / "plus.json"
+            args = Namespace(
+                edition="plus", receipt=receipt, source_tag=None, published=False, apk=None, release_json=None
+            )
+            with self.assertRaisesRegex(ValueError, "--published"):
+                check(args)
+            args.published = True
+            with self.assertRaises(ValueError):
+                check(args)
+            receipt.write_text("[]")
+            with self.assertRaises(ValueError):
+                check(args)
+            version = "3.0.0-dev.12"
+            plan = select("plus", manifest("plus"), version)
+            pin = "a" * 40
+            record = {**plan, "commit": pin, "sha256": "c" * 64}
+            receipt.write_text(json.dumps(record))
+            with mock_patch("check_edition.publication_commit", return_value=pin):
+                self.assertEqual(check(args)["version"], version)
+                receipt.write_text(json.dumps({**record, "asset": f"BCM-v{version}.apk"}))
+                with self.assertRaises(ValueError):
+                    check(args)
 
     def test_branch_and_selector_cannot_drift(self):
         for wrong in (
@@ -135,6 +202,43 @@ class SelectEdition(unittest.TestCase):
                 ):
                     with self.subTest(patch=patch), self.assertRaises(ValueError):
                         check_release(plan, publication, {**receipt, **patch})
+
+    def test_shared_preview_requires_exact_tagged_notes_and_both_complete_uploads(self):
+        tag = "v3.0.0-dev.12"
+        notes = preview_notes("a" * 40)
+        play = {"name": f"BCM-{tag}.apk", "digest": "sha256:" + "b" * 64, "state": "uploaded", "size": 10}
+        plus = {**play, "name": f"BCM-Plus-{tag}.apk", "digest": "sha256:" + "c" * 64}
+        release = {
+            "tag_name": tag,
+            "name": tag,
+            "html_url": f"https://github.com/PoloTheFirst/BCM/releases/tag/{tag}",
+            "published_at": "2026-12-26T12:00:00Z",
+            "draft": False,
+            "prerelease": True,
+            "body": notes.decode(),
+            "assets": [play, plus, {"name": "SHA256SUMS"}],
+        }
+        for edition, digest in (("play", "b"), ("plus", "c")):
+            plan = select(edition, manifest(edition), tag[1:])
+            record = {"sha256": digest * 64}
+            with self.subTest(edition=edition), mock_patch("check_edition.output", return_value=notes) as git:
+                check_release(plan, record, release)
+                self.assertEqual(git.call_args.args[0], ["cat-file", "blob", f"refs/tags/{tag}:CHANGELOG.md"])
+                for patch in (
+                    {"body": release["body"].rstrip()},
+                    {"body": release["body"].replace("\n", "\r\n")},
+                    {"body": None},
+                    {"assets": [play]},
+                    {"assets": [plus]},
+                    {"assets": [play, plus, plus]},
+                    {"assets": [play, plus, {**plus, "name": "extra.apk"}]},
+                    {"assets": [play, {**plus, "digest": play["digest"]}]},
+                    {"assets": [play, {**plus, "digest": "invalid"}]},
+                    {"assets": [play, {**plus, "state": "starter"}]},
+                    {"assets": [{**play, "size": 0}, plus]},
+                ):
+                    with self.subTest(patch=patch), self.assertRaises(ValueError):
+                        check_release(plan, record, {**release, **patch})
 
     def test_verifies_pinned_apk_and_commit(self):
         plan = select("play", manifest("play"), "3.0.0-dev.9")
