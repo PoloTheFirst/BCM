@@ -29,6 +29,12 @@ def resolve_version(value: str) -> tuple[str, int]:
     return match["name"], code
 
 
+def separate_plus_source(version: str) -> bool:
+    """Starting at dev.14, preview source tags identify the independent Plus history."""
+    name, code = resolve_version(version)
+    return "-dev." in name and code >= resolve_version("3.0.0-dev.14")[1]
+
+
 def source_identity(tag: str) -> tuple[str, int]:
     if not tag.startswith("v"):
         raise ValueError("A BCM release source tag starts with v.")
@@ -40,15 +46,15 @@ def source_identity(tag: str) -> tuple[str, int]:
             if build["code"] != code:
                 raise ValueError("Historical release tag and recorded rebuild code disagree.")
             return build["versionName"], code
-    if tag.endswith("-plus") and tag != "v3.0.0-dev.9-plus":
-        raise ValueError("Use one shared vX.Y.Z or vX.Y.Z-dev.W tag for both editions.")
+    if tag.endswith("-plus") and tag != "v3.0.0-dev.9-plus" and not separate_plus_source(name):
+        raise ValueError("No separate Plus source tag for this version.")
     return name, code
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", nargs="?", help="Android version name or v-prefixed tag")
-    parser.add_argument("--source-tag", help="Shared BCM tag or a recorded historical source tag")
+    parser.add_argument("--source-tag", help="BCM release tag or edition source tag")
     args = parser.parse_args()
     if args.version is not None and args.source_tag is not None:
         parser.error("Specify either an Android version or a source tag.")

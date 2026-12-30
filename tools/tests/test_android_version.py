@@ -70,11 +70,14 @@ class AndroidVersionTest(unittest.TestCase):
         for tag in ("v3.0.0-dev.8", "v3.0.0-dev.8-plus"):
             result = run_version(tag)
             self.assertEqual(result.stdout.strip(), "3.0.0-dev.8 2999908")
+        for tag in ("v3.0.0-dev.14", "v3.0.0-dev.14-plus"):
+            self.assertEqual(run_version(tag).stdout.strip(), "3.0.0-dev.14 2999914")
         for tag, code in (("v1.1.0", 1010000), ("v2.0.0-dev.1", 1999901)):
             result = run_version(tag)
             self.assertEqual(result.stdout.strip(), f"1.1.0-dev.1 {code}")
         for tag in (
             "v3.0.0-dev.11-plus",
+            "v3.0.0-dev.13-plus",
             "v3.0.0-plus",
             "v2.5.1-rc.1",
             "v2.5.1-rc.1-plus",

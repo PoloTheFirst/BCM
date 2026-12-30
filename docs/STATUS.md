@@ -2,11 +2,11 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="VERSIONS.md">Versions</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.13](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.14](../README.md)
 
 ## v2.7.0
 
-The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.13](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.13) previews the unreleased 3.0.0 series. BCM and BCM Plus share one Android app ID. Choose one edition.
+The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.14](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.14) previews the unreleased 3.0.0 series. BCM and BCM Plus share one Android app ID. Choose one edition.
 
 [Release notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Tagged files](https://github.com/PoloTheFirst/BCM/tree/v2.7.0) · [Commit `c4ee32e4`](https://github.com/PoloTheFirst/BCM/commit/c4ee32e4b88197b985a2225fad85ffa70c3f16ee)
 
@@ -18,7 +18,7 @@ The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.
 
 If Android rejects an update, keep the installed app and its data. Check the signer and version code before switching editions.
 
-Source **3.0.0-dev.13** · Build **2999913**
+Source **3.0.0-dev.14** · Build **2999914**
 
 Unreleased source changes are tracked separately from GitHub Latest. Use the tagged files above to reproduce v2.7.0.
 
@@ -40,15 +40,19 @@ Facts reviewed: 2026-12-30 (Asia/Hong_Kong).
 
 ### Working version
 
-The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.13 uses code 2999913. BCM and BCM Plus share the PoloTheFirst/BCM repository.
+The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.14 uses code 2999914. BCM and BCM Plus share the PoloTheFirst/BCM repository.
 
 ### Current Android work
 
-Three workspace layouts, four-edge capture and crop review, optional OCR, author artwork and offline badges. Add or edit an Excel row, review changes and update a linked workbook through Google Picker, personal OneDrive or a writable Android Files document. Choose file and Open Android Files share one document-linking flow. Google Picker uses per-file access. Picker omits optional filters and validates one Excel workbook on return. Excel import accepts prefixed sheet elements. OneDrive checks the workbook before and after a single conditional upload. AppAuth handles OneDrive only. Excel Tables can include up to eight existing rows and 32 plain cells after review and approval, then grow to the first empty row without moving cells. Plus offers Pick result, Page links and Google SafeSearch settings in Lens. It lists matching product links and opens exact product links in a draft. Enabled, selected catalogues can fill a record from an exact product link. External apps return links through Share or Paste. Browser links remain available for incomplete results. Home can reopen a chosen saved workbook on launch. The form can show unfilled fields. Review checks the proposed changes in memory before any provider authorization for the update. The chooser and review identify saved copies by date and size. If a write cannot be confirmed, BCM tries to keep an independent local copy and blocks resubmission from that draft. Store IDs and ISBNs stay separate. After adding a row, choose whether to view it, pick another image or start the camera. The next cover stays on the verified worksheet during the session. The live provider checks remain separate from the offline tests. Local Plus changes use Google’s own image tab, check the SafeSearch choice after a change and resolve selected Google links. A picked card with one landing page can suggest its caption in the form. Verified product details take priority. The workbook still requires confirmation.
+Three workspace layouts, four-edge capture and crop review, optional OCR, author artwork and offline badges. Add or edit an Excel row, review changes and update a linked workbook through Google Picker, personal OneDrive or a writable Android Files document. Choose file and Open Android Files share one document-linking flow. Google Picker uses per-file access. Picker omits optional filters and validates one Excel workbook on return. Excel import accepts prefixed sheet elements. OneDrive checks the workbook before and after a single conditional upload. AppAuth handles OneDrive only. Excel Tables can include up to eight existing rows and 32 plain cells after review and approval, then grow to the first empty row without moving cells. Plus offers Pick result, Page links and Google SafeSearch settings in Lens. It lists matching product links and opens exact product links in a draft. Enabled, selected catalogues can fill a record from an exact product link. External apps return links through Share or Paste. Browser links remain available for incomplete results. Home can reopen a chosen saved workbook on launch. The form can show unfilled fields. Review checks the proposed changes in memory before any provider authorization for the update. The chooser and review identify saved copies by date and size. If a write cannot be confirmed, BCM tries to keep an independent local copy and blocks resubmission from that draft. Store IDs and ISBNs stay separate. After adding a row, choose whether to view it, pick another image or start the camera. The next cover stays on the verified worksheet during the session. The live provider checks remain separate from the offline tests. BCM Plus can use Google’s own image tab, check the SafeSearch choice after a change and resolve selected Google links. A picked card with one landing page can suggest its caption in the form. Verified product details take priority. The workbook still requires confirmation.
+
+### Verified dev.13 downloads
+
+The shared v3.0.0-dev.13 preview links the Plus build from the Standard tag. Both downloads matched their signed APKs. The bundled receipts identify dev.13. Starting with dev.14, the separate annotated Plus source tag must agree with the commit linked from the release notes. Both APKs share one prerelease. Stable Latest remains v2.7.0.
 
 ### Verified dev.12 downloads
 
-GitHub Latest remains v2.7.0. BCM and BCM Plus share prerelease v3.0.0-dev.12. Its annotated tag identifies the Standard commit. The release notes identify the Plus commit. Both public APK downloads matched their signed build hashes. See the release index for both source links and digests. The bundled edition receipt checks dev.12.
+GitHub Latest remains v2.7.0. BCM and BCM Plus share prerelease v3.0.0-dev.12. Its annotated tag identifies the Standard commit. The release notes identify the Plus commit. Both public APK downloads matched their signed build hashes. See the release index for both source links and digests.
 
 ### Earlier snapshot · Configured Android baseline
 

@@ -23,8 +23,10 @@ from check_edition import (  # noqa: E402  # Import after adding the local tools
 from release_title import check_event, check_payload  # noqa: E402  # Project tools are on the path.
 
 
-def manifest(edition):
+def manifest(edition, *, split=False):
     project, branch, _, pattern, *_ = EDITIONS[edition]
+    if split and edition == "plus":
+        pattern = "v*-plus"
     return (
         f"project:\n  id: {project}\n  expected_branch: {branch}\n"
         f'  release_tag_pattern: "{pattern}"\n  github: PoloTheFirst/BCM\n'
@@ -81,17 +83,77 @@ class SelectEdition(unittest.TestCase):
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 check_payload({"tag_name": tag, "name": tag, "prerelease": True})
 
-    def test_tag_push_must_match_configured_version(self):
-        tag = "v" + (TOOLS.parent / "gradle/android-version.txt").read_text().strip()
+    def test_tag_push_must_match_configured_edition_and_version(self):
         env = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF_TYPE": "tag"}
-        with mock_patch.dict("os.environ", {**env, "GITHUB_REF_NAME": tag}):
-            check_event()
-        for wrong in (tag + "-plus", "v0.0.1-dev.1"):
-            with (
-                mock_patch.dict("os.environ", {**env, "GITHUB_REF_NAME": wrong}),
-                self.assertRaises(ValueError),
-            ):
-                check_event()
+        for version in ("3.0.0-dev.13", "3.0.0-dev.14"):
+            for edition in ("play", "plus"):
+                split = version == "3.0.0-dev.14"
+                tag = f"v{version}"
+                expected, swapped = (
+                    (tag + "-plus", tag) if edition == "plus" and split else (tag, tag + "-plus")
+                )
+                for pushed in (expected, swapped, "v0.0.1-dev.1"):
+                    with (
+                        self.subTest(version=version, edition=edition, pushed=pushed),
+                        mock_patch.dict("os.environ", {**env, "GITHUB_REF_NAME": pushed}),
+                        mock_patch.object(
+                            Path, "read_text", side_effect=[manifest(edition, split=split), version]
+                        ),
+                    ):
+                        if pushed == expected:
+                            check_event()
+                        else:
+                            with self.assertRaises(ValueError):
+                                check_event()
+
+    def test_source_tags_are_distinct_but_release_and_android_identity_are_shared(self):
+        version = "3.0.0-dev.14"
+        tag = f"v{version}"
+        for edition in ("play", "plus"):
+            source = tag + "-plus" if edition == "plus" else tag
+            plan = select(edition, manifest(edition, split=True), version, source)
+            self.assertEqual(plan["releaseTag"], tag)
+            self.assertEqual(plan["sourceTag"], source)
+            self.assertEqual(plan["versionCode"], 2999914)
+            self.assertEqual(plan["asset"], f"{EDITIONS[edition][-1]}-{tag}.apk")
+        check_payload({"tag_name": tag, "name": tag, "prerelease": True})
+        with self.assertRaises(ValueError):
+            check_payload({"tag_name": tag + "-plus", "name": tag + "-plus", "prerelease": True})
+        with self.assertRaises(ValueError):
+            select("plus", manifest("plus"), version)
+        with self.assertRaises(ValueError):
+            select("plus", manifest("plus", split=True), version, tag)
+
+    def test_both_editions_require_two_annotated_tags_and_exact_plus_pin(self):
+        version = "3.0.0-dev.14"
+        pin, play = "a" * 40, "b" * 40
+        for edition in ("play", "plus"):
+            plan = select(edition, manifest(edition, split=True), version)
+            record = {**plan, "commit": pin if edition == "plus" else play}
+            responses = [
+                play,
+                version,
+                "tag",
+                manifest("play"),
+                preview_notes(pin),
+                "tag",
+                pin,
+                "commit",
+                version,
+            ]
+            if edition == "plus":
+                responses.append("")
+            responses.append(manifest("plus", split=True))
+            with mock_patch("check_edition.output", side_effect=responses) as git:
+                self.assertEqual(publication_commit(plan, record, plan["sourceTag"]), record["commit"])
+                self.assertEqual(git.call_args_list[0].args[0][-1], "refs/tags/v3.0.0-dev.14^{commit}")
+                self.assertEqual(git.call_args_list[5].args[0][-1], "refs/tags/v3.0.0-dev.14-plus")
+                self.assertEqual(git.call_args_list[6].args[0][-1], "refs/tags/v3.0.0-dev.14-plus^{commit}")
+            for index, value in ((2, "commit"), (5, "commit"), (6, play), (-1, manifest("plus"))):
+                wrong = responses.copy()
+                wrong[index] = value
+                with mock_patch("check_edition.output", side_effect=wrong), self.assertRaises(ValueError):
+                    publication_commit(plan, record, None)
 
     def test_plus_commit_must_belong_to_correct_edition_and_version(self):
         version = "3.0.0-dev.11"
@@ -149,9 +211,9 @@ class SelectEdition(unittest.TestCase):
     def test_external_receipt_is_only_used_for_publication_checks(self):
         with tempfile.TemporaryDirectory() as tmp, mock_patch("check_edition.ROOT", Path(tmp)):
             root = Path(tmp)
-            (root / "atelier.yaml").write_text(manifest("plus"))
+            (root / "atelier.yaml").write_text(manifest("plus", split=True))
             (root / "gradle").mkdir()
-            (root / "gradle/android-version.txt").write_text("3.0.0-dev.13")
+            (root / "gradle/android-version.txt").write_text("3.0.0-dev.14")
             receipt = root / "plus.json"
             args = Namespace(
                 edition="plus", receipt=receipt, source_tag=None, published=False, apk=None, release_json=None
@@ -226,7 +288,7 @@ class SelectEdition(unittest.TestCase):
                         check_release(plan, publication, {**receipt, **patch})
 
     def test_shared_preview_requires_exact_tagged_notes_and_both_complete_uploads(self):
-        tag = "v3.0.0-dev.12"
+        tag = "v3.0.0-dev.14"
         notes = preview_notes("a" * 40)
         play = {"name": f"BCM-{tag}.apk", "digest": "sha256:" + "b" * 64, "state": "uploaded", "size": 10}
         plus = {**play, "name": f"BCM-Plus-{tag}.apk", "digest": "sha256:" + "c" * 64}
@@ -241,7 +303,7 @@ class SelectEdition(unittest.TestCase):
             "assets": [play, plus, {"name": "SHA256SUMS"}],
         }
         for edition, digest in (("play", "b"), ("plus", "c")):
-            plan = select(edition, manifest(edition), tag[1:])
+            plan = select(edition, manifest(edition, split=True), tag[1:])
             record = {"sha256": digest * 64}
             with self.subTest(edition=edition), mock_patch("check_edition.output", return_value=notes) as git:
                 check_release(plan, record, release)
