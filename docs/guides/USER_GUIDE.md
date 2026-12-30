@@ -698,3 +698,8 @@ In More > Author, choose **App Website** below **Visit GitHub Profile** to open 
 ## Plugins
 
 The standard edition has no registered marketplace plugins. PaddleOCR and Chrome Lens are built in and require no plugin import.
+
+
+## Reviewing a cover before saving
+
+**Saved copy · not open** means the workbook is available locally. Tap **Open saved copy** to use it. In the record form, check the provider, filename and row. A sheet without an editable URL field can show the source website for reference, but the link will stay out of the workbook.

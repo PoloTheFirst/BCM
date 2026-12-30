@@ -43,6 +43,13 @@ internal data class ExistingRecordDraft(
     fun changed(column: Int) = original[column].orEmpty() != revised(column)
 }
 
+/** Keep only a display hostname. Source paths and queries may contain private tokens. */
+internal fun recordSourceHost(url: String?): String? {
+    val uri = runCatching { java.net.URI(url?.trim() ?: return null) }.getOrNull() ?: return null
+    if (uri.scheme?.lowercase() !in setOf("https", "http") || uri.rawUserInfo != null) return null
+    return uri.host?.lowercase()?.takeIf { '.' in it && it.last().isLetter() && it.length <= 253 }
+}
+
 /** Draft fields and the cover snapshot live in the ViewModel, never in a Bundle or a log. */
 internal data class WorkbookRecordUi(
     val source: StagedWorkbook,
@@ -65,8 +72,10 @@ internal data class WorkbookRecordUi(
     val error: String? = null,
     val recoveryNotice: String? = null,
     val edited: Boolean = false,
+    val sourceHost: String? = null,
 ) {
     val sheet get() = sheets.getOrNull(selected)
+    val unmappedSourceHost get() = sourceHost?.takeIf { editRow == null && sheet?.hasEditableSource == false }
     val includedCells: Map<String, String> get() {
         val target = sheet ?: return emptyMap()
         if (editRow != null) return emptyMap()
@@ -182,6 +191,7 @@ internal class WorkbookRecordController(
                     sheets = sheets,
                     drafts = drafts,
                     initialValues = drafts,
+                    sourceHost = recordSourceHost(url),
                     selected = if (index >= 0) index else sheets.indexOfFirst {
                         it.bounds != null && it.title != null
                     }.takeIf { it >= 0 } ?: sheets.indexOfFirst { it.title != null }.coerceAtLeast(0),

@@ -40,6 +40,9 @@ internal data class RecordSheet(
     val coverColumn = table.coverColumn(calculatedColumns)
     val reservationColumn = table.reservationColumn(calculatedColumns)
 
+    private val sourceField = fields.firstOrNull { it.name.lowercase().trim() in setOf("url", "link", "source", "source url", "リンク", "網址", "网址") }
+    val hasEditableSource = sourceField != null && sourceField.column !in calculatedColumns
+
     /** Address the original source row and columns, including gaps in either dimension. */
     fun existingValues(row: Int): Map<Int, String> {
         val record = records.getOrNull(records.binarySearchBy(row) { it.row })
@@ -69,11 +72,10 @@ internal data class RecordSheet(
                 named("dlsite", "dlsite id", "作品番号", "作品id", "rj", "rj番号") ?: genericCode
             else -> genericCode
         }
-        val link = fields.firstOrNull { it.name.lowercase().trim() in setOf("url", "link", "source", "source url", "リンク", "網址", "网址") }
         return buildMap {
             for ((field, text) in listOf(table.titleField to title, table.authorField to author, table.circleField to circle,
                 shortField to isbn10, longField to isbn13, isbnField to (isbn13 ?: isbn10),
-                link to url, codeField to identifier, named("price", "価格", "価格（稅込）", "価格（税込）", "値段", "定価", "售價", "价格", "售价") to price,
+                sourceField to url, codeField to identifier, named("price", "価格", "価格（稅込）", "価格（税込）", "値段", "定価", "售價", "价格", "售价") to price,
                 named("publisher", "出版社", "出版元", "発行元") to publisher)) {
                 if (field != null && field.column !in calculatedColumns && !text.isNullOrBlank()) putIfAbsent(field.column, text)
             }

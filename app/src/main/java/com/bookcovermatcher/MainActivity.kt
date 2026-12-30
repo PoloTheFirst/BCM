@@ -24,6 +24,7 @@ import com.bookcovermatcher.ui.theme.rememberDisplaySettings
 /** Keep the pending handoff across rotation, without persisting private links in a saved state bundle. */
 internal class SourceHandoff : ViewModel() {
     val text = mutableStateOf<String?>(null)
+    var launchHandled = false
 }
 
 class MainActivity : ComponentActivity() {
@@ -48,8 +49,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            receiveSource(intent)
+        if (savedInstanceState == null) receiveSource(intent)
+        // Android may restore a task with a saved Bundle after reclaiming the process.
+        // The new ViewModel needs the chosen workbook again. Rotation keeps the old model.
+        if (!handoff.launchHandled) {
+            handoff.launchHandled = true
             if (intent.action == Intent.ACTION_MAIN) viewModel.openLaunchWorkbook()
         }
         setContent {

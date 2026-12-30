@@ -26,6 +26,7 @@ internal fun WorkbookShortcut(entry: SavedWorkbook, enabled: Boolean, onOpen: (S
     ) {
         Column(Modifier.padding(WorkspaceSpacing.card), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Saved copy · not open", style = MaterialTheme.typography.titleSmall)
                 SavedWorkbookIdentity(entry)
                 when (workspace) {
                     Workspace.LIBRARY -> savedWorkbookCounts(entry)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }

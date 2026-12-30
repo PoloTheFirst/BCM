@@ -248,6 +248,18 @@ private fun ExpansionReview(draft: WorkbookRecordUi, onChange: ((Boolean) -> Uni
 }
 
 @Composable
+private fun UnmappedSource(draft: WorkbookRecordUi) {
+    val host = draft.unmappedSourceHost ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.nestedPanel)) {
+        Text("Source · $host", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "This sheet has no editable URL column. The source link won’t be saved to the workbook.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun ReviewCloudRecord(draft: WorkbookRecordUi, controller: WorkbookRecordController, submit: () -> Unit) {
     Dialog(
         onDismissRequest = controller::keepEditing,
@@ -328,6 +340,7 @@ internal fun WorkbookUpdateReview(
                         SavedWorkbookIdentity(file, originalInHeading = !longName)
                     }
                     if (longRow) Text(rowLabel)
+                    UnmappedSource(draft)
                     Text("BCM will replace the entire linked Excel file, including all sheets, and refresh its saved copy.")
                     if (file.remote == null) Text("Android Files will write to the original. Avoid editing it elsewhere until the provider finishes syncing.")
                     if (file.origin == com.bookcovermatcher.data.WorkbookOrigin.ONEDRIVE) {
@@ -630,6 +643,7 @@ internal fun RecordFieldList(
         item {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 header()
+                UnmappedSource(draft)
                 if (row == null && fields.any { it.column in draft.initialValues[draft.selected].orEmpty() }) {
                     Text("Check the suggested values and fill in any missing details.",
                         style = typography.bodyMedium, color = colors.primary)
