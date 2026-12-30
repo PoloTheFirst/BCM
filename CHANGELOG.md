@@ -34,7 +34,7 @@ Android development preview
 
 ### Verified
 
-- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.13) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/5150ee84521fcd1cfbf1b77aea86f47cf21399dc)
+- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.13) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/e956ba04b0c7d7fb0050d2bfd8389d107c4c7f56)
 - [Build instructions](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.13/docs/OPERATIONS.md) · [Authentication and notices](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.13/docs/integrations/APP_AUTH_PROTOTYPE.md)
 
 ### Known limitations
