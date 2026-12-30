@@ -10,6 +10,7 @@ import com.bookcovermatcher.core.excel.comments.SheetCells
 import com.bookcovermatcher.data.ImportResult
 import com.bookcovermatcher.data.WorkbookLibrary
 import com.bookcovermatcher.WorkbookRecordUi
+import com.bookcovermatcher.recordSourceHost
 import com.bookcovermatcher.data.StagedWorkbook
 import java.io.File
 import java.security.MessageDigest
@@ -266,6 +267,28 @@ class WorkbookRecordWriterTest {
         )) {
             val source = workbook("""<row r="1">$headings</row>$values""")
             assertThrows(RecordIssue::class.java) { WorkbookRecordWriter.inspect(source) }
+        }
+    }
+
+    @Test fun sourcePreviewFollowsSheetSelectionAndNeverAddsAnUnmappedValue() {
+        val file = workbook()
+        val mapped = WorkbookRecordWriter.inspect(file).single()
+        val other = mapped.copy(fields = mapped.fields.dropLast(1))
+        val url = "https://Shop.Example.org/private?page=2#hidden"
+        val draft = WorkbookRecordUi(
+            source = StagedWorkbook(file, "Example.xlsx", file.length(), digest(file)),
+            copyName = "Copy.xlsx", sheets = listOf(mapped, other), cover = null,
+            sourceHost = recordSourceHost(url),
+        )
+        assertNull(draft.unmappedSourceHost)
+        assertEquals(url, mapped.initialValues(null, null, null, url)[5])
+        assertTrue(other.initialValues(null, null, null, url).isEmpty())
+        val switched = draft.copy(selected = 1)
+        assertEquals("shop.example.org", switched.unmappedSourceHost)
+        assertEquals(switched.unmappedSourceHost, switched.copy(cloudReview = true).unmappedSourceHost)
+        assertNull(switched.copy(editRow = 3).unmappedSourceHost)
+        for (invalid in listOf(null, "bad link", "https://reader@example.org", "file://example.org/x")) {
+            assertNull(recordSourceHost(invalid))
         }
     }
 

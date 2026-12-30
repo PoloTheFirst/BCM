@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "50ce691119b6992bc00a045c309edf2f83ad7aab09e61e362ca2b050e2ecb321",
+  "fingerprint": "c56acf31e667f37c3066731cf67224db0c1dc221a39f3ca8b33d31006faeb17f",
   "files": [
     {
       "path": ".agent/rules/atelier-standards.md",
@@ -582,8 +582,8 @@
     },
     {
       "path": "docs/_meta/status.json",
-      "bytes": 28935,
-      "sha256": "a34ee3317198b006dedea36a10ab59c3964db126806e3d421efe8f353da84e75",
+      "bytes": 29093,
+      "sha256": "f0e4ed6728a35b1bafe7f000cfd10da6a6b90013c2af4e2daa85c6ddcc9a349d",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -676,8 +676,8 @@
     },
     {
       "path": "docs/guides/USER_GUIDE.md",
-      "bytes": 66657,
-      "sha256": "91876ee5c931f0aaf2d043e52400b92e5113d8cf3cbca485fd680b1f1c965cba",
+      "bytes": 66916,
+      "sha256": "8963ad0d537edb83e70b998687a99d65a272d115c9f993b9fe21388f2907399b",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",

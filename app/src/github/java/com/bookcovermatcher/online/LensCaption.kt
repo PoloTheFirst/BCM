@@ -12,6 +12,12 @@ internal object LensCaption {
             """メルカリ|ラクマ|駿河屋|とらのあな|メロンブックス|DLsite|MyAnimeList\.net)$""",
         RegexOption.IGNORE_CASE,
     )
+    private val boothHost = Regex("""(?:[a-z0-9-]+\.)?booth\.pm""")
+    private val boothItem = Regex("""/(?:ja/)?items/[1-9][0-9]*/?""")
+    private val boothCaption = Regex("""同人誌 ?「([^「」]+)」 - ([^「」|｜<>]{1,80}) - BOOTH""")
+    private val quotedZine = Regex("""同人誌 ?「([^「」]+)」""")
+    private val minneItem = Regex("""/items/[1-9][0-9]*/?""")
+    private val creemaItem = Regex("""/item/[1-9][0-9]*/detail/?""")
     private val yahooPrefix = Regex("""^Yahoo!オークション\s*[-–—]\s*""")
     private val seller = Regex("""の通販 by .{1,80}｜ラクマ$""")
     private val boilerplate = Regex(
@@ -32,10 +38,23 @@ internal object LensCaption {
         if (text.contains("…") || text.contains("...") || text.contains("⋯") || text.contains("://")) return ""
         val host = uri.host.lowercase().removePrefix("www.")
         if (text.contains("Yahoo!", true) && host != "yahoo.co.jp" && !host.endsWith(".yahoo.co.jp")) return ""
-        text = text.replace(yahooPrefix, "").withoutShop()
-        price.find(text)?.let { match ->
-            if (match.range.last != text.lastIndex) return ""
-            text = text.take(match.range.first).trimEnd(' ', '|', '｜', '-', '–', '—').withoutShop()
+        val booth = boothHost.matches(uri.host.lowercase())
+        val zineListing = (host == "minne.com" && minneItem.matches(uri.rawPath)) ||
+            (host == "creema.jp" && creemaItem.matches(uri.rawPath))
+        if (zineListing && text.startsWith("同人誌") && '「' in text) {
+            text = quotedZine.matchEntire(text)?.groupValues?.get(1)?.trim() ?: return ""
+        } else if (text.endsWith(" - BOOTH", ignoreCase = true) || (booth && text.startsWith("同人誌"))) {
+            if (!booth || !boothItem.matches(uri.rawPath)) return ""
+            val (title, shop) = boothCaption.matchEntire(text)?.destructured ?: return ""
+            if (shop.isBlank() || " - " in shop) return ""
+            // The quoted title is already delimited. Keep its punctuation, dates and numbers.
+            text = title.trim()
+        } else {
+            text = text.replace(yahooPrefix, "").withoutShop()
+            price.find(text)?.let { match ->
+                if (match.range.last != text.lastIndex) return ""
+                text = text.take(match.range.first).trimEnd(' ', '|', '｜', '-', '–', '—').withoutShop()
+            }
         }
         if (text.length !in 2..180 || text.first() in "=+-@" || text.count(Char::isLetter) < 2 ||
             text.any { it in "|｜<>\uFFFD" } || boilerplate.matches(text) ||

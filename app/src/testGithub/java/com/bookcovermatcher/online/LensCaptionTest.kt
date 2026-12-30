@@ -8,6 +8,15 @@ class LensCaptionTest {
     private val auction = "https://auctions.yahoo.co.jp/jp/auction/a123456"
     private val shop = "https://www.suruga-ya.jp/product/detail/ZHORO14531"
 
+    @Test fun quotedZineTitlesRequireCompleteListingCaptions() {
+        val caption = "同人誌　「ゆるっと一人旅8　台湾 2024.4」"
+        for (url in listOf("https://minne.com/items/39918102", "https://www.creema.jp/item/17616944/detail")) {
+            assertEquals("ゆるっと一人旅8 台湾 2024.4", LensCaption.title(caption, url))
+            assertEquals("", LensCaption.title("$caption + 「別冊」", url))
+            assertEquals("", LensCaption.title("同人誌「=SUM(A1)」", url))
+        }
+    }
+
     @Test fun keepsTheChosenCaptionWithoutShopAdvertisingOrSellerNames() {
         assertEquals("中国嫁日記 同人誌 総集編", LensCaption.title(
             "中国嫁日記　同人誌 総集編｜Yahoo!フリマ（旧PayPayフリマ）", "https://paypayfleamarket.yahoo.co.jp/item/z123",
@@ -18,6 +27,25 @@ class LensCaptionTest {
         assertEquals("中国嫁日記 同人誌", LensCaption.title(
             "中国嫁日記 同人誌の通販 by えれんs shop｜ラクマ", "https://item.fril.jp/sample",
         ))
+    }
+
+    @Test fun keepsOnlyTheQuotedTitleFromAnUnambiguousBoothListing() {
+        val caption = "同人誌　「ゆるっと一人旅8　台湾 2024.4」 - puikko - BOOTH"
+        for (url in listOf("https://booth.pm/ja/items/5678760", "https://puikko.booth.pm/items/5678760/?ref=shop")) {
+            assertEquals("ゆるっと一人旅8 台湾 2024.4", LensCaption.title(caption, url))
+            assertEquals("旅 - 続編 2", LensCaption.title("同人誌「旅 - 続編 2」 - puikko - BOOTH", url))
+            assertEquals("Blue - Sky", LensCaption.title("Blue - Sky", url))
+            for (unsafe in listOf(
+                "同人誌「台湾旅行…」 - puikko - BOOTH", "同人誌「台湾旅行」 - puikko",
+                "同人誌「台湾旅行」「日本旅行」 - puikko - BOOTH", "同人誌「台湾旅行」 - a - b - BOOTH",
+                "同人誌「=SUM(A1)」 - puikko - BOOTH", "同人誌「台湾旅行 - puikko - BOOTH",
+            )) assertEquals(unsafe, "", LensCaption.title(unsafe, url))
+        }
+        for (other in listOf(
+            "https://booth.pm.example.org/ja/items/5678760", "https://notbooth.pm/items/5678760",
+            "https://booth.pm/ja/items/abc", "https://booth.pm/ja/items/5678760/detail",
+            "https://booth.pm/ja/search?q=5678760", "https://puikko.booth.pm/items/%31",
+        )) assertEquals(other, "", LensCaption.title(caption, other))
     }
 
     @Test fun removesAnExplicitTrailingPriceAndPreservesVolumeNumbersAndPunctuation() {
