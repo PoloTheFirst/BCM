@@ -45,6 +45,7 @@ class LensJourneyDeviceTest {
     private val fixture = LaunchWorkbookIntegrationTest()
     private val id = "BJ00000001"
     private val url = "https://www.dlsite.com/books/work/=/product_id/$id.html"
+    private val marketPage = "https://paypayfleamarket.yahoo.co.jp/item/z123"
 
     private fun tree(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
         yield(node)
@@ -82,8 +83,13 @@ class LensJourneyDeviceTest {
     @Test fun deselectedProviderKeepsOnlyLinkAndIdWithoutLookup() = journey(selected = false)
     @Test fun launchChoiceSurvivesPinnedOneDriveTwinAndLensReviewLeavesBothIntact() =
         journey(selected = true, reopen = true)
+    @Test fun selectedShopCardFillsOnlyCaptionAndLinkThroughDriveReview() =
+        journey(selected = true, reopen = true, page = marketPage,
+            caption = "中国嫁日記 同人誌 総集編｜Yahoo!フリマ（旧PayPayフリマ）")
+    @Test fun verifiedProductTitleTakesPriorityOverCardCaption() =
+        journey(selected = true, caption = "Different cover title")
 
-    private fun journey(selected: Boolean, reopen: Boolean = false) {
+    private fun journey(selected: Boolean, reopen: Boolean = false, page: String = url, caption: String? = null) {
         assumeTrue(InstrumentationRegistry.getArguments().getString("lensJourney") == "true")
         assumeTrue(Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish" || Build.MODEL.startsWith("sdk_gphone"))
         val base = inst.targetContext
@@ -119,6 +125,8 @@ class LensJourneyDeviceTest {
                 "https://www.google.com/imgres?imgurl=${Uri.encode(other)}&imgrefurl=${Uri.encode("$url?ref=fixture")}",
                 other,
             )
+            val matches = if (caption == null) LensPage.products(links.asSequence())
+                else listOf(LensPage.Match(page, caption))
 
             ActivityScenario.launch<ComponentActivity>(intent).use { screen ->
                 lateinit var host: ComponentActivity
@@ -160,13 +168,14 @@ class LensJourneyDeviceTest {
                                         listing(query)
                                     },
                                     browser = { _, pick, _, close ->
-                                        LensResultControls(LensPage.products(links.asSequence()), checked = true,
-                                            error = false, pick = pick, seeAll = {}, external = {}, close = close)
+                                        LensResultControls(matches, checked = true, error = false,
+                                            pick = { if (caption == null) pick(it) else pick(it, caption) },
+                                            seeAll = {}, external = {}, close = close)
                                     },
                                 )
                             }
                         }
-                        val match = button("DLsite · $id")
+                        val match = button(caption ?: "DLsite · $id")
                         assertFalse(search.imported)
                         assertTrue(queries.isEmpty())
                         assertTrue(online.ui.value.reverse.candidates.isEmpty())
@@ -183,9 +192,12 @@ class LensJourneyDeviceTest {
                         assertSame(state.target, ui.value.target)
                         assertEquals(AppTab.SEARCH, ui.value.tab)
                         assertEquals(SearchResultsTab.ONLINE, ui.value.searchTab)
-                        assertEquals(url, online.ui.value.reverse.candidates.single().sourceUrl)
+                        assertEquals(page, online.ui.value.reverse.candidates.single().sourceUrl)
                         val expected = mapOf(4 to url, 7 to id)
-                        if (selected) {
+                        if (page == marketPage) {
+                            assertTrue(queries.isEmpty())
+                            assertEquals(mapOf(0 to "中国嫁日記 同人誌 総集編", 4 to marketPage), form.values)
+                        } else if (selected) {
                             assertEquals(listOf(Triple("DLsite", id, 1)), queries.toList())
                             assertEquals(expected + mapOf(0 to "夜の港", 1 to "Rin", 2 to "Harbor Press",
                                 8 to "600", 9 to "Sample Books"), form.values)

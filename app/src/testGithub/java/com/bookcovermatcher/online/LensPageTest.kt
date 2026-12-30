@@ -11,6 +11,7 @@ class LensPageTest {
     @Test fun importsSelectedResultWithoutSendingTrackingOrImageUrlToTheShop() {
         listOf(product, "https://www.google.com/url?q=$encoded&sa=U",
             "https://www.google.com/url?url=$encoded",
+            "https://www.google.com/goto?url=$encoded&gsessionid=discard",
             "https://www.google.com/imgres?imgurl=https%3A%2F%2Fexample.com&imgrefurl=$encoded").forEach {
             assertEquals(product, (LensPage.route(it, true) as LensPage.Route.Result).url)
             assertSame(LensPage.Route.Block, LensPage.route(it, false))
@@ -21,6 +22,12 @@ class LensPageTest {
         listOf("javascript:alert(1)", "http://example.com/", "https://a@www.google.com/url?q=$encoded",
             "file:///cache", "content://a.b/path", "https://www.google.com:8080/",
             "https://www.google.com/url?url=$encoded&q=$encoded",
+            "https://www.google.com/goto?url=$encoded&url=$encoded",
+            "https://www.google.com/goto?url=$encoded&%75rl=$encoded",
+            "https://www.google.com/goto?url=$encoded&q=$encoded",
+            "https://www.google.com/goto?q=$encoded",
+            "https://www.google.com/goto?url=https%3A%2F%2Fwww.google.com%2Fsearch",
+            "https://www.google.com/goto?url=file:///data",
             "https://www.google.com/url?q=https%3A%2F%2Fwww.google.com%2Furl",
             "https://www.google.com/url?url=%23", "https://www.google.com/imgres?imgurl=$encoded",
             "https://www.google.com/url?url=file:///data", "https://127.0.0.1/").forEach {
@@ -32,6 +39,41 @@ class LensPageTest {
         assertSame(LensPage.Route.Search, LensPage.route("https://lens.google.com/v3/upload", false))
         assertSame(LensPage.Route.Search, LensPage.route("https://www.google.com/search?q=hello", true))
         assertSame(LensPage.Route.Block, LensPage.route("https://www.google.com.example.org/url?q=$encoded", false))
+    }
+
+    @Test fun allAndImagesKeepOneLandingPageWithoutGoogleSessionOrThumbnail() {
+        val goto = "https://www.google.com/goto?url=$encoded&gsessionid=discard"
+        val image = "https://www.google.com/imgres?imgrefurl=$encoded&imgurl=https://cdn.example.org/thumbnail"
+        assertEquals(product, LensPage.sources(sequenceOf(goto, image)).single().url)
+        assertEquals(product, LensPage.products(sequenceOf(goto, image)).single().url)
+        val page = "https://publisher.example.org/view?name=title%2Bextra&cover=book.jpg"
+        assertEquals(page, LensPage.landingPage("https://www.google.com/goto?url=" +
+            java.net.URLEncoder.encode(page, "UTF-8") + "&gsessionid=discard"))
+        listOf("thumb.JPG?size=1", "thumb.gif;size=200", "thumb%2Ewebp", "thumb.avif/").forEach {
+            assertNull(LensPage.landingPage("https://cdn.example.org/$it"))
+        }
+        assertNull(LensPage.landingPage("https://www.google.com/goto?url=$encoded.png"))
+    }
+
+    @Test fun opaqueGoogleRedirectIsTransientAndOnlyAllowedForTheExactFirstPartyEndpoint() {
+        val path = "https://www.google.com/goto?url="
+        val opaque = path + "CAES_sample-1234%3D"
+        val withSession = "$opaque&gsessionid=token_2-3"
+        for (raw in listOf(opaque, withSession)) {
+            assertEquals(raw, LensPage.googleRedirect(raw))
+            assertNull(LensPage.landingPage(raw))
+            assertSame(LensPage.Route.Block, LensPage.route(raw, false))
+            assertSame(LensPage.Route.Block, LensPage.route(raw, true))
+            assertTrue(LensPage.sources(sequenceOf(raw)).isEmpty())
+        }
+        listOf(
+            opaque.replace("https:", "http:"), opaque.replace("www.", "lens."),
+            opaque.replace(".com/", ".com.example.org/"), opaque.replace(".com/", ".com:8443/"),
+            opaque.replace("www.", "user@www."), opaque.replace("/goto", "/url"),
+            "$opaque#fragment", "$opaque&url=duplicate", "$opaque&q=$encoded",
+            "$opaque&gsessionid=", "$withSession&gsessionid=duplicate", "$withSession&other=1",
+            "$path$encoded", "$path$product", "${path}CAESshort", opaque + "a".repeat(32769),
+        ).forEach { assertNull(LensPage.googleRedirect(it)) }
     }
 
     @Test fun nativeImportsUseOnlyUniqueExactProductPagesAndRemoveTracking() {

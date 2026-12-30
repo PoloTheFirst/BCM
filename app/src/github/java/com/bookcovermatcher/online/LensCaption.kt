@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.bookcovermatcher.online
+
+import java.net.URI
+
+/** Optional review text for one explicitly selected card. The URL is never a source of title words. */
+internal object LensCaption {
+    private val spaces = Regex("""[\p{Z}\s]+""")
+    private val price = Regex("""(?:[¥￥$]\s*[\d,]+(?:\.\d{2})?|[\d,]+\s*円)(?:\s*[（(]税込[）)])?""")
+    private val shopSuffix = Regex(
+        """(?:[｜|]|\s[-–—])\s*(?:Yahoo!(?:フリマ(?:（旧PayPayフリマ）)?|オークション)|""" +
+            """メルカリ|ラクマ|駿河屋|とらのあな|メロンブックス|DLsite|MyAnimeList\.net)$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val yahooPrefix = Regex("""^Yahoo!オークション\s*[-–—]\s*""")
+    private val seller = Regex("""の通販 by .{1,80}｜ラクマ$""")
+    private val boilerplate = Regex(
+        """(?:google(?: lens| images)?|images?|all|visit(?: site)?|see more|more|open|cover|thumbnail|visual matches|exact matches|""" +
+            """画像|すべて|検索結果|同人誌|中古|商品詳細|メルカリ|ラクマ|Yahoo!.*|DLsite|駿河屋|\d+\s*[×x]\s*\d+|""" +
+            """(?:.* · )?[a-z]{0,8}\d{4,}|[a-z0-9.-]+\.[a-z]{2,})""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private fun String.withoutShop() = replace(seller, "").replace(shopSuffix, "").trim()
+
+    /** Keep the selected title as written. Discard truncated or ambiguous text instead of completing it. */
+    fun title(raw: String, sourceUrl: String): String {
+        if (raw.length !in 2..512 || raw.any { it.isISOControl() || it.category == CharCategory.FORMAT }) return ""
+        val uri = URI(LensPage.landingPage(sourceUrl) ?: return "")
+        if (uri.path.orEmpty().trim('/').isBlank()) return ""
+        var text = raw.trim().replace(spaces, " ")
+        if (text.contains("…") || text.contains("...") || text.contains("⋯") || text.contains("://")) return ""
+        val host = uri.host.lowercase().removePrefix("www.")
+        if (text.contains("Yahoo!", true) && host != "yahoo.co.jp" && !host.endsWith(".yahoo.co.jp")) return ""
+        text = text.replace(yahooPrefix, "").withoutShop()
+        price.find(text)?.let { match ->
+            if (match.range.last != text.lastIndex) return ""
+            text = text.take(match.range.first).trimEnd(' ', '|', '｜', '-', '–', '—').withoutShop()
+        }
+        if (text.length !in 2..180 || text.first() in "=+-@" || text.count(Char::isLetter) < 2 ||
+            text.any { it in "|｜<>\uFFFD" } || boilerplate.matches(text) ||
+            text.contains(host, ignoreCase = true)) return ""
+        return text
+    }
+}

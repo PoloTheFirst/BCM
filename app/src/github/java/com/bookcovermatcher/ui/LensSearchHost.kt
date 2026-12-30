@@ -41,7 +41,9 @@ import com.bookcovermatcher.ToastKind
 import com.bookcovermatcher.core.online.ProductSearchDataSource
 import com.bookcovermatcher.core.online.ProductSearchOutcome
 import com.bookcovermatcher.online.DiscoveryRecord
+import com.bookcovermatcher.online.LensCaption
 import com.bookcovermatcher.online.LensPage
+import com.bookcovermatcher.online.LensNavigation
 import com.bookcovermatcher.online.ReverseDiscovery
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -57,12 +59,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+/** Plain page links carry no title. A single explicitly picked card may supply one. */
+internal class LensImport(private val select: (String, String) -> Unit) : (String) -> Unit {
+    override fun invoke(url: String) = select(url, "")
+    operator fun invoke(url: String, caption: String) = select(url, caption)
+}
+
 /** Web search belongs to this single cover. No link or image is saved in the activity state. */
 @Composable
 internal fun LensSearchHost(
     vm: MainViewModel,
     lookup: (ProductSearchDataSource, String, Int) -> ProductSearchOutcome = ProductSearchDataSource::search,
-    browser: (@Composable (ReverseDiscovery.LensSearch, (String) -> Unit, () -> Unit, () -> Unit) -> Unit)? = null,
+    browser: (@Composable (ReverseDiscovery.LensSearch, LensImport, () -> Unit, () -> Unit) -> Unit)? = null,
 ) {
     val discovery = vm.online.discovery ?: return
     val active by discovery.lens.collectAsState()
@@ -79,7 +87,7 @@ internal fun LensSearchHost(
         val context = LocalContext.current
         var prepared by remember { mutableStateOf(false) }
         var external by remember { mutableStateOf(!search.google) }
-        var picked by remember { mutableStateOf<String?>(null) }
+        var picked by remember { mutableStateOf<Pair<String, String>?>(null) }
         val workbook = remember { vm.ui.value.workbook }
         val cover = remember { vm.ui.value.target }
         fun stillSelected(): Boolean {
@@ -111,14 +119,15 @@ internal fun LensSearchHost(
         if (prepared && external) {
             LaunchedEffect(search) { finish(stillSelected() && discovery.externalSearch(context, search)) }
         } else if (prepared) {
-            val url = picked
+            val url = picked?.first
             if (url != null) LaunchedEffect(url) {
                 if (!stillSelected()) {
                     finish()
                     return@LaunchedEffect
                 }
+                val caption = LensCaption.title(picked?.second.orEmpty(), url)
                 val record = discovery.sourceLink(url, "")?.let(DiscoveryRecord::prepare)
-                if (record == null || !discovery.addSourceLink(url, "")) {
+                if (record == null || !discovery.addSourceLink(url, caption)) {
                     vm.showToast("Could not use that page. Choose another result.", ToastKind.INFO)
                     finish()
                     return@LaunchedEffect
@@ -143,9 +152,12 @@ internal fun LensSearchHost(
                         if (source == null) vm.showToast("Link imported. Fill in the missing details.", ToastKind.INFO)
                         else if (result == null) discovery.reportRecordFallback(request.providerName)
                         val item = result ?: record
-                        vm.openRecordEditor(item.title, item.author, item.circle, item.sourceUrl,
+                        vm.openRecordEditor(item.title.ifBlank { caption }, item.author, item.circle, item.sourceUrl,
                             identifier = item.productId, price = item.price, publisher = item.publisher)
                     }
+                } else if (workbook != null && caption.isNotBlank() && stillSelected() &&
+                    vm.ui.value.tab == AppTab.SEARCH) {
+                    vm.openRecordEditor(title = caption, url = record.sourceUrl)
                 }
                 finish()
             }
@@ -154,9 +166,11 @@ internal fun LensSearchHost(
             )) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     if (url == null) {
-                        val take: (String) -> Unit = { if (picked == null && stillSelected()) picked = it }
+                        val take = LensImport { link, caption ->
+                            if (picked == null && stillSelected()) picked = link to caption
+                        }
                         if (browser != null) browser(search, take, { external = true }, { finish() })
-                        else LensBrowser(search, take, { external = true }, { finish() }) { image ->
+                        else LensBrowser(search, take, { external = true }, { finish() }, onCard = take::invoke) { image ->
                             if (picked == null && stillSelected()) {
                                 finish()
                                 vm.reviewLensImage(AndroidImageCodec.toPixelImage(image))
@@ -218,8 +232,10 @@ internal fun LensBrowser(
     onLink: (String) -> Unit,
     external: () -> Unit,
     close: () -> Unit,
+    onCard: ((String, String) -> Unit)? = null,
     useImage: (Bitmap) -> Unit = {},
 ) {
+    var tab by remember { mutableStateOf<Pair<String, String>?>(null) }
     var error by remember { mutableStateOf(search.submitted) }
     var ready by remember { mutableStateOf(false) }
     var resultPage by remember { mutableStateOf<WebView?>(null) }
@@ -246,8 +262,8 @@ internal fun LensBrowser(
             current = { ticket == requestId && token == revision && view === resultPage && ready && !error },
             show = { selection = it })
     }
-    // Only inspect links in this foreground search. No text, cookies, DOM dump, JS bridge,
-    // page storage or requests to shops until the reader picks a product.
+    // Background checks read link targets only. Only the explicit picker can read
+    // the selected image and its label. No JS bridge or automatic shop requests.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(resultPage, revision, error, lifecycle) {
         val browser = resultPage ?: return@LaunchedEffect
@@ -258,6 +274,15 @@ internal fun LensBrowser(
                 if (token == revision && browser === resultPage && !error) {
                     if (matches.map { it.url } != found.map { it.url }) matches = found
                     checked = true
+                    val page = browser.url ?: return@watchLensProducts
+                    browser.evaluateJavascript(LensNavigation.OTHER_TAB) { raw ->
+                        if (token != revision || browser !== resultPage || error || page != browser.url) return@evaluateJavascript
+                        val values = runCatching { JSONArray(raw) }.getOrNull() ?: return@evaluateJavascript
+                        val label = values.optString(0)
+                        if (label == "Images" || label == "All") {
+                            tab = LensNavigation.tab(page, values.optString(1))?.let { label to it }
+                        }
+                    }
                 }
             }
         }
@@ -297,14 +322,34 @@ internal fun LensBrowser(
         })
     }
     selection?.takeIf { ready && !error }?.let { item ->
+        val activePage = resultPage?.url
+        LaunchedEffect(item) {
+            val redirect = item.redirect ?: return@LaunchedEffect
+            val url = withContext(Dispatchers.IO) { LensNavigation.resolve(redirect) }
+            if (selection === item && displayedRevision == revision && activePage == resultPage?.url) {
+                val sources = LensPage.sources(listOfNotNull(url).asSequence())
+                val caption = sources.singleOrNull()?.let { LensCaption.title(item.caption, it.url) }.orEmpty()
+                selection = LensSelection(sources, item.image, false, caption)
+            }
+        }
         LensSelectionDialog(item, pick = { url ->
-            if (selection === item && displayedRevision == revision && item.sources.any { it.url == url }) pick(url)
+            if (selection === item && displayedRevision == revision && item.sources.any { it.url == url }) {
+                if (onCard != null && item.caption.isNotBlank()) onCard(url, item.caption) else pick(url)
+            }
         }, useImage = { image ->
             if (selection === item && displayedRevision == revision && item.image === image) useImage(image)
         }, links = { inspect() }, dismiss = { invalidateSelection() })
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val switch = tab
         LensResultControls(matches, checked, error, select, seeAll = { showAll = true },
+            switchLabel = switch?.first.orEmpty(),
+            switchPage = if (ready && !error && switch != null) ({
+                if (displayedRevision == revision && ready && !error && switch == tab) {
+                    invalidateSelection()
+                    resultPage?.loadUrl(switch.second)
+                }
+            }) else null,
             external = external, close = close, armed = armed, actions = if (!ready || error) null else {
                 { LensPickerActions(armed, arm = { requestId++; armed = !armed }, links = { inspect() },
                     settings = { invalidateSelection(); safety = true }) }
@@ -330,7 +375,7 @@ internal fun LensBrowser(
                                     return when (route) {
                                         LensPage.Route.Search -> false
                                         LensPage.Route.Block -> true
-                                        is LensPage.Route.Result -> { pick(route.url); true }
+                                        is LensPage.Route.Result -> { LensPage.landingPage(route.url)?.let(pick); true }
                                     }
                                 }
 
@@ -338,6 +383,7 @@ internal fun LensBrowser(
                                     invalidateSelection()
                                     revision++
                                     resultPage = null
+                                    tab = null
                                     matches = emptyList()
                                     checked = false
                                     ready = false
@@ -347,6 +393,7 @@ internal fun LensBrowser(
                                     // Google can change tabs without loading a new document.
                                     if (ready && resultPage === view && LensPage.route(url, false) == LensPage.Route.Search) {
                                         invalidateSelection()
+                                        tab = null
                                         matches = emptyList()
                                         checked = false
                                         revision++
@@ -406,6 +453,8 @@ internal fun LensResultControls(
     external: () -> Unit,
     close: () -> Unit,
     armed: Boolean = false,
+    switchLabel: String = "Images",
+    switchPage: (() -> Unit)? = null,
     actions: (@Composable () -> Unit)? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -418,10 +467,14 @@ internal fun LensResultControls(
                 .padding(horizontal = WorkspaceSpacing.card, vertical = WorkspaceSpacing.nestedPanel),
             verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
+            FlowRow(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
+                verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
                 TextButton(onClick = close, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                if (switchPage != null) {
+                    TextButton(onClick = switchPage, modifier = Modifier.heightIn(min = 48.dp)) { Text(switchLabel) }
+                }
+                Box(if (switchPage == null) Modifier.weight(1f) else Modifier, contentAlignment = Alignment.CenterEnd) {
                     TextButton(onClick = external, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Use Google app", textAlign = TextAlign.Center)
                     }
@@ -430,20 +483,20 @@ internal fun LensResultControls(
             if (!error) {
                 val first = matches.firstOrNull()
                 actions?.invoke()
-                if (armed || first == null || showHint) {
+                if (first == null || showHint) {
                     Text(when {
-                        armed -> "Tap a picture or card below to choose its image or source."
-                        actions != null && checked -> "Open All or Images, then use Pick result on a card."
+                        armed -> "Tap the image you want to import."
+                        actions != null && checked -> "Choose Pick result, then tap an image."
                         first != null -> "Tap a product to fill your record."
                         checked -> "Tap a result below to import its link."
                         else -> "Searching Google Lens for this cover…"
                     }, style = MaterialTheme.typography.bodyMedium)
                 }
-                if (first != null && !armed) {
+                if (first != null) {
                     val buttons: @Composable (Modifier, Modifier) -> Unit = { product, more ->
-                        LensMatchButton(first, pick, product)
+                        LensMatchButton(first, pick, product, enabled = !armed)
                         if (matches.size > 1) {
-                            OutlinedButton(onClick = seeAll, modifier = more.heightIn(min = 52.dp),
+                            OutlinedButton(onClick = seeAll, enabled = !armed, modifier = more.heightIn(min = 52.dp),
                                 contentPadding = PaddingValues(WorkspaceSpacing.content)) {
                                 Text("See all (${matches.size})", textAlign = TextAlign.Center)
                             }
@@ -469,8 +522,9 @@ private fun LensMatchButton(
     pick: (String) -> Unit,
     modifier: Modifier,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
+    enabled: Boolean = true,
 ) {
-    Button(onClick = { pick(product.url) }, modifier = modifier.heightIn(min = 52.dp), colors = colors,
+    Button(onClick = { pick(product.url) }, enabled = enabled, modifier = modifier.heightIn(min = 52.dp), colors = colors,
         shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(WorkspaceSpacing.content)) {
         Text(product.label, Modifier.weight(1f), textAlign = TextAlign.Start)
         Spacer(Modifier.width(WorkspaceSpacing.content))

@@ -15,17 +15,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.graphics.createBitmap
+import com.bookcovermatcher.online.LensCaption
 import com.bookcovermatcher.online.LensPage
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-internal class LensSelection(val sources: List<LensPage.Match>, val image: Bitmap?, val all: Boolean)
+internal class LensSelection(
+    val sources: List<LensPage.Match>,
+    val image: Bitmap?,
+    val all: Boolean,
+    val caption: String = "",
+    val redirect: String? = null,
+)
 
 /** Draw the visible part of the selected image in memory, including any provider-applied blur.
  * Never fetch arbitrary thumbnail URLs or capture other windows. */
@@ -64,7 +69,12 @@ internal fun WebView.pickLensResult(
         val sources = LensPage.sources((0 until (links?.length() ?: 0)).asSequence().map { links!!.optString(it) })
         val image = if (x != null && y != null && startX == scrollX && startY == scrollY)
             preview(card?.optJSONArray("box"), x, y) else null
-        show(LensSelection(sources, image, all))
+        val label = card?.optString("caption").orEmpty()
+        val redirect = if (sources.isEmpty() && image != null)
+            card?.optString("redirect")?.let(LensPage::googleRedirect) else null
+        val caption = if (redirect != null) label
+            else sources.singleOrNull()?.let { LensCaption.title(label, it.url) }.orEmpty()
+        show(LensSelection(sources, image, all, caption, redirect))
     }
 }
 
@@ -102,14 +112,20 @@ internal fun LensSelectionDialog(
                         Text("Use image as cover")
                     }
                 }
-                if (selection.sources.isEmpty()) {
+                if (selection.redirect != null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Checking this Google link…")
+                } else if (selection.sources.isEmpty()) {
                     Text(if (selection.all) "No page links found. Open the result in Google, then try again."
                          else "No page link on this card. Open its preview or check Page links.")
                     if (!selection.all) OutlinedButton(links, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text("Page links")
                     }
                 } else {
-                    Text("Choose a source to import. Exact products can fill the record.")
+                    if (selection.caption.isNotBlank()) {
+                        Text(selection.caption, style = MaterialTheme.typography.titleMedium)
+                        Text("Import this link and review the suggested details.")
+                    } else Text("Choose a source to import. Exact products can fill the record.")
                     selection.sources.forEach { source ->
                         OutlinedButton({ pick(source.url) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text(source.label, Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
@@ -136,45 +152,4 @@ internal fun WebView.configureLens() {
         setSupportMultipleWindows(false)
     }
     CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-}
-
-/** Separate view with the same first-party cookies. No DOM inspection on the settings page. */
-@Composable
-internal fun LensSafetySettings(canRefresh: Boolean, back: () -> Unit, refresh: () -> Unit) {
-    var failed by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = back, properties = DialogProperties(
-        usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn,
-    )) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(WorkspaceSpacing.card),
-                verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
-                    TextButton(back) { Text("Back to Lens") }
-                    if (canRefresh) FilledTonalButton(refresh) { Text("Refresh results") }
-                }
-                Text("Choose Off for unblurred results if Google allows it. A locked setting can’t be changed here.")
-                if (!canRefresh) Text("Changes may take effect on your next search.")
-                if (failed) Text("Google’s settings are unavailable. Return to Lens and try again later.")
-                else AndroidView(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { context ->
-                    WebView(context).apply {
-                        configureLens()
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                                request.isForMainFrame && LensPage.route(request.url.toString(), false) != LensPage.Route.Search
-
-                            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                                if (request.isForMainFrame) failed = true
-                            }
-
-                            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                                failed = true
-                                return true
-                            }
-                        }
-                        loadUrl(LensPage.SAFE_SEARCH)
-                    }
-                }, onRelease = { it.destroy() })
-            }
-        }
-    }
 }

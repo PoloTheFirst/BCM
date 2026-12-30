@@ -24,12 +24,14 @@ internal object LensPage {
         val host = uri.host?.lowercase() ?: return Route.Block
         if (host !in google) return result(raw, tapped)
         val keys = when (uri.rawPath) {
-            "/url" -> setOf("url", "q")
+            "/url", "/goto" -> setOf("url", "q")
             "/imgres" -> setOf("imgrefurl")
             else -> return Route.Search
         }
-        val param = uri.rawQuery.orEmpty().split('&').singleOrNull { it.substringBefore('=') in keys }
-            ?: return Route.Block
+        val param = uri.rawQuery.orEmpty().split('&').singleOrNull {
+            URLDecoder.decode(it.substringBefore('='), "UTF-8") in keys
+        } ?: return Route.Block
+        if (uri.rawPath == "/goto" && !param.startsWith("url=")) return Route.Block
         val value = runCatching { URLDecoder.decode(param.substringAfter('=', ""), "UTF-8") }.getOrNull()
             ?: return Route.Block
         return result(value, tapped)
@@ -46,36 +48,78 @@ internal object LensPage {
         return if (ascii.length <= 2048) Route.Result(ascii) else Route.Block
     }
 
-    // Lens draws a clickable card above its /imgres anchor. The real anchor can have zero
-    // layout bounds. Read the page URL in imgrefurl, never the CDN thumbnail in imgurl.
-    // Some cards carry the landing page on the card itself. Only read that field on
-    // rendered cards. Do not inspect image sources, text, scripts or page state.
-    const val RESULT_LINKS = """(() => {
-        const links = new Set();
-        for (const card of document.querySelectorAll('a[href], area[href], [data-lpage], [data-href], [data-imgrefurl]')) {
-            const landing = card.getAttribute('data-lpage') || card.getAttribute('data-imgrefurl') || card.getAttribute('data-href');
-            if (landing && landing.length <= 2048 && landing.startsWith('https://') &&
-                card.getClientRects().length) {
-                links.add(landing);
-                if (links.size >= 160) break;
+    private val imageExtensions = setOf("jpg", "jpeg", "gif", "webp", "png", "svg", "avif", "bmp", "ico", "heic", "tiff", "jfif")
+    private val redirectPattern = Regex(
+        "https://www[.]google[.]com/goto[?]url=CA[A-Za-z0-9_-]{10,}(?:=|%3[Dd]){0,2}" +
+            "(?:&gsessionid=[A-Za-z0-9_.-]{1,2048}(?:=|%3[Dd]){0,2})?"
+    )
+
+    /** An opaque, first-party redirect is for a single selection only. Never use it as a record URL. */
+    fun googleRedirect(raw: String): String? = raw.takeIf { it.length <= 32768 && redirectPattern.matches(it) }
+
+    // Lens overlays the photo. Its source is often a separate, zero-size /goto (All)
+    // or /imgres (Images) anchor. Both scans must ignore placeholders and imgurl.
+    // Keep the Google wrapper for route() to validate. Never run page code or read src.
+    private val LINK_READER = """
+        const google = new Set([${google.joinToString { "'$it'" }}]);
+        const images = new Set([${imageExtensions.joinToString { "'$it'" }}]);
+        const opaque = new RegExp('^${redirectPattern.pattern}$');
+        const selector = 'a[href],area[href],[data-lpage],[data-imgrefurl],[data-href],[data-url]';
+        function read(el, links, redirects) {
+            if (!el.matches(selector)) return;
+            const visible = el.getClientRects().length && getComputedStyle(el).visibility === 'visible';
+            const values = [el.href];
+            if (visible) {
+                for (const key of ['data-lpage','data-imgrefurl','data-href','data-url']) {
+                    values.push(el.getAttribute(key));
+                }
             }
-            if (card.protocol !== 'https:' || card.username || card.password) continue;
-            if (card.pathname === '/imgres' || card.pathname === '/url') {
-                // A long thumbnail or tracking query can dwarf the actual page link.
-                // Keep the wrapper origin and the single raw destination for route()
-                // to validate and decode once. Never turn imgurl into a product link.
-                if (card.href.length > 32768) continue;
-                const keys = card.pathname === '/imgres' ? ['imgrefurl'] : ['url', 'q'];
-                const fields = card.search.slice(1).split('&').filter(p => keys.includes(p.split('=', 1)[0]));
-                if (fields.length !== 1) continue;
-                const wrapped = card.origin + card.pathname + '?' + fields[0];
-                if (wrapped.length <= 4096) links.add(wrapped);
-            } else if (card.origin !== location.origin && card.href.length <= 2048 && card.getClientRects().length) {
-                links.add(card.href);
+            for (const raw of values) {
+                if (typeof raw !== 'string' || !raw || raw.length > 32768) continue;
+                if (!raw.startsWith('https://') && !raw.startsWith('/')) continue;
+                if (redirects && raw === el.href && opaque.test(raw)) {
+                    redirects.set(raw, el);
+                    continue;
+                }
+                try {
+                    const u = new URL(raw, location.href);
+                    if (u.protocol !== 'https:' || u.username || u.password || u.port) continue;
+                    let link = u.href, page = u;
+                    if (google.has(u.hostname)) {
+                        if (!['/url','/goto','/imgres'].includes(u.pathname)) continue;
+                        const keys = u.pathname === '/imgres' ? ['imgrefurl'] : ['url','q'];
+                        const fields = [...u.searchParams].filter(([key]) => keys.includes(key));
+                        if (fields.length !== 1) continue;
+                        const [key, value] = fields[0];
+                        if (u.pathname === '/goto' && key !== 'url') continue;
+                        page = new URL(value);
+                        link = u.origin + u.pathname + '?' + key + '=' + encodeURIComponent(value);
+                        if (link.length > 4096) continue;
+                    } else if (!visible) {
+                        // display:contents anchors have no box of their own. Only
+                        // a rendered child photo can associate one with a page.
+                        const img = el.querySelector('img');
+                        if (!img || !img.naturalWidth || !img.getClientRects().length ||
+                            getComputedStyle(img).visibility !== 'visible') continue;
+                    }
+                    if (page.protocol !== 'https:' || page.username || page.password || page.port ||
+                        google.has(page.hostname) || page.href.length > 2048) continue;
+                    const file = decodeURIComponent(page.pathname).replace(/\/+$/, '').split('/').pop().split(';')[0];
+                    if (file.includes('.') && images.has(file.split('.').pop().toLowerCase())) continue;
+                    if (!links.has(page.href) || u.pathname === '/imgres') links.set(page.href, link);
+                } catch (_) {}
             }
+        }
+    """
+
+    val RESULT_LINKS = """(() => {
+        $LINK_READER
+        const links = new Map();
+        for (const card of document.querySelectorAll(selector)) {
+            read(card, links);
             if (links.size >= 160) break;
         }
-        return Array.from(links);
+        return Array.from(links.values()).slice(0, 160);
     })()"""
 
     const val SAFE_SEARCH = "https://www.google.com/safesearch"
@@ -91,70 +135,89 @@ internal object LensPage {
         return "https://${uri.rawAuthority}/search?$query" + (uri.rawFragment?.let { "#$it" } ?: "")
     }
 
+    /** Validate a selected page before associating its link or caption with a record. */
+    fun landingPage(raw: String): String? {
+        val url = (route(raw, tapped = true) as? Route.Result)?.url ?: return null
+        val file = URI(url).path.orEmpty().trimEnd('/').substringAfterLast('/').substringBefore(';')
+        return url.takeUnless { file.substringAfterLast('.', "").lowercase() in imageExtensions }
+    }
+
     /** Keep non-product sources available for manual review. Image URLs are not landing pages. */
     fun sources(links: Sequence<String>): List<Match> = links.take(160).mapNotNull {
-        val url = (route(it, true) as? Route.Result)?.url ?: return@mapNotNull null
-        val uri = URI(url)
-        if (uri.path.orEmpty().substringAfterLast('.', "").lowercase() in
-            setOf("jpg", "jpeg", "gif", "webp", "png", "svg", "avif", "bmp", "ico")) return@mapNotNull null
+        val url = landingPage(it) ?: return@mapNotNull null
         products(sequenceOf(url)).firstOrNull() ?: Match(url, url.removePrefix("https://"))
     }.distinctBy { it.url }.take(48).toList()
 
-    // Only after an explicit pick. Use viewport fractions for zoom and density independence.
-    // Inspect the nearest card, never the containing grid. Capture only rendered image bounds,
-    // not image URLs, script state, page text or bytes from another origin.
+    // Only after an explicit pick. Keep the visible pixels and caption tied to one
+    // image, even if the card only offers a Google preview with no source link yet.
     fun hitTest(x: Float, y: Float): String {
         require(x in 0f..1f && y in 0f..1f)
         return """(() => {
+            $LINK_READER
             const v = window.visualViewport || {width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0};
             const x = $x * v.width + v.offsetLeft, y = $y * v.height + v.offsetTop;
             const target = document.elementFromPoint(x, y);
             if (!target) return null;
-            const links = new Set();
-            let box = null;
-            const selector = 'a[href], [data-lpage], [data-href], [data-url], [data-imgrefurl]';
-            function read(el) {
-                for (const raw of [el.href, ...['data-lpage','data-imgrefurl','data-href','data-url'].map(k => el.getAttribute(k))]) {
-                    if (typeof raw !== 'string' || !raw || raw.length > 32768 || links.size >= 12) continue;
-                    if (!raw.startsWith('https://') && !raw.startsWith('/')) continue;
-                    try {
-                        const u = new URL(raw, location.href);
-                        if (u.protocol !== 'https:' || u.username || u.password) continue;
-                        if (u.origin === location.origin && !['/url','/imgres'].includes(u.pathname)) continue;
-                        links.add(u.href);
-                    } catch (_) {}
-                }
-            }
-            function image(el) {
-                if (box || !el.matches('img,[role="img"]') || (el.matches('img') && !el.naturalWidth)) return;
+            const links = new Map(), redirects = new Map();
+            let box = null, picked = null, caption = '';
+            const imageSelector = 'img,[role="img"]';
+            function inspectImage(el) {
+                if (el.matches('[role="img"]') && el.querySelector('img')) return false;
                 const r = el.getBoundingClientRect();
-                if (r.width < 32 || r.height < 32 || x < r.left || x > r.right || y < r.top || y > r.bottom) return;
-                box = [(r.left-v.offsetLeft)/v.width,(r.top-v.offsetTop)/v.height,
-                       (r.right-v.offsetLeft)/v.width,(r.bottom-v.offsetTop)/v.height];
+                if (r.width < 32 || r.height < 32 || getComputedStyle(el).visibility !== 'visible') return false;
+                if (!box && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom &&
+                    (!el.matches('img') || el.naturalWidth)) {
+                    box = [(r.left-v.offsetLeft)/v.width,(r.top-v.offsetTop)/v.height,
+                           (r.right-v.offsetLeft)/v.width,(r.bottom-v.offsetTop)/v.height];
+                    picked = el;
+                    caption = (el.getAttribute('alt') || el.getAttribute('aria-label') || '').trim().slice(0,300);
+                }
+                return r.width >= 48 && r.height >= 48;
             }
-            for (let node=target, i=0; node && node !== document.body && i<8; node=node.parentElement,i++) {
-                image(node);
-                read(node);
+            for (let node=target, i=0; node && node !== document.body && i<18; node=node.parentElement,i++) {
+                if (node.matches(imageSelector)) inspectImage(node);
                 const bounds = node.getBoundingClientRect();
                 if (bounds.height > v.height * 1.25 || bounds.width > v.width * 1.3) break;
-                const images = node.querySelectorAll('img,[role="img"]');
-                if (images.length > 12) break;
-                let otherImages = 0;
-                for (const img of images) {
-                    const r = img.getBoundingClientRect();
-                    if (r.width >= 48 && r.height >= 48) otherImages++;
-                    image(img);
-                }
-                if (otherImages > 1) break;
+                const photos = node.querySelectorAll(imageSelector);
+                if (photos.length > 12 || Array.from(photos).filter(inspectImage).length > 1) break;
                 const children = node.querySelectorAll(selector);
-                if (children.length > 10) break;
-                for (const child of children) read(child);
-                if (links.size && box) break;
+                if (children.length > 12) break;
+                read(node, links, redirects);
+                for (const child of children) read(child, links, redirects);
+                if ((links.size || redirects.size) && box) break;
+                if (node.matches('article,[role="listitem"],[data-snc]') ||
+                    node.querySelector(':scope > [data-is-server-presized-tile]')) break;
             }
-            return {links: Array.from(links), box};
+            function title(a) {
+                const heading = a.querySelector('h3,[role="heading"]');
+                if (heading && heading.getClientRects().length && heading.innerText) return heading.innerText.trim().slice(0,300);
+                return (a.getAttribute('aria-label') || (a.getClientRects().length && a.innerText) || '')
+                    .trim().slice(0,300);
+            }
+            // A selected photo may lead only to an opaque Google redirect. Keep
+            // this out of background scans, page links and unrelated selections.
+            if (picked && !picked.closest('header,form[role="search"]') && !links.size && redirects.size === 1) {
+                const [redirect, anchor] = redirects.entries().next().value;
+                return {links: [], box, caption: caption || title(anchor), redirect};
+            }
+            // Visual matches sometimes leave alt blank. Only use a caption from
+            // the same card and the same destination as the selected photo.
+            const card = picked && picked.closest('[data-snc]');
+            if (!caption && card && links.size === 1) {
+                const page = links.keys().next().value;
+                for (const a of Array.from(card.querySelectorAll('a[href]')).slice(0,12)) {
+                    const own = new Map();
+                    read(a, own);
+                    if (own.size !== 1 || !own.has(page)) continue;
+                    caption = title(a);
+                    if (caption) break;
+                }
+                const label = picked.closest('[aria-label]');
+                if (!caption && label && card.contains(label)) caption = label.getAttribute('aria-label').trim().slice(0,300);
+            }
+            return {links: links.size === 1 ? Array.from(links.values()) : [], box, caption};
         })()"""
     }
-
 
     class Match(val url: String, val label: String)
 
