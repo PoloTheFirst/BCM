@@ -1,10 +1,10 @@
 {
-  "version": "3.0.0-dev.12",
-  "versionCode": 2999912,
+  "version": "3.0.0-dev.13",
+  "versionCode": 2999913,
   "channel": "development",
-  "sourceTag": "v3.0.0-dev.12",
-  "releaseTag": "v3.0.0-dev.12",
-  "asset": "BCM-v3.0.0-dev.12.apk",
-  "commit": "de9c6cffbb5839dda9dd1facd22c2924e394160e",
-  "sha256": "9a5121da7ea1b5ee079e239318f20ea7b486126b4d8f26dc2b0407512b8a2d22"
+  "sourceTag": "v3.0.0-dev.13",
+  "releaseTag": "v3.0.0-dev.13",
+  "asset": "BCM-v3.0.0-dev.13.apk",
+  "commit": "cb907374a741546a631612ced237310cbfaec417",
+  "sha256": "eec8a3813e3b29fa1c32ed16e9ffc5a90b7c932e335dc9f30d9f2dd9ad35a4bd"
 }

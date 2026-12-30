@@ -4,15 +4,19 @@
   "facts": [
     {
       "subject": "Working version",
-      "value": "The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.13 uses code 2999913. BCM and BCM Plus share the PoloTheFirst/BCM repository."
+      "value": "The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.14 uses code 2999914. BCM and BCM Plus share the PoloTheFirst/BCM repository."
     },
     {
       "subject": "Current Android work",
       "value": "Three workspace layouts, four-edge capture and crop review, optional OCR, author artwork and offline badges. Add or edit an Excel row, review changes and update a linked workbook through Google Picker, personal OneDrive or a writable Android Files document. Choose file and Open Android Files share one document-linking flow. Google Picker uses per-file access. Picker omits optional filters and validates one Excel workbook on return. Excel import accepts prefixed sheet elements. OneDrive checks the workbook before and after a single conditional upload. AppAuth handles OneDrive only. Excel Tables can include up to eight existing rows and 32 plain cells after review and approval, then grow to the first empty row without moving cells. Home can reopen a chosen saved workbook on launch. The form can show unfilled fields. Review checks the proposed changes in memory before any provider authorization for the update. The chooser and review identify saved copies by date and size. If a write cannot be confirmed, BCM tries to keep an independent local copy and blocks resubmission from that draft. Store IDs and ISBNs stay separate. After adding a row, choose whether to view it, pick another image or start the camera. The next cover stays on the verified worksheet during the session. The live provider checks remain separate from the offline tests."
     },
     {
+      "subject": "Verified dev.13 downloads",
+      "value": "The shared v3.0.0-dev.13 preview links the Plus build from the Standard tag. Both downloads matched their signed APKs. The bundled receipts identify dev.13. Starting with dev.14, the separate annotated Plus source tag must agree with the commit linked from the release notes. Both APKs share one prerelease. Stable Latest remains v2.7.0."
+    },
+    {
       "subject": "Verified dev.12 downloads",
-      "value": "GitHub Latest remains v2.7.0. BCM and BCM Plus share prerelease v3.0.0-dev.12. Its annotated tag identifies the Standard commit. The release notes identify the Plus commit. Both public APK downloads matched their signed build hashes. See the release index for both source links and digests. The bundled edition receipt checks dev.12."
+      "value": "GitHub Latest remains v2.7.0. BCM and BCM Plus share prerelease v3.0.0-dev.12. Its annotated tag identifies the Standard commit. The release notes identify the Plus commit. Both public APK downloads matched their signed build hashes. See the release index for both source links and digests."
     },
     {
       "subject": "Earlier snapshot · Configured Android baseline",

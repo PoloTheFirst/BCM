@@ -39,11 +39,15 @@ def check_payload(data):
 
 def check_event():
     if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF_TYPE") == "tag":
-        tag = os.environ["GITHUB_REF_NAME"]
-        require_title(tag, tag, prerelease="-dev." in tag)
-        configured = Path(__file__).resolve().parents[2] / "gradle/android-version.txt"
-        if tag != "v" + configured.read_text(encoding="utf-8").strip():
-            raise ValueError("Tag must match the configured Android version")
+        # A source tag can identify Plus without creating a second release.
+        # Only the shared version may appear as a GitHub release title.
+        root = Path(__file__).resolve().parents[2]
+        from check_edition import select
+
+        manifest = (root / "atelier.yaml").read_text(encoding="utf-8")
+        configured = (root / "gradle/android-version.txt").read_text(encoding="utf-8").strip()
+        edition = "plus" if "  id: bookcovermatcher\n" in manifest else "play"
+        select(edition, manifest, configured, os.environ["GITHUB_REF_NAME"])
     if os.environ.get("GITHUB_EVENT_NAME") == "release":
         check_payload(json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")))
 

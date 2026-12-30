@@ -12,9 +12,11 @@ Use `M.m.p` for a stable build and `M.m.p-dev.N` for development. Use canonical 
 
 A stable code is `major × 1,000,000 + minor × 10,000 + patch × 100`. A dev build uses its target stable code minus 100 plus N. For example, 3.0.0-dev.8 is 2999908, 3.0.0 is 3000000, and 3.0.1-dev.1 is 3000001. One integer calculation handles borrowing across patch, minor and major versions. Decimal width varies with the version.
 
-Both editions share one annotated Git tag and one GitHub release. Use `vX.Y.Z-dev.W` for a development tag and its exact title, for example `v3.0.0-dev.11`. Mark the release as a prerelease and keep stable Latest unchanged. Use `vX.Y.Z` for stable releases. Never append an edition name to either tag or title.
+Both editions share one GitHub release. Use `vX.Y.Z-dev.W` as the preview tag and exact release title. Mark it as a prerelease and keep stable Latest unchanged. Stable releases use `vX.Y.Z`.
 
-Tag the reviewed `google_play` commit. Record the full `main` commit for BCM Plus in its edition receipt and link that commit from the release notes. Both receipts use the shared tag in `sourceTag` and `releaseTag`. Verify the branch, version code and SHA-256 of each APK separately. Keep the edition in the filenames, for example `BCM-v3.0.0-dev.11.apk` and `BCM-Plus-v3.0.0-dev.11.apk`.
+Starting with dev.14, create an annotated preview tag such as `v3.0.0-dev.14` on the reviewed `google_play` commit and an annotated source tag `v3.0.0-dev.14-plus` on the reviewed `main` commit. The Plus tag identifies source only. Publish both APKs and `SHA256SUMS` on the unsuffixed release. Keep the full Plus commit link in the Standard changelog. Verify that the Plus source tag resolves to this exact commit.
+
+Set each receipt’s `sourceTag` to its edition tag and both `releaseTag` values to the shared preview. Verify each branch, Android version, signer and APK hash separately. The APK names are `BCM-v3.0.0-dev.14.apk` and `BCM-Plus-v3.0.0-dev.14.apk`. Preserve dev.11 through dev.13 receipts with their original shared source tag.
 
 Older `-plus` source tags identify historical builds for reproducibility. The archive and dev.9 receipts keep those exact references. From **v3.0.0-dev.9 (2999909)**, a fresh release starts with its calculated code in both editions. Use the regular edition filenames for these APKs. In the historical migration, original signed downloads kept their published names and separate rebuilds received the suffix `-code<versionCode>.apk`. Before uploading a new Play bundle, verify the package, signer and code, and check all previously uploaded versions. Plan backports against the installed version codes because Android treats lower codes as downgrades.
 

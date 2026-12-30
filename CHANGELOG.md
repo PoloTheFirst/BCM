@@ -1,46 +1,45 @@
-## v3.0.0-dev.13 (2026-12-30)
+## v3.0.0-dev.14 (2026-12-30)
 
-# Choose an image or source from Lens results
+# Pick a Lens result and review a new record
 
-In BCM Plus, open **All** or **Images**, choose **Pick result** and tap the cover. Review the visible picture or import a source page. Both editions keep the linked workbook and its launch preference during an in-place update.
+In BCM Plus, pick a picture from **All** or **Images** to check its cover and source together. A matching page can suggest a title in the record form. Both Android editions now have their own annotated source tag and share one download page.
 
 Android development preview
 ---------------------------
 
 ### Added
 
-- **Use image as cover** opens crop review. Cancel to keep your previous cover.
-- **Page links** lists source pages, including pages outside the selected catalogues. Exact products can fill the form. Other links go to review.
-- **SafeSearch** opens Google’s settings inside Plus. Where available, choose **Off** and **Refresh results**.
+- **Turn off blur** uses Google’s available SafeSearch option and checks the saved choice again. Choose **Refresh results** to see the change.
+- A selected card with one source can fill a suggested title when a catalogue has no better match. An exact catalogue title takes priority.
 
 ### Changed
 
-- Changing Lens tabs restarts link detection. Picking a picture is a separate action from importing its page.
-- The release verifier can check the current edition against its exact source revision, signed download and GitHub release. Both editions use the same version code and Android app ID. Install one edition at a time.
+- The **Images** shortcut opens the image tab Google offers for the current cover. Google may call it **Visual matches**.
+- Both downloads use version code 2999914 and the same Android app ID. Install one edition at a time. Use `SHA256SUMS` to check the APK you download.
 
 ### Fixed
 
-- Image cards can expose their source in a separate link or on the card itself. Long image addresses no longer hide a valid product link.
-- An earlier preview receipt cannot satisfy the current checkout check.
+- Picking a result keeps its image in position. BCM can resolve a selected Google redirect and find the source behind an image card.
+- The release check verifies each annotated source tag against the correct edition. The Plus tag must match the exact commit recorded in the shared release notes.
 
 ### Removed
 
-- No workbook formats or cloud providers were removed.
+- The release check no longer expects the Standard tag to identify both source commits.
 
 ### Tests
 
-- The Lens tests cover separate card links, visible image selection, changes between search tabs, ambiguous redirects and settings refresh. Release checks cover stale receipts and mismatched commits.
-- Both Android unit suites include workbook add and edit safeguards. No live workbook update is part of these checks.
+- Android unit tests passed for Standard (1,404 passed, 12 skipped) and Plus (1,638 passed, 17 skipped). All 12 focused Plus emulator tests passed, including image selection, source links and draft review.
+- The Python checks passed for Standard (38 tests) and Plus (36 tests). Both native suites passed 71 tests with three ignored per edition.
 
 ### Verified
 
-- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.13) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/e956ba04b0c7d7fb0050d2bfd8389d107c4c7f56)
-- [Build instructions](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.13/docs/OPERATIONS.md) · [Authentication and notices](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.13/docs/integrations/APP_AUTH_PROTOTYPE.md)
+- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.14) · [BCM Plus source tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.14-plus) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/b16d789bd34bfa08b1304c0376cf4b7f2f3b7c7d)
+- Both signed APKs passed package, version, signing certificate and bundled policy checks.
 
 ### Known limitations
 
-- [v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) remains the stable release. Android may block an in-place downgrade. Back up important workbooks before testing.
-- Google Lens receives your chosen cover. Google controls whether SafeSearch can be changed. Some cards hide their source until opened. Only the visible part of a picture can be reused, at preview resolution.
-- A live Google Drive or OneDrive save was not tested for this preview. Review the workbook and row before confirming any update. BCM does not run workbook macros.
+- Google controls SafeSearch and which cards expose a source. Only the visible picture is available at preview resolution.
+- A workbook without a source URL column keeps the link in BCM’s review list. Check the title, missing details and proposed row before confirming. These checks did not update a live cloud workbook.
+- [v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) remains stable. Android may block a downgrade.
 
-**Version code/name: 2999913 / 3.0.0-dev.13.**
+**Version code/name: 2999914 / 3.0.0-dev.14.**

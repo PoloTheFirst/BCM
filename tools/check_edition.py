@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from android_version import resolve_version
+from android_version import resolve_version, separate_plus_source
 from git_runner import output
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,9 +21,15 @@ EDITIONS = {
 }
 
 
-def select(edition: str, manifest: str, version: str, tag: str | None = None) -> dict:
+def select(
+    edition: str, manifest: str, version: str, tag: str | None = None, *, manifest_version: str | None = None
+) -> dict:
     """Read the four scalar fields from this repository's reviewed manifest layout."""
     project, branch, flavor, pattern, prefix = EDITIONS[edition]
+    # A current checkout may be verifying an older archive receipt. Validate the
+    # manifest at its own version and the receipt against its original tagging scheme.
+    if edition == "plus" and separate_plus_source(manifest_version or version):
+        pattern = "v*-plus"
     matches = re.findall(r"^project:\n((?:  [^\n]+\n)+)", manifest, re.M)
     if len(matches) != 1:
         raise ValueError("Expected one project section")
@@ -39,9 +45,9 @@ def select(edition: str, manifest: str, version: str, tag: str | None = None) ->
     name, code = resolve_version(version)
     if name != version:
         raise ValueError("Use the configured Android version name without a tag prefix")
-    source_tag = f"v{name}"
+    source_tag = f"v{name}-plus" if edition == "plus" and separate_plus_source(name) else f"v{name}"
     if tag is not None and tag != source_tag:
-        raise ValueError(f"Expected the shared tag {source_tag}")
+        raise ValueError(f"Expected the edition source tag {source_tag}")
     return {
         "project": project,
         "branch": branch,
@@ -147,7 +153,7 @@ def publication_commit(plan: dict, record: dict, requested: str | None) -> str:
         plan["sourceTag"] = record["sourceTag"]
     if requested is not None and requested != plan["sourceTag"]:
         raise ValueError("Unexpected source tag for recorded release")
-    ref = "refs/tags/" + plan["sourceTag"]
+    ref = "refs/tags/" + (plan["sourceTag"] if legacy else plan["releaseTag"])
     tagged = output(["rev-parse", "--verify", ref + "^{commit}"], cwd=ROOT, text=True).strip()
     version_file = ":gradle/android-version.txt"
     if output(["show", tagged + version_file], cwd=ROOT, text=True).strip() != plan["version"]:
@@ -167,6 +173,13 @@ def publication_commit(plan: dict, record: dict, requested: str | None) -> str:
         if len(pins) != 1 or notes.count(b"[BCM Plus source](") != 1:
             raise ValueError("Expected one exact BCM Plus source link in the tagged CHANGELOG.md")
         pin = pins[0].decode("ascii")
+        if separate_plus_source(plan["version"]):
+            plus_ref = ref + "-plus"
+            if output(["cat-file", "-t", plus_ref], cwd=ROOT, text=True).strip() != "tag":
+                raise ValueError("Expected an annotated Plus source tag")
+            plus = output(["rev-parse", "--verify", plus_ref + "^{commit}"], cwd=ROOT, text=True).strip()
+            if plus != pin:
+                raise ValueError("Plus source tag disagrees with the tagged source link")
         if plan["flavor"] == "github" and record.get("commit") != pin:
             raise ValueError("BCM Plus receipt disagrees with the tagged source link")
         if output(["cat-file", "-t", pin], cwd=ROOT, text=True).strip() != "commit":
@@ -180,7 +193,7 @@ def publication_commit(plan: dict, record: dict, requested: str | None) -> str:
     if plan["flavor"] == "github":
         output(["merge-base", "--is-ancestor", pin, "HEAD"], cwd=ROOT, text=True)
     manifest = output(["show", pin + ":atelier.yaml"], cwd=ROOT, text=True)
-    select("plus", manifest, plan["version"], plan["releaseTag"])
+    select("plus", manifest, plan["version"])
     return pin if plan["flavor"] == "github" else tagged
 
 
@@ -210,7 +223,7 @@ def check(args: argparse.Namespace) -> dict:
     record = json.loads(receipt.read_text(encoding="utf-8"))
     if not isinstance(record, dict) or not isinstance(record.get("version"), str):
         raise ValueError("Expected an edition receipt with a version")
-    plan = select(args.edition, manifest, record["version"])
+    plan = select(args.edition, manifest, record["version"], manifest_version=current)
     commit = publication_commit(plan, record, args.source_tag)
     check_publication(plan, record, commit, args.apk)
     result = {**plan, "commit": commit, "evidence": "apk-verified" if args.apk else "tag-and-record"}
@@ -226,7 +239,7 @@ def check(args: argparse.Namespace) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--edition", choices=EDITIONS, required=True)
-    parser.add_argument("--source-tag", help="Require the shared tag or the recorded historical source tag")
+    parser.add_argument("--source-tag", help="Require the recorded edition source tag")
     parser.add_argument("--published", action="store_true", help="Check the recorded development release")
     parser.add_argument(
         "--receipt",
