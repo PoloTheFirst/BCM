@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "current": "3.0.0-dev.12",
+  "current": "3.0.0-dev.13",
   "versions": [
     {
       "id": "2.4.0",
@@ -833,6 +833,26 @@
         "documentation": "documentation"
       },
       "evidence": "Follow-up work on choosing another cover after a verified add and matching thumbnails to their catalogue entries.",
+      "authorable": true
+    },
+    {
+      "id": "3.0.0-dev.13",
+      "versionName": "3.0.0-dev.13",
+      "versionCode": 2999913,
+      "root": "docs/history/android/v3.0.0-dev.13",
+      "documentKey": "android-3.0.0-dev.13-code2999913",
+      "documentTrack": "android",
+      "documentCategories": {
+        "development": "development",
+        "authentication": "authentication",
+        "policies": "policies",
+        "qa": "qa",
+        "bugfix": "bugfix",
+        "release": "release",
+        "publication": "publication",
+        "documentation": "documentation"
+      },
+      "evidence": "Android preview with edition-specific source checks and manual selection of Lens cards in Plus.",
       "authorable": true
     }
   ]

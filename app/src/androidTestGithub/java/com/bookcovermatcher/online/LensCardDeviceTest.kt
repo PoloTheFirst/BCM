@@ -6,6 +6,7 @@ import android.webkit.WebViewClient
 import androidx.test.core.app.ActivityScenario
 import androidx.lifecycle.lifecycleScope
 import com.bookcovermatcher.MainActivity
+import com.bookcovermatcher.ui.pickLensResult
 import com.bookcovermatcher.ui.watchLensProducts
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -130,6 +131,69 @@ class LensCardDeviceTest {
             assertEquals(listOf(product), cards)
             assertEquals(1, loads.get())
             scenario.onActivity { watching.cancel() }
+        }
+    }
+
+    @Test fun pickFromAllAndThenImagesKeepsTheSelectedCardAndVisiblePixelsTogether() {
+        val left = "https://publisher.example.org/book?id=9"
+        val right = "https://www.suruga-ya.jp/product/detail/ZHORE000002"
+        val step = java.util.concurrent.atomic.AtomicReference("page load")
+        val results = CompletableFuture<List<com.bookcovermatcher.ui.LensSelection>>()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val browser = WebView(activity)
+                activity.setContentView(browser)
+                browser.settings.blockNetworkLoads = true
+                browser.settings.javaScriptEnabled = true
+                val resultsHtml = """
+                    <meta name="viewport" content="width=device-width,initial-scale=1">
+                    <style>body{margin:0;display:flex} img {width:50vw;height:50vh} </style>
+                    <div data-lpage="$left"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Crect width='10' height='10' fill='red'/%3E%3C/svg%3E"></div>
+                    <div><a hidden href="/imgres?imgurl=https://cdn.example.org/t.jpg&amp;imgrefurl=$right"></a>
+                    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Crect width='10' height='10' fill='blue'/%3E%3C/svg%3E"></div>
+                """.trimIndent()
+                fun loadTab(url: String) {
+                    browser.loadDataWithBaseURL(url, resultsHtml, "text/html", "UTF-8", url)
+                }
+                browser.webViewClient = object : WebViewClient() {
+                    var first: com.bookcovermatcher.ui.LensSelection? = null
+                    val visited = mutableSetOf<String>()
+                    override fun onPageFinished(view: WebView, url: String) {
+                        if (!visited.add(url)) return
+                        step.set("render " + url)
+                        view.postVisualStateCallback(1, object : WebView.VisualStateCallback() {
+                            override fun onComplete(requestId: Long) {
+                                val previous = first
+                                if (previous == null) {
+                                    step.set("All tab")
+                                    view.pickLensResult(.2f, .2f, { true }) { item ->
+                                        first = item
+                                        view.post { loadTab("https://www.google.com/search?udm=2") }
+                                    }
+                                } else {
+                                    step.set("Images tab")
+                                    view.pickLensResult(.7f, .2f, { true }) { second ->
+                                        step.set("page links")
+                                        view.pickLensResult(null, null, { true }) { all ->
+                                            results.complete(listOf(previous, second, all))
+                                        }
+                                    }
+                                }
+                            }
+                        })
+                    }
+                }
+                loadTab("https://www.google.com/search")
+            }
+            val (first, second, all) = runCatching { results.get(35, TimeUnit.SECONDS) }
+                .getOrElse { throw AssertionError("Failed during " + step.get(), it) }
+            assertEquals(left, first.sources.single().url)
+            assertEquals(right, second.sources.single().url)
+            assertEquals(listOf(left, right), all.sources.map { it.url })
+            assertEquals(null, all.image)
+            fun center(image: android.graphics.Bitmap) = image.getPixel(image.width / 2, image.height / 2)
+            assertEquals(android.graphics.Color.RED, center(requireNotNull(first.image)))
+            assertEquals(android.graphics.Color.BLUE, center(requireNotNull(second.image)))
         }
     }
 }

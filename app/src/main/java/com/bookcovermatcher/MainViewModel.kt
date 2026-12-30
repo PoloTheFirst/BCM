@@ -665,6 +665,13 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
 
     internal val cropReview = kotlinx.coroutines.flow.MutableStateFlow<com.bookcovermatcher.camera.CoverReview?>(null)
 
+    /** A result is only a proposed replacement until the reader accepts crop review. */
+    internal fun reviewLensImage(image: PixelImage) {
+        if (!reserveCover()) return
+        closeCamera()
+        cropReview.value = com.bookcovermatcher.camera.CoverReview(image, "Lens.jpg", null)
+    }
+
     internal fun finishCrop(image: PixelImage?) {
         val pending = cropReview.value ?: return
         cropReview.value = null

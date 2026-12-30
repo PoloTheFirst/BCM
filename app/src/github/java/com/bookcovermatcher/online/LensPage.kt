@@ -52,8 +52,8 @@ internal object LensPage {
     // rendered cards. Do not inspect image sources, text, scripts or page state.
     const val RESULT_LINKS = """(() => {
         const links = new Set();
-        for (const card of document.querySelectorAll('a[href], area[href], [data-lpage]')) {
-            const landing = card.getAttribute('data-lpage');
+        for (const card of document.querySelectorAll('a[href], area[href], [data-lpage], [data-href], [data-imgrefurl]')) {
+            const landing = card.getAttribute('data-lpage') || card.getAttribute('data-imgrefurl') || card.getAttribute('data-href');
             if (landing && landing.length <= 2048 && landing.startsWith('https://') &&
                 card.getClientRects().length) {
                 links.add(landing);
@@ -77,6 +77,84 @@ internal object LensPage {
         }
         return Array.from(links);
     })()"""
+
+    const val SAFE_SEARCH = "https://www.google.com/safesearch"
+
+    /** Revisit only a GET search URL. Never replay the cover POST or carry an old safe override. */
+    fun refreshSearch(raw: String): String? {
+        if (route(raw, false) != Route.Search) return null
+        val uri = URI(raw)
+        if (uri.rawPath != "/search" || uri.host !in google || uri.host == "consent.google.com") return null
+        val query = uri.rawQuery?.split('&')?.filterNot {
+            URLDecoder.decode(it.substringBefore('='), "UTF-8").equals("safe", ignoreCase = true)
+        }?.joinToString("&")?.takeIf { it.isNotBlank() } ?: return null
+        return "https://${uri.rawAuthority}/search?$query" + (uri.rawFragment?.let { "#$it" } ?: "")
+    }
+
+    /** Keep non-product sources available for manual review. Image URLs are not landing pages. */
+    fun sources(links: Sequence<String>): List<Match> = links.take(160).mapNotNull {
+        val url = (route(it, true) as? Route.Result)?.url ?: return@mapNotNull null
+        val uri = URI(url)
+        if (uri.path.orEmpty().substringAfterLast('.', "").lowercase() in
+            setOf("jpg", "jpeg", "gif", "webp", "png", "svg", "avif", "bmp", "ico")) return@mapNotNull null
+        products(sequenceOf(url)).firstOrNull() ?: Match(url, url.removePrefix("https://"))
+    }.distinctBy { it.url }.take(48).toList()
+
+    // Only after an explicit pick. Use viewport fractions for zoom and density independence.
+    // Inspect the nearest card, never the containing grid. Capture only rendered image bounds,
+    // not image URLs, script state, page text or bytes from another origin.
+    fun hitTest(x: Float, y: Float): String {
+        require(x in 0f..1f && y in 0f..1f)
+        return """(() => {
+            const v = window.visualViewport || {width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0};
+            const x = $x * v.width + v.offsetLeft, y = $y * v.height + v.offsetTop;
+            const target = document.elementFromPoint(x, y);
+            if (!target) return null;
+            const links = new Set();
+            let box = null;
+            const selector = 'a[href], [data-lpage], [data-href], [data-url], [data-imgrefurl]';
+            function read(el) {
+                for (const raw of [el.href, ...['data-lpage','data-imgrefurl','data-href','data-url'].map(k => el.getAttribute(k))]) {
+                    if (typeof raw !== 'string' || !raw || raw.length > 32768 || links.size >= 12) continue;
+                    if (!raw.startsWith('https://') && !raw.startsWith('/')) continue;
+                    try {
+                        const u = new URL(raw, location.href);
+                        if (u.protocol !== 'https:' || u.username || u.password) continue;
+                        if (u.origin === location.origin && !['/url','/imgres'].includes(u.pathname)) continue;
+                        links.add(u.href);
+                    } catch (_) {}
+                }
+            }
+            function image(el) {
+                if (box || !el.matches('img,[role="img"]') || (el.matches('img') && !el.naturalWidth)) return;
+                const r = el.getBoundingClientRect();
+                if (r.width < 32 || r.height < 32 || x < r.left || x > r.right || y < r.top || y > r.bottom) return;
+                box = [(r.left-v.offsetLeft)/v.width,(r.top-v.offsetTop)/v.height,
+                       (r.right-v.offsetLeft)/v.width,(r.bottom-v.offsetTop)/v.height];
+            }
+            for (let node=target, i=0; node && node !== document.body && i<8; node=node.parentElement,i++) {
+                image(node);
+                read(node);
+                const bounds = node.getBoundingClientRect();
+                if (bounds.height > v.height * 1.25 || bounds.width > v.width * 1.3) break;
+                const images = node.querySelectorAll('img,[role="img"]');
+                if (images.length > 12) break;
+                let otherImages = 0;
+                for (const img of images) {
+                    const r = img.getBoundingClientRect();
+                    if (r.width >= 48 && r.height >= 48) otherImages++;
+                    image(img);
+                }
+                if (otherImages > 1) break;
+                const children = node.querySelectorAll(selector);
+                if (children.length > 10) break;
+                for (const child of children) read(child);
+                if (links.size && box) break;
+            }
+            return {links: Array.from(links), box};
+        })()"""
+    }
+
 
     class Match(val url: String, val label: String)
 

@@ -11,7 +11,15 @@ from unittest.mock import patch as mock_patch
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "docs"))
-from check_edition import EDITIONS, check, check_publication, check_release, publication_commit, select  # noqa: E402  # Import after adding the local tools directory.
+from check_edition import (  # noqa: E402  # Import after adding the local tools directory.
+    EDITIONS,
+    check,
+    check_publication,
+    check_release,
+    publication_commit,
+    require_current,
+    select,
+)
 from release_title import check_event, check_payload  # noqa: E402  # Project tools are on the path.
 
 
@@ -28,6 +36,20 @@ def preview_notes(pin):
 
 
 class SelectEdition(unittest.TestCase):
+    def test_current_requires_both_the_version_and_exact_edition_commit(self):
+        for edition in EDITIONS:
+            plan = select(edition, manifest(edition), "3.0.0-dev.13")
+            with self.assertRaisesRegex(ValueError, "version differs"):
+                require_current("3.0.0-dev.12", plan, "a" * 40)
+            with mock_patch("check_edition.output", return_value="b" * 40):
+                with self.assertRaisesRegex(ValueError, "pinned edition"):
+                    require_current(plan["version"], plan, "a" * 40)
+                require_current(plan["version"], plan, "b" * 40)
+
+    def test_current_cannot_fall_back_to_a_source_or_previous_receipt_check(self):
+        with self.assertRaisesRegex(ValueError, "--current requires"):
+            check(Namespace(current=True, published=True, apk=None, receipt=None, release_json=None))
+
     def test_tracks_are_distinct(self):
         for edition, tag, asset in (
             ("play", "v3.0.0-dev.11", "BCM-v3.0.0-dev.11.apk"),

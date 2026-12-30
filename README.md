@@ -5,12 +5,12 @@
 <p align="center"><strong>Compare cover photos with your workbook and save promising matches.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/version.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/version.svg"><img src="https://img.shields.io/badge/source-3.0.0--dev.12-563545?style=flat&amp;labelColor=80435c" alt="Source 3.0.0-dev.12"></picture></a>
+  <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/version.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/version.svg"><img src="https://img.shields.io/badge/source-3.0.0--dev.13-563545?style=flat&amp;labelColor=80435c" alt="Source 3.0.0-dev.13"></picture></a>
   <a href="#editions"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/feature.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/feature.svg"><img src="https://img.shields.io/badge/Edition-Plus-fcdde6?style=flat&amp;labelColor=80435c" alt="Edition Plus"></picture></a>
   <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/platform.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/platform.svg"><img src="https://img.shields.io/badge/Android-fff1dc?style=flat&amp;labelColor=80435c" alt="Android"></picture></a>
 </p>
 
-<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.12"><strong>Preview v3.0.0-dev.12</strong></a> · Stable 3.0.0 is unreleased · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
+<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.13"><strong>Preview v3.0.0-dev.13</strong></a> · Stable 3.0.0 is unreleased · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
 <p align="center">Pronounce BCM <strong>/ˈbek.əm/</strong>, like Beckham in British English.</p>
 
@@ -75,7 +75,7 @@ Check which plugins ship with Plus and which online lookups you want to use.
 
 ## Editions
 
-[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.12](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.12)
+[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.13](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.13)
 
 The two editions use the same Android app ID. Back up your data before switching. A v3 preview may have a higher version code than the stable APK.
 
@@ -97,6 +97,8 @@ If Android rejects an update, keep the installed app and its data. Check the sig
 <summary>Development prereleases</summary>
 
 ### Development prereleases
+
+**v3.0.0-dev.13** adds a separate choice of picture or source page in BCM Plus. Both editions include a check for the exact release source and APK. [Preview notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.13).
 
 **v3.0.0-dev.12** lets you return to the saved row, choose another photo or start the camera after a verified add. Plus checks for product links as you scroll. [Preview notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.12).
 

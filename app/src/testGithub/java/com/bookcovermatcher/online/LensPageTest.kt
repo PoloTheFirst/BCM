@@ -73,4 +73,30 @@ class LensPageTest {
         assertTrue(runCatching { LensPage.upload("'</script>") }.isFailure)
         assertFalse("file:" in html || "content:" in html)
     }
+
+    @Test fun manuallySelectedLinksIncludeReviewPagesButExcludeImagesAndAmbiguousDestinations() {
+        val page = "https://publisher.example.org/book?id=1"
+        val links = LensPage.sources(sequenceOf(
+            "https://www.google.com/search?udm=2", "https://example.org/thumb.JPG?size=200",
+            "https://www.google.com/imgres?imgurl=" + "x".repeat(5500) + "&imgrefurl=$encoded",
+            "https://www.google.com/url?url=$encoded&q=$encoded", "https://127.0.0.1/", product,
+            "https://www.google.com/url?q=https%3A%2F%2Fpublisher.example.org%2Fbook%3Fid%3D1", page
+        ))
+        assertEquals(listOf(product, page), links.map { it.url })
+        assertEquals("publisher.example.org/book?id=1", links.last().label)
+    }
+
+    @Test fun settingsPreserveSearchAndTabWithoutReplayingUploadsOrSafetyOverrides() {
+        val base = "https://www.google.com/search"
+        assertEquals("$base?q=cover%20image&udm=2#view",
+            LensPage.refreshSearch("$base?safe=active&q=cover%20image&udm=2&%73afe=off#view"))
+        listOf("https://lens.google.com/v3/upload", "https://example.org/search?q=test",
+            "$base?safe=active", LensPage.SAFE_SEARCH).forEach { assertNull(LensPage.refreshSearch(it)) }
+    }
+
+    @Test fun onlyViewportPointsCanTargetAResult() {
+        assertTrue(LensPage.hitTest(.5f, .25f).contains("elementFromPoint"))
+        for (x in listOf(-.01f, 1.01f, Float.NaN, Float.POSITIVE_INFINITY))
+            assertTrue(runCatching { LensPage.hitTest(x, .1f) }.isFailure)
+    }
 }

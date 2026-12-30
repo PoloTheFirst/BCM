@@ -3,11 +3,13 @@ package com.bookcovermatcher.ui
 
 import android.annotation.SuppressLint
 import android.util.Base64
-import android.webkit.CookieManager
+import android.graphics.Bitmap
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import com.bookcovermatcher.vision.AndroidImageCodec
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.*
@@ -60,8 +62,7 @@ import kotlinx.coroutines.withContext
 internal fun LensSearchHost(
     vm: MainViewModel,
     lookup: (ProductSearchDataSource, String, Int) -> ProductSearchOutcome = ProductSearchDataSource::search,
-    browser: @Composable (ReverseDiscovery.LensSearch, (String) -> Unit, () -> Unit, () -> Unit) -> Unit =
-        { search, onLink, external, close -> LensBrowser(search, onLink, external, close) },
+    browser: (@Composable (ReverseDiscovery.LensSearch, (String) -> Unit, () -> Unit, () -> Unit) -> Unit)? = null,
 ) {
     val discovery = vm.online.discovery ?: return
     val active by discovery.lens.collectAsState()
@@ -153,8 +154,14 @@ internal fun LensSearchHost(
             )) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     if (url == null) {
-                        browser(search, { if (picked == null && discovery.current(search)) picked = it },
-                            { external = true }, { finish() })
+                        val take: (String) -> Unit = { if (picked == null && stillSelected()) picked = it }
+                        if (browser != null) browser(search, take, { external = true }, { finish() })
+                        else LensBrowser(search, take, { external = true }, { finish() }) { image ->
+                            if (picked == null && stillSelected()) {
+                                finish()
+                                vm.reviewLensImage(AndroidImageCodec.toPixelImage(image))
+                            }
+                        }
                     } else {
                         Column(Modifier.safeDrawingPadding().padding(WorkspaceSpacing.section), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
                             Text("Checking the selected page…", style = MaterialTheme.typography.titleMedium)
@@ -211,6 +218,7 @@ internal fun LensBrowser(
     onLink: (String) -> Unit,
     external: () -> Unit,
     close: () -> Unit,
+    useImage: (Bitmap) -> Unit = {},
 ) {
     var error by remember { mutableStateOf(search.submitted) }
     var ready by remember { mutableStateOf(false) }
@@ -218,6 +226,26 @@ internal fun LensBrowser(
     var revision by remember { mutableIntStateOf(0) }
     var matches by remember { mutableStateOf(emptyList<LensPage.Match>()) }
     var checked by remember { mutableStateOf(false) }
+    var armed by remember { mutableStateOf(false) }
+    var safety by remember { mutableStateOf(false) }
+    var selection by remember { mutableStateOf<LensSelection?>(null) }
+    var requestId by remember { mutableIntStateOf(0) }
+    fun invalidateSelection() {
+        requestId++
+        armed = false
+        safety = false
+        selection = null
+    }
+    fun inspect(x: Float? = null, y: Float? = null) {
+        val view = resultPage ?: return
+        if (!ready || error) return
+        armed = false
+        val ticket = ++requestId
+        val token = revision
+        view.pickLensResult(x, y,
+            current = { ticket == requestId && token == revision && view === resultPage && ready && !error },
+            show = { selection = it })
+    }
     // Only inspect links in this foreground search. No text, cookies, DOM dump, JS bridge,
     // page storage or requests to shops until the reader picks a product.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -260,9 +288,27 @@ internal fun LensBrowser(
             }
         }
     }
+    if (safety && ready && !error) {
+        val view = resultPage
+        val refresh = view?.url?.let(LensPage::refreshSearch)
+        LensSafetySettings(refresh != null, back = { safety = false }, refresh = {
+            safety = false
+            if (refresh != null && view === resultPage && displayedRevision == revision) view.loadUrl(refresh)
+        })
+    }
+    selection?.takeIf { ready && !error }?.let { item ->
+        LensSelectionDialog(item, pick = { url ->
+            if (selection === item && displayedRevision == revision && item.sources.any { it.url == url }) pick(url)
+        }, useImage = { image ->
+            if (selection === item && displayedRevision == revision && item.image === image) useImage(image)
+        }, links = { inspect() }, dismiss = { invalidateSelection() })
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         LensResultControls(matches, checked, error, select, seeAll = { showAll = true },
-            external = external, close = close)
+            external = external, close = close, armed = armed, actions = if (!ready || error) null else {
+                { LensPickerActions(armed, arm = { requestId++; armed = !armed }, links = { inspect() },
+                    settings = { invalidateSelection(); safety = true }) }
+            })
         if (error) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(WorkspaceSpacing.card),
                 verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content)) {
@@ -271,72 +317,80 @@ internal fun LensBrowser(
             }
         } else {
             if (!ready) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (page != null) AndroidView(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                factory = { context ->
-                    WebView(context).apply {
-                        isSaveEnabled = false
-                        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                        settings.apply {
-                            javaScriptEnabled = true
-                            allowFileAccess = false
-                            allowContentAccess = false
-                            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                            cacheMode = WebSettings.LOAD_NO_CACHE
-                            javaScriptCanOpenWindowsAutomatically = false
-                            setSupportMultipleWindows(false)
-                        }
-                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                if (!request.isForMainFrame) return false
-                                val route = LensPage.route(request.url.toString(), request.hasGesture() && ready)
-                                return when (route) {
-                                    LensPage.Route.Search -> false
-                                    LensPage.Route.Block -> true
-                                    is LensPage.Route.Result -> { pick(route.url); true }
+            if (page != null) Box(Modifier.fillMaxWidth().weight(1f)) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context ->
+                        WebView(context).apply {
+                            configureLens()
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                    if (!request.isForMainFrame) return false
+                                    val route = LensPage.route(request.url.toString(), request.hasGesture() && ready)
+                                    return when (route) {
+                                        LensPage.Route.Search -> false
+                                        LensPage.Route.Block -> true
+                                        is LensPage.Route.Result -> { pick(route.url); true }
+                                    }
                                 }
-                            }
 
-                            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                                revision++
-                                resultPage = null
-                                matches = emptyList()
-                                checked = false
-                                ready = false
-                            }
-
-                            override fun onPageFinished(view: WebView, url: String) {
-                                if (LensPage.route(url, false) == LensPage.Route.Search) {
-                                    ready = true
-                                    resultPage = view
+                                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                                    invalidateSelection()
                                     revision++
-                                    view.clearHistory()
+                                    resultPage = null
+                                    matches = emptyList()
+                                    checked = false
+                                    ready = false
+                                }
+
+                                override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                                    // Google can change tabs without loading a new document.
+                                    if (ready && resultPage === view && LensPage.route(url, false) == LensPage.Route.Search) {
+                                        invalidateSelection()
+                                        matches = emptyList()
+                                        checked = false
+                                        revision++
+                                    }
+                                }
+
+                                override fun onPageFinished(view: WebView, url: String) {
+                                    if (LensPage.route(url, false) == LensPage.Route.Search) {
+                                        ready = true
+                                        resultPage = view
+                                        revision++
+                                        view.clearHistory()
+                                    }
+                                }
+
+                                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                                    error = true
+                                    return true
+                                }
+
+                                override fun onReceivedError(view: WebView, request: WebResourceRequest, failure: WebResourceError) {
+                                    if (request.isForMainFrame) error = true
+                                }
+
+                                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                                    if (request.isForMainFrame && response.statusCode >= 400) error = true
                                 }
                             }
-
-                            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
-                                error = true
-                                return true
-                            }
-
-                            override fun onReceivedError(view: WebView, request: WebResourceRequest, failure: WebResourceError) {
-                                if (request.isForMainFrame) error = true
-                            }
-
-                            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-                                if (request.isForMainFrame && response.statusCode >= 400) error = true
-                            }
+                            search.submitted = true
+                            loadDataWithBaseURL(LensPage.START, page!!, "text/html", "UTF-8", null)
                         }
-                        search.submitted = true
-                        loadDataWithBaseURL(LensPage.START, page!!, "text/html", "UTF-8", null)
+                    },
+                    onRelease = { view ->
+                        if (resultPage === view) resultPage = null
+                        view.destroy()
+                    },
+                )
+                if (armed && ready) Box(Modifier.matchParentSize().pointerInput(revision) {
+                    detectTapGestures { point ->
+                        if (size.width > 0 && size.height > 0) inspect(
+                            (point.x / size.width).coerceIn(0f, 1f), (point.y / size.height).coerceIn(0f, 1f))
                     }
-                },
-                onRelease = { view ->
-                    if (resultPage === view) resultPage = null
-                    view.destroy()
-                },
-            )
+                })
+            }
         }
     }
 }
@@ -351,6 +405,8 @@ internal fun LensResultControls(
     seeAll: () -> Unit,
     external: () -> Unit,
     close: () -> Unit,
+    armed: Boolean = false,
+    actions: (@Composable () -> Unit)? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -373,14 +429,17 @@ internal fun LensResultControls(
             }
             if (!error) {
                 val first = matches.firstOrNull()
-                if (first == null || showHint) {
+                actions?.invoke()
+                if (armed || first == null || showHint) {
                     Text(when {
+                        armed -> "Tap a picture or card below to choose its image or source."
+                        actions != null && checked -> "Open All or Images, then use Pick result on a card."
                         first != null -> "Tap a product to fill your record."
                         checked -> "Tap a result below to import its link."
                         else -> "Searching Google Lens for this cover…"
                     }, style = MaterialTheme.typography.bodyMedium)
                 }
-                if (first != null) {
+                if (first != null && !armed) {
                     val buttons: @Composable (Modifier, Modifier) -> Unit = { product, more ->
                         LensMatchButton(first, pick, product)
                         if (matches.size > 1) {

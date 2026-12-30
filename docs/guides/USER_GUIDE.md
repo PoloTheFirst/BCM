@@ -133,6 +133,10 @@ Open **Search → Online → Text**. New installs start with PaddleOCR. BCM keep
 3. Tap the matching result link to import it. If you have a workbook ready and the link identifies an exact product in an enabled catalogue you selected, BCM can request its details and open the record form. You can tap **Cancel lookup** while it checks. Review suggested values before saving. Nothing is saved to your workbook automatically.
 4. Other links stay in the review list. With a workbook open, choose **Use in record** on a result to bring it into the form. Where offered, **Use without lookup** skips the catalogue request.
 
+**Choose a result from All or Images.** Open the Google tab first. Tap **Pick result**, then tap the picture or card. Check the preview and choose **Use image as cover** to crop the visible part. Cancelling crop review keeps your previous cover. To import a source instead, choose the matching address. **Page links** also lists sources from the current page. When a card hides its source, open its preview in Google and try again.
+
+**Change blurred results.** Choose **SafeSearch** in the Lens toolbar. Choose **Off** on Google’s page if available, then **Refresh results**. If only **Back to Lens** is shown, the change may apply on your next search. A managed account or network can lock this setting. BCM uses the picture as displayed.
+
 **If a shop button is missing.** Scroll the Lens results and pause on the matching cover. BCM checks the page again without sending the image a second time. Check the shop and item number before tapping. If the result still has no button, open the product page, copy its HTTPS link and return to **Image → Add a source link from results → Paste page link → Add to review → Use in record**. A thumbnail link cannot identify the product.
 
 **If you use an external app**

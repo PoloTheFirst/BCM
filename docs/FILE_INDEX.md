@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="STATUS.md">Release guide</a> · <a href="VERSIONS.md">Versions</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.12](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.13](../README.md)
 
 Find a document by path. The [catalog](_meta/catalog.json) records its exact size and SHA-256.
 
@@ -224,6 +224,8 @@ Find a document by path. The [catalog](_meta/catalog.json) records its exact siz
 | [docs/prompts/v3.0.0-dev.11/INDEX.md](prompts/v3.0.0-dev.11/INDEX.md) | current-source | governance | guide |
 | [docs/prompts/v3.0.0-dev.12/01-workflow.md](prompts/v3.0.0-dev.12/01-workflow.md) | 3.0.0-dev.12 | governance | prompt |
 | [docs/prompts/v3.0.0-dev.12/INDEX.md](prompts/v3.0.0-dev.12/INDEX.md) | current-source | governance | guide |
+| [docs/prompts/v3.0.0-dev.13/01-release.md](prompts/v3.0.0-dev.13/01-release.md) | 3.0.0-dev.13 | governance | prompt |
+| [docs/prompts/v3.0.0-dev.13/INDEX.md](prompts/v3.0.0-dev.13/INDEX.md) | current-source | governance | guide |
 | [docs/reference/ARCHITECTURE.md](reference/ARCHITECTURE.md) | current-source | reference | guide |
 | [docs/reference/ARCHIVE_REBUILDS.md](reference/ARCHIVE_REBUILDS.md) | current-source | reference | guide |
 | [docs/reference/NATIVE_OCR_ANDROID.md](reference/NATIVE_OCR_ANDROID.md) | current-source | reference | guide |

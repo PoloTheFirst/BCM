@@ -19,6 +19,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bookcovermatcher.MainActivity
 import com.bookcovermatcher.ui.LensMatchList
+import com.bookcovermatcher.ui.LensPickerActions
 import com.bookcovermatcher.ui.LensResultControls
 import com.bookcovermatcher.ui.theme.BookCoverTheme
 import java.io.File
@@ -43,7 +44,7 @@ class LensResultsControlsDeviceTest {
 
     private fun render(
         screen: ActivityScenario<MainActivity>, width: Int, height: Int, scale: Float, dark: Boolean,
-        matches: List<LensPage.Match> = products,
+        matches: List<LensPage.Match> = products, tools: Boolean = false,
     ) {
         events.clear()
         screen.onActivity { activity ->
@@ -53,6 +54,7 @@ class LensResultsControlsDeviceTest {
                         val d = minOf(constraints.maxWidth.toFloat() / width, constraints.maxHeight.toFloat() / height)
                         CompositionLocalProvider(LocalDensity provides Density(d, scale)) {
                             BookCoverTheme(darkTheme = dark) {
+                                var armed by remember { mutableStateOf(false) }
                                 var list by remember { mutableStateOf(false) }
                                 Surface(Modifier.size(width.dp, height.dp).onGloballyPositioned {
                                     val rect = it.boundsInWindow()
@@ -64,7 +66,11 @@ class LensResultsControlsDeviceTest {
                                     else Column(Modifier.fillMaxSize()) {
                                         LensResultControls(matches, checked = true, error = false,
                                             pick = { events.add(it) }, seeAll = { list = true },
-                                            external = { events.add("external") }, close = { events.add("close") })
+                                            external = { events.add("external") }, close = { events.add("close") },
+                                            armed = armed, actions = if (!tools) null else {
+                                                { LensPickerActions(armed, { armed = !armed },
+                                                    { events.add("links") }, { events.add("settings") }) }
+                                            })
                                     }
                                 }
                             }
@@ -98,8 +104,16 @@ class LensResultsControlsDeviceTest {
         throw AssertionError("Missing $label")
     }
 
-    private fun control(label: String, scroll: Boolean = false) =
-        generateSequence(find(label, scroll)) { it.parent }.first { it.isClickable && it.isEnabled }
+    private fun control(label: String, scroll: Boolean = false): AccessibilityNodeInfo {
+        // Recomposition can detach a label between reading its bounds and resolving its parent.
+        repeat(10) {
+            generateSequence(find(label, scroll)) { it.parent }
+                .firstOrNull { it.isClickable && it.isEnabled }?.let { return it }
+            inst.waitForIdleSync()
+            SystemClock.sleep(80)
+        }
+        throw AssertionError("No enabled action for $label")
+    }
 
     private fun click(label: String, scroll: Boolean = false) {
         assertTrue(label, control(label, scroll).performAction(AccessibilityNodeInfo.ACTION_CLICK))
@@ -153,6 +167,31 @@ class LensResultsControlsDeviceTest {
                     click("Use Google app")
                     click("Close")
                     assertEquals(listOf("external", "close"), events.toList())
+                }
+            }
+        }
+    }
+
+    @Test fun cardAndSettingsToolsRemainSeparateAndReachable() {
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            for (width in listOf(320, 420, 640)) {
+                for (scale in listOf(1f, 1.5f)) for (dark in listOf(false, true)) {
+                    render(screen, width, 800, scale, dark, tools = true)
+                    val labels = listOf("Pick result", "Page links", "SafeSearch")
+                    val areas = labels.map { label -> Rect().also { control(label).getBoundsInScreen(it) } }
+                    val d = density.get()
+                    areas.forEachIndexed { i, a ->
+                        assertTrue("Touch height", a.height() >= 48 * d - 2)
+                        for (b in areas.drop(i + 1)) {
+                            assertTrue("Button separation", maxOf(b.left - a.right, b.top - a.bottom) >= 12 * d - 2)
+                        }
+                    }
+                    capture("picker-$width-$scale-$dark")
+                    click("Pick result")
+                    click("Cancel pick")
+                    click("Page links")
+                    click("SafeSearch")
+                    assertEquals(listOf("links", "settings"), events.toList())
                 }
             }
         }
