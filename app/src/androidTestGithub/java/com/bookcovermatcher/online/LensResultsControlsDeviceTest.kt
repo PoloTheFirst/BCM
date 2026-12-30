@@ -178,12 +178,27 @@ class LensResultsControlsDeviceTest {
                 for (scale in listOf(1f, 1.5f)) for (dark in listOf(false, true)) {
                     render(screen, width, 800, scale, dark, tools = true)
                     val labels = listOf("Pick result", "Page links", "SafeSearch")
-                    val areas = labels.map { label -> Rect().also { control(label).getBoundsInScreen(it) } }
+                    // Switching simulated densities can briefly leave the old accessibility tree
+                    // attached. Measure only after two identical frames at the requested width.
+                    fun sample() = labels.map { label -> Rect().also { control(label).getBoundsInScreen(it) } }
+                    var areas = sample()
+                    var stable = false
+                    for (attempt in 1..15) {
+                        SystemClock.sleep(120)
+                        val latest = sample()
+                        if (latest == areas && kotlin.math.abs(bounds.get().width() - width * density.get()) <= 2) {
+                            stable = true
+                            break
+                        }
+                        areas = latest
+                    }
                     val d = density.get()
+                    val layout = "width=$width font=$scale dark=$dark density=$d areas=$areas"
+                    assertTrue("Unsettled layout $layout", stable)
                     areas.forEachIndexed { i, a ->
                         assertTrue("Touch height", a.height() >= 48 * d - 2)
                         for (b in areas.drop(i + 1)) {
-                            assertTrue("Button separation", maxOf(b.left - a.right, b.top - a.bottom) >= 12 * d - 2)
+                            assertTrue("Button separation $layout", maxOf(b.left - a.right, b.top - a.bottom) >= 12 * d - 2)
                         }
                     }
                     capture("picker-$width-$scale-$dark")
