@@ -4,7 +4,7 @@
   "facts": [
     {
       "subject": "Working version",
-      "value": "The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.12 uses code 2999912. BCM and BCM Plus share the PoloTheFirst/BCM repository."
+      "value": "The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.13 uses code 2999913. BCM and BCM Plus share the PoloTheFirst/BCM repository."
     },
     {
       "subject": "Current Android work",

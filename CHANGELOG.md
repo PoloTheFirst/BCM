@@ -1,48 +1,46 @@
-## v3.0.0-dev.12 (2026-12-29)
+## v3.0.0-dev.13 (2026-12-30)
 
-# Choose the next cover after adding a row
+# Choose an image or source from Lens results
 
-Add a book from an image, review the row and choose what to do after the update. For a stack of saved pictures, use **Choose next image** to reopen the photo picker on the same worksheet.
+In BCM Plus, open **All** or **Images**, choose **Pick result** and tap the cover. Review the visible picture or import a source page. Both editions keep the linked workbook and its launch preference during an in-place update.
 
 Android development preview
 ---------------------------
 
 ### Added
 
-- **View saved row**, **Choose next image** and **Scan next cover** are separate options on the final review. Only a confirmed linked add can start another cover. Cancelling the picker leaves the saved row intact.
-- BCM Plus checks for newly loaded product links when you stop scrolling through Google Lens results. Tapping a supported product can start a draft. Scrolling does not upload your image again.
+- **Use image as cover** opens crop review. Cancel to keep your previous cover.
+- **Page links** lists source pages, including pages outside the selected catalogues. Exact products can fill the form. Other links go to review.
+- **SafeSearch** opens Google’s settings inside Plus. Where available, choose **Off** and **Refresh results**.
 
 ### Changed
 
-- The review separates what happens after saving from permission to include existing rows in an Excel table. You can still choose **Keep editing** without writing.
-- Continuing on a cloud workbook can reuse access in memory for up to ten minutes from the first authorization. Each update still requires confirmation. Changing the workbook or worksheet ends reuse.
-- Both editions use the same Android app ID and certificate. Install one APK and back up important workbooks before testing.
+- Changing Lens tabs restarts link detection. Picking a picture is a separate action from importing its page.
+- The release verifier can check the current edition against its exact source revision, signed download and GitHub release. Both editions use the same version code and Android app ID. Install one edition at a time.
 
 ### Fixed
 
-- A late picker result cannot fill a newer request or a different workbook. Recreating the activity does not open another picker.
-- Plus matches each cover to its catalogue and product. Repeated searches and identical product numbers from different stores no longer put a delayed thumbnail on the wrong card.
-- Disabling general-book sources removes their results and ignores late responses. Shop matches stay available.
+- Image cards can expose their source in a separate link or on the card itself. Long image addresses no longer hide a valid product link.
+- An earlier preview receipt cannot satisfy the current checkout check.
 
 ### Removed
 
-- The single **Scan next cover** checkbox has been replaced by the three choices above.
+- No workbook formats or cloud providers were removed.
 
 ### Tests
 
-- Android tests exercise photo return, cancellation, activity recreation and review controls. The Plus journey uses a synthetic Lens match to add and edit row 129 in a disposable .xlsm. It checks prior rows, cover bytes and the macro part after each write.
-- A separate network test uses the bundled synthetic cover to open Google Lens and checks that no result is selected automatically. Live OCR and catalogue lookup are tested separately.
+- The Lens tests cover separate card links, visible image selection, changes between search tabs, ambiguous redirects and settings refresh. Release checks cover stale receipts and mismatched commits.
+- Both Android unit suites include workbook add and edit safeguards. No live workbook update is part of these checks.
 
 ### Verified
 
-- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.12) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/37e795b00e479ddf69987625732792ad1931bc9c)
-- [Build instructions](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.12/docs/OPERATIONS.md) · [Authentication and notices](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.12/docs/integrations/APP_AUTH_PROTOTYPE.md)
+- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.13) · [BCM Plus source](https://github.com/PoloTheFirst/BCM/tree/5150ee84521fcd1cfbf1b77aea86f47cf21399dc)
+- [Build instructions](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.13/docs/OPERATIONS.md) · [Authentication and notices](https://github.com/PoloTheFirst/BCM/blob/v3.0.0-dev.13/docs/integrations/APP_AUTH_PROTOTYPE.md)
 
 ### Known limitations
 
-- [v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) remains the stable release. This preview has a higher Android version code. Android can block an in-place downgrade.
-- Google Lens sends the chosen image to Google. Matches depend on the provider and the cover. External search apps can require Share or Paste.
-- The add and edit tests used Android Files on an emulator. Live Drive and OneDrive saves were not retested. External changes can interrupt an update. Check the original before retrying an unconfirmed save.
-- Google account eligibility can vary. OneDrive may request broader file access when authorizing writes. BCM does not run workbook macros.
+- [v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) remains the stable release. Android may block an in-place downgrade. Back up important workbooks before testing.
+- Google Lens receives your chosen cover. Google controls whether SafeSearch can be changed. Some cards hide their source until opened. Only the visible part of a picture can be reused, at preview resolution.
+- A live Google Drive or OneDrive save was not tested for this preview. Review the workbook and row before confirming any update. BCM does not run workbook macros.
 
-**Version code/name: 2999912 / 3.0.0-dev.12.**
+**Version code/name: 2999913 / 3.0.0-dev.13.**

@@ -2,11 +2,11 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="VERSIONS.md">Versions</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.12](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.13](../README.md)
 
 ## v2.7.0
 
-The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.12](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.12) previews the unreleased 3.0.0 series. BCM and BCM Plus share one Android app ID. Choose one edition.
+The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.13](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.13) previews the unreleased 3.0.0 series. BCM and BCM Plus share one Android app ID. Choose one edition.
 
 [Release notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Tagged files](https://github.com/PoloTheFirst/BCM/tree/v2.7.0) · [Commit `c4ee32e4`](https://github.com/PoloTheFirst/BCM/commit/c4ee32e4b88197b985a2225fad85ffa70c3f16ee)
 
@@ -18,7 +18,7 @@ The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.
 
 If Android rejects an update, keep the installed app and its data. Check the signer and version code before switching editions.
 
-Source **3.0.0-dev.12** · Build **2999912**
+Source **3.0.0-dev.13** · Build **2999913**
 
 Unreleased source changes are tracked separately from GitHub Latest. Use the tagged files above to reproduce v2.7.0.
 
@@ -40,7 +40,7 @@ Facts reviewed: 2026-12-30 (Asia/Hong_Kong).
 
 ### Working version
 
-The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.12 uses code 2999912. BCM and BCM Plus share the PoloTheFirst/BCM repository.
+The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.13 uses code 2999913. BCM and BCM Plus share the PoloTheFirst/BCM repository.
 
 ### Current Android work
 

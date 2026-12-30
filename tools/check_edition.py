@@ -184,9 +184,22 @@ def publication_commit(plan: dict, record: dict, requested: str | None) -> str:
     return pin if plan["flavor"] == "github" else tagged
 
 
+def require_current(current: str, plan: dict, commit: str) -> None:
+    """An archived receipt may be authentic and still describe a different checkout."""
+    if current != plan["version"]:
+        raise ValueError("Receipt version differs from the current Android version")
+    head = output(["rev-parse", "--verify", "HEAD^{commit}"], cwd=ROOT, text=True).strip()
+    if commit != head:
+        raise ValueError("Checkout differs from the pinned edition source")
+    output(["diff", "--quiet", "HEAD", "--"], cwd=ROOT)
+
+
 def check(args: argparse.Namespace) -> dict:
     manifest = (ROOT / "atelier.yaml").read_text(encoding="utf-8")
     current = (ROOT / "gradle/android-version.txt").read_text(encoding="utf-8").strip()
+    verify_current = getattr(args, "current", False)
+    if verify_current and not (args.published and args.apk and args.release_json and args.receipt):
+        raise ValueError("--current requires --published, --receipt, --apk and --release-json")
     if not args.published:
         if args.apk or args.release_json or args.receipt:
             raise ValueError("Use --published to check an edition receipt, APK or GitHub release")
@@ -204,6 +217,9 @@ def check(args: argparse.Namespace) -> dict:
     if args.release_json:
         check_release(plan, record, json.loads(args.release_json.read_text(encoding="utf-8")))
         result["releaseEvidence"] = "saved-preview"
+    if verify_current:
+        require_current(current, plan, commit)
+        result["checkout"] = "exact-edition-source"
     return result
 
 
@@ -222,6 +238,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--release-json", type=Path, help="Compare a saved GitHub Releases API response with --published"
+    )
+    parser.add_argument(
+        "--current", action="store_true", help="Require the exact shipped checkout, receipt, release and APK"
     )
     args = parser.parse_args()
     try:
