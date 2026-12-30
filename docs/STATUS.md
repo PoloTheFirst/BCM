@@ -36,7 +36,7 @@ Unreleased source changes are tracked separately from GitHub Latest. Use the tag
 <details>
 <summary>Earlier reviews, test scope and outstanding work</summary>
 
-Facts reviewed: 2026-12-29 (Asia/Hong_Kong).
+Facts reviewed: 2026-12-30 (Asia/Hong_Kong).
 
 ### Working version
 
@@ -46,9 +46,9 @@ The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.12 uses code 29
 
 Three workspace layouts, four-edge capture and crop review, optional OCR, author artwork and offline badges. Add or edit an Excel row, review changes and update a linked workbook through Google Picker, personal OneDrive or a writable Android Files document. Choose file and Open Android Files share one document-linking flow. Google Picker uses per-file access. Picker omits optional filters and validates one Excel workbook on return. Excel import accepts prefixed sheet elements. OneDrive checks the workbook before and after a single conditional upload. AppAuth handles OneDrive only. Excel Tables can include up to eight existing rows and 32 plain cells after review and approval, then grow to the first empty row without moving cells. Home can reopen a chosen saved workbook on launch. The form can show unfilled fields. Review checks the proposed changes in memory before any provider authorization for the update. The chooser and review identify saved copies by date and size. If a write cannot be confirmed, BCM tries to keep an independent local copy and blocks resubmission from that draft. Store IDs and ISBNs stay separate. After adding a row, choose whether to view it, pick another image or start the camera. The next cover stays on the verified worksheet during the session. The live provider checks remain separate from the offline tests.
 
-### Verified dev.11 downloads
+### Verified dev.12 downloads
 
-GitHub Latest remains v2.7.0. BCM and BCM Plus share prerelease v3.0.0-dev.11. Its annotated tag identifies the Standard commit. The release notes identify the Plus commit. Both public APK downloads matched their signed build hashes. This edition’s source and digest are in tools/edition-release.json.
+GitHub Latest remains v2.7.0. BCM and BCM Plus share prerelease v3.0.0-dev.12. Its annotated tag identifies the Standard commit. The release notes identify the Plus commit. Both public APK downloads matched their signed build hashes. See the release index for both source links and digests. The bundled edition receipt checks dev.12.
 
 ### Earlier snapshot · Configured Android baseline
 

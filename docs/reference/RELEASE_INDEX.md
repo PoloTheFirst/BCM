@@ -12,6 +12,7 @@ The original code is the Android version code recorded in the tagged build. The 
 
 | Release | Published | Original code | Calculated rebuild code | Editions |
 | --- | --- | ---: | ---: | --- |
+| [v3.0.0-dev.12](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.12) | 2026-12-29 | 2999912 | 2999912 | BCM Plus, BCM |
 | [v3.0.0-dev.11](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.11) | 2026-12-29 | 2999911 | 2999911 | BCM Plus, BCM |
 | [v3.0.0-dev.9](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9) | 2026-11-26 | 2999909 | 2999909 | BCM Plus, BCM |
 | [v3.0.0-dev.8](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.8) | 2026-11-25 | 234 | 2999908 | BCM Plus, BCM |
@@ -49,6 +50,19 @@ The original code is the Android version code recorded in the tagged build. The 
 | [v2.0.0-dev.1](https://github.com/PoloTheFirst/BCM/releases/tag/v2.0.0-dev.1) | 2026-10-03 | 2 | 1999901 | BCM |
 | [v1.1.0](https://github.com/PoloTheFirst/BCM/releases/tag/v1.1.0) | 2026-10-03 | 2 | 1010000 | BCM |
 | [v1.0.0](https://github.com/PoloTheFirst/BCM/releases/tag/v1.0.0) | 2026-10-02 | 2 | 1000000 | BCM |
+
+### Verify the dev.12 downloads
+
+The shared tag points to Standard. The release notes link the exact Plus commit. Each filename below links to its source. Compare the SHA-256 of your download with the corresponding entry.
+
+| APK and source | SHA-256 |
+| --- | --- |
+| [BCM-Plus-v3.0.0-dev.12.apk](https://github.com/PoloTheFirst/BCM/tree/37e795b00e479ddf69987625732792ad1931bc9c) | `16cca679dfba5b1543dc3177787117e7ebe63a65b45b6ab6b27082d712a5a994` |
+| [BCM-v3.0.0-dev.12.apk](https://github.com/PoloTheFirst/BCM/tree/de9c6cffbb5839dda9dd1facd22c2924e394160e) | `9a5121da7ea1b5ee079e239318f20ea7b486126b4d8f26dc2b0407512b8a2d22` |
+
+### Archive notes
+
+The dev.10 build was an internal checkpoint. The next public preview after dev.9 was dev.11. Older `-plus` tags identify the source of a second APK in the same release.
 
 The original APKs for `v1.1.0` and `v2.0.0-dev.1` both identify themselves as `1.1.0-dev.1` in Android. Their rebuild codes use the distinct GitHub release tags. The earliest app used a different Android package.
 

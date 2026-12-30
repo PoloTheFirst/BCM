@@ -75,7 +75,13 @@ The supported calculated year and star-rating fields are read-only. Edit their s
 
 ### Update a linked catalogue
 
-**Reopen the same copy.** In **Saved**, use the provider and the pinned label to distinguish identical filenames. Home offers **Open saved copy** for a single pin. With that copy open, enable **Open on launch** to return to it on a fresh start. BCM checks the local copy. Recheck the original if someone else may have edited it. Removing the saved copy also clears its launch setting.
+**Start with your usual Google Drive workbook.**
+
+1. On Home, choose **Switch workbook → Saved** or **Choose a workbook → Saved**. Check the filename, date, size and **Google Drive · Google Picker** label. If the original is missing, open it with **Google Drive → Google Picker**.
+2. In **Workbook comments & images**, find that copy and choose **Source details → Check source with Google Picker**. Choose the account that owns the file. Look for **Up to date with Drive**. If Drive has a newer version, BCM imports a separate copy. Open that version on Home.
+3. With the correct copy open on Home, turn on **Open on launch**. On a fresh start from the app icon, check the filename and provider. BCM verifies the saved copy locally. Repeat the source check after edits on other devices.
+
+A pin adds a shortcut. Only **Open on launch** selects a workbook automatically. Choose the setting again after replacing or re-linking a copy.
 
 **Complete a long form.** With six or more editable columns, **Unfilled** shows the fields that were blank when you tapped it. Your typing stays visible and the title stays available. **All fields** restores the full form. The field letters show the destination columns, even when the title, author and circle appear first. Calculated columns stay read-only.
 
@@ -83,7 +89,11 @@ The supported calculated year and star-rating fields are read-only. Edit their s
 
 **If a save cannot be confirmed.** The original might already include your change. BCM stops additional updates from that draft and tries to keep your revised file in **Saved workbooks**. Follow the name in the warning, such as **Recovered revision.xlsm**. This copy has no link to the original. If the warning says the copy could not be saved, choose **Save a separate copy** before closing the form. Open the original through its provider and check the row before trying again. BCM does not retry the upload automatically.
 
-**Check without submitting.** Select the review action and check the filename, row, worksheet and changed values. BCM checks the local workbook in memory. If the proposed change touches a hidden row or column, a protected formula or an ambiguous table, resolve the issue in Excel and reopen the workbook. To stop, choose **Keep editing**, then **Cancel**. After closing the draft, **Clear cover and results** leaves the workbook open.
+**Check without submitting.** In the form, tap **Review Google Drive update**. BCM checks the local workbook in memory. Stop at **Update Google Drive?** and check the filename, worksheet, proposed row and values. Leave **Include these rows in the table** unchecked if it appears. The **Update Google Drive** button starts the actual update. To leave without saving, choose **Keep editing**, then **Cancel** and discard the draft. **Clear cover and results** leaves the workbook open.
+
+If review flags a hidden row or column, a protected formula or an ambiguous table, resolve the issue in Excel and reopen the workbook.
+
+**Save a record when ready**
 
 1. Open one .xlsx or .xlsm file with **Google Drive → Open Android Files**, **OneDrive** or **Google Drive → Google Picker**. In Android Files, use the side menu to choose Drive, OneDrive if listed, or a local folder. Select the actual original. Picking a download links only that download. Export Google Sheets to Excel first.
 2. Scan a cover. Use **Add record** to start manually.
