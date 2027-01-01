@@ -18,6 +18,7 @@ import com.bookcovermatcher.core.Config
 import com.bookcovermatcher.core.excel.RecordIssue
 import com.bookcovermatcher.core.excel.RecordSheet
 import com.bookcovermatcher.core.excel.TitleLink
+import com.bookcovermatcher.core.excel.comments.SheetCells
 import com.bookcovermatcher.core.excel.WorkbookRecordWriter
 import com.bookcovermatcher.data.ImportResult
 import com.bookcovermatcher.data.NextRecordSheet
@@ -72,6 +73,11 @@ internal data class WorkbookRecordUi(
     val sheet get() = sheets.getOrNull(selected)
     val unmappedSourceHost get() = sourceLink?.host?.takeIf { editRow == null && sheet?.hasEditableSource == false }
     val titleLink get() = sourceLink?.takeIf { unmappedSourceHost != null && sheet?.title != null }
+    val titleLinkCell: String? get() {
+        val target = sheet ?: return null
+        val field = target.title ?: return null
+        return if (titleLink != null) SheetCells.cellRef(target.row, field.column) else null
+    }
     val includedCells: Map<String, String> get() {
         val target = sheet ?: return emptyMap()
         if (editRow != null) return emptyMap()

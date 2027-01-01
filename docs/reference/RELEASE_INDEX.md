@@ -12,6 +12,7 @@ The original code is the Android version code recorded in the tagged build. The 
 
 | Release | Published | Original code | Calculated rebuild code | Editions |
 | --- | --- | ---: | ---: | --- |
+| [v3.0.0-dev.17](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17) | 2027-01-01 | 2999917 | 2999917 | BCM Plus, BCM |
 | [v3.0.0-dev.16](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.16) | 2027-01-01 | 2999916 | 2999916 | BCM Plus, BCM |
 | [v3.0.0-dev.15](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.15) | 2026-12-30 | 2999915 | 2999915 | BCM Plus, BCM |
 | [v3.0.0-dev.14](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.14) | 2026-12-30 | 2999914 | 2999914 | BCM Plus, BCM |
@@ -55,9 +56,18 @@ The original code is the Android version code recorded in the tagged build. The 
 | [v1.1.0](https://github.com/PoloTheFirst/BCM/releases/tag/v1.1.0) | 2026-10-03 | 2 | 1010000 | BCM |
 | [v1.0.0](https://github.com/PoloTheFirst/BCM/releases/tag/v1.0.0) | 2026-10-02 | 2 | 1000000 | BCM |
 
+### Verify the dev.17 downloads
+
+Download the chosen APK and `SHA256SUMS` from the [shared preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17). Check the file with `sha256sum --check --ignore-missing SHA256SUMS`. The [Standard tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.17) holds the release notes. The [Plus source tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.17-plus) identifies the other build. Its commit must match the link in the Standard notes.
+
 ### Verify the dev.16 downloads
 
 Download the chosen APK and `SHA256SUMS` from the [shared preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.16). Check the file with `sha256sum --check --ignore-missing SHA256SUMS`. The [Standard tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.16) holds the release notes. The [Plus source tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.16-plus) identifies the other build. Its commit must match the link in the Standard notes.
+
+| Download and source | SHA-256 |
+| --- | --- |
+| [BCM-Plus-v3.0.0-dev.16.apk](https://github.com/PoloTheFirst/BCM/tree/f749574618ae8fe9935e49a69d80afa2d274f48d) | `ce6642828c164a2a8e032b17e57ff0c41b59f1ea5fd56dcf0ba3bc219481e647` |
+| [BCM-v3.0.0-dev.16.apk](https://github.com/PoloTheFirst/BCM/tree/837f7eb8bab7cd4d3959889f7b8d698c6da8b769) | `509d258f93ea26c0e61ec2cb594ca5b97238348d2042c21d292e52b567d282cc` |
 
 ### Verify the dev.15 downloads
 
