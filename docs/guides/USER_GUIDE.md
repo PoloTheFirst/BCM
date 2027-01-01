@@ -137,7 +137,7 @@ Open **Search → Online → Text**. New installs start with PaddleOCR. BCM keep
 
 For a BASE shop on `thebase.in`, select the item link. If a caption is missing, BCM Plus checks the public page for that seller and item. Review the suggested title before saving.
 
-**In the local dev.20 build**, a single picture can have several links to the same product. When BCM Plus can confirm that they identify one listing, **Pick result** offers one address. If the links lead to different products, you can still use the picture. Open **Page links** to choose the source yourself.
+**In dev.20**, a single picture can have several links to the same product. When BCM Plus can confirm that they identify one listing, **Pick result** offers one address. If the links lead to different products, you can still use the picture. Open **Page links** to choose the source yourself.
 
 **Change blurred results.** Choose **SafeSearch** in the Lens toolbar. Tap **Turn off blur** when available and wait for **Google SafeSearch is off.** Then choose **Refresh results**. Google stores this choice in the in-app browser. Reopen **SafeSearch** to check it. If **Refresh results** is unavailable, the change may apply on your next search. A managed account or network can lock this setting. BCM uses the picture as displayed.
 
@@ -740,13 +740,13 @@ In Plus, **Search with Google Lens** sends the cover to Google. External image s
 
 ## Workbook source details
 
-**In the local dev.20 build**, choose **Source details → Check source with Google Picker**. When the saved copy matches Drive, **Last attempt** and **Last verified** show the time of that check. If the check fails, you cancel it or the file differs, the status changes and **Last verified** keeps the previous successful time. Retry a failed or cancelled check. If the file changed, review the separate saved copy before editing.
+**In dev.20**, choose **Source details → Check source with Google Picker**. When the saved copy matches Drive, **Last attempt** and **Last verified** show the time of that check. If the check fails, you cancel it or the file differs, the status changes and **Last verified** keeps the previous successful time. Retry a failed or cancelled check. If the file changed, review the separate saved copy before editing.
 
 On a saved workbook card or in the viewer, tap **Source details** for the location, link status and account information when available. **Check source** tests access and compares file contents for linked picker imports. Opening a saved entry can also check its source while the local copy opens independently. A failed check could mean lost permission, a signed-out account or a moved file.
 
 For picker imports, **Re-link original file** lets you choose a byte-identical document if access is lost. Some providers supply only a label or temporary access. Removing the saved entry releases any document permission the app no longer needs. See [Google Drive file selection](#google-drive-file-selection) for older Drive links.
 
-**Choosing between copies.** If two OneDrive workbooks have the same name, compare the folder shown in **Saved**. The local dev.20 build keeps the parent folder name after import and a source check when OneDrive supplies a usable path. Google Picker omits the folder. When the folder is missing or both copies look alike, check the source, date and size, then use **Rename** in **Saved workbooks** to give each copy a distinct label.
+**Choosing between copies.** If two OneDrive workbooks have the same name, compare the folder shown in **Saved**. BCM keeps the parent folder name after import and a source check when OneDrive supplies a usable path. Google Picker omits the folder. When the folder is missing or both copies look alike, check the source, date and size, then use **Rename** in **Saved workbooks** to give each copy a distinct label.
 
 For OneDrive, **Use it now** opens the imported workbook, including an already-saved result, and selects it for scanning. The OneDrive button shows the current account separately from the account associated with an older copy. Signing in to another account leaves existing links in place. For an older copy without a recorded account, sign in to the original account and choose **Confirm source account** in **Source details**. BCM verifies access before saving that association. **Choose source file to re-link** opens the OneDrive browser and checks for identical contents.
 
@@ -765,8 +765,8 @@ Use the bin and confirm **Remove** to remove a group. Restore the marketplace fi
 
 **Saved copy · not open** means the workbook is available locally. Tap **Open saved copy** to use it. In the record form, check the provider, filename and row. For a new record with a web source, BCM uses the existing URL field when it is editable. Otherwise BCM links the editable title without adding a column. Check the title cell address beside the source before confirming. If you close the Google account chooser, the draft stays open so you can retry the review. In **Catalogue → Table**, tap the saved title and choose **Open Link**. If neither field is editable, the form warns that the link cannot be saved.
 
-**In the local dev.20 build**, open **Catalogue → Cards** and tap an underlined title. Check the website shown under **Source**. Choose **Open Link** to visit it or **Back** to stay in BCM. For links in a separate URL column, use **Table**.
+**In dev.20**, open **Catalogue → Cards** and tap an underlined title. Check the website shown under **Source**. Choose **Open Link** to visit it or **Back** to stay in BCM. For links in a separate URL column, use **Table**.
 
 After a confirmed update, look for **Up to date with Drive** or **Up to date with OneDrive**. BCM can show this immediately when the confirmed revision, linked file and account still match. Saving locally or receiving an incomplete confirmation leaves that status unconfirmed. If in doubt, use **Source details → Check source** before trying the update again.
 
-In BCM Plus, choose **Pick result** and select the source under the matching preview. BCM looks for a title on that card. If there is no usable caption, an exact minne, Creema, BOOTH, Mercari Japan or Amazon Japan listing can supply the title. BCM checks only the selected product ID. A catalogue match still takes priority. If the shop blocks access or cannot confirm the product, check the source and enter the missing title yourself. **Cancel lookup** leaves the link available for review.
+In BCM Plus, choose **Pick result** and select the source under the matching preview. BCM looks for a title on that card. If there is no usable caption, an exact BASE, minne, Creema, BOOTH, Mercari Japan or Amazon Japan listing can supply the title. BCM checks the selected product ID and, for BASE, the seller’s shop. A catalogue match still takes priority. If the shop blocks access or cannot confirm the product, check the source and enter the missing title yourself. **Cancel lookup** leaves the link available for review.

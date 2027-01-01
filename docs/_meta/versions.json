@@ -992,7 +992,7 @@
         "publication": "publication",
         "documentation": "documentation"
       },
-      "evidence": "Local unreleased Android source with OneDrive folder names on import and recheck and direct Lens selection for repeated links to the same listing.",
+      "evidence": "Android preview with clickable title review, Google Picker verification times and OneDrive folder hints. Includes direct Lens selection and BASE title lookup.",
       "authorable": true
     }
   ]
