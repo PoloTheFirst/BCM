@@ -250,10 +250,11 @@ private fun ExpansionReview(draft: WorkbookRecordUi, onChange: ((Boolean) -> Uni
 @Composable
 private fun UnmappedSource(draft: WorkbookRecordUi) {
     val host = draft.unmappedSourceHost ?: return
+    val cell = draft.titleLinkCell
     Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.nestedPanel)) {
         Text("Source · $host", style = MaterialTheme.typography.titleSmall)
         Text(
-            if (draft.titleLink != null) "The title will open this source in Excel."
+            if (cell != null) "The title in $cell will open this source in Excel."
             else "This sheet has no editable title or URL column. The source link won’t be saved.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

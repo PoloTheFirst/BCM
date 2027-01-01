@@ -338,6 +338,11 @@ class WorkbookRecordWriterTest {
         assertEquals(switched.unmappedSourceHost, switched.copy(cloudReview = true).unmappedSourceHost)
         assertEquals(url, switched.copy(cloudReview = true).titleLink?.url)
         assertEquals("shop.example.org", switched.titleLink.toString())
+        assertNull(draft.titleLinkCell)
+        assertEquals("B4", switched.titleLinkCell)
+        assertEquals("B4", switched.copy(cloudReview = true).titleLinkCell)
+        assertEquals("B132", switched.copy(sheets = listOf(mapped, other.copy(row = 131))).titleLinkCell)
+        assertNull(switched.copy(editRow = 3).titleLinkCell)
         assertNull(switched.copy(editRow = 3).titleLink)
         assertNull(switched.copy(sheets = listOf(other.copy(fields = other.fields.drop(1))), selected = 0).titleLink)
         for (invalid in listOf(null, "bad link", "https://reader@example.org", "file://example.org/x", "javascript:alert(1)", "https://example.org/" + "a".repeat(2050))) {

@@ -1,42 +1,38 @@
-## v3.0.0-dev.16 (2027-01-01)
+## v3.0.0-dev.17 (2027-01-01)
 
-# Open a saved source from the book title
+# Check the linked title cell before saving
 
-Add a record with a web source in BCM or BCM Plus. If the worksheet has no editable URL field, BCM saves the link on the title. In Excel, follow the title link. In BCM, choose **Catalogue → Table**, tap the title and select **Open Link**.
+The private BCM Plus test build shows which Excel title cell will open the selected source. Review the filename, sheet, cell and website together before you update a linked workbook.
 
-Android development preview
----------------------------
+Android test build
+------------------
 
 ### Added
 
-- A clickable title and a cover note can share one Excel cell. The title stays plain text and the worksheet keeps its existing columns.
+- The form and review now show the exact address of a title that will receive a web link.
 
 ### Changed
 
-- The form and review show the source website and explain how the link will be saved. An existing editable URL field still takes priority.
-- You can correct the text of a title linked by BCM and keep its destination.
+- After cancelling Drive authorization for an update, review the same draft to try again.
 
 ### Fixed
 
-- Adding a record no longer drops the source when the sheet has an editable title but no editable URL field. BCM checks the saved link before uploading the workbook.
+- When authorization closes, the message distinguishes an interrupted update from a new file selection.
 
 ### Removed
 
-- The form no longer warns that the source will be lost when it can be attached to the title.
+- The cancelled update message no longer suggests switching file providers.
 
 ### Tests
 
-- Both editions passed workbook tests for cover notes, renamed titles, existing links, conflicting destinations and unchanged columns.
-- Android unit tests passed for Standard (1,407 passed, 12 skipped) and Plus (1,648 passed, 17 skipped). Python checks passed for Standard (38) and Plus (36). Each native OCR suite passed 71 tests with three ignored.
+- Workbook tests check sheet changes, mapped URL fields, the append row and title addresses. A separate test checks the message shown after cancelling Drive authorization.
 
 ### Verified
 
-- [BCM source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.16) · [BCM Plus source tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.16-plus) · This checkout contains the Plus build.
-- Both editions share Android version code 2999916. Install one at a time and check your APK against `SHA256SUMS`.
+- This local candidate uses the [dev.16 Plus source](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.16-plus). The published preview remains [dev.16](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.16).
 
 ### Known limitations
 
-- Previously missing links cannot be recovered automatically. A sheet with neither an editable URL field nor an editable title cannot store the link.
-- [v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) remains stable. Android may block a downgrade.
+- A title link requires an editable title when the sheet lacks an editable URL field. Lens results depend on the available product pages.
 
-**Version code/name: 2999916 / 3.0.0-dev.16.**
+**Version code/name: 2999917 / 3.0.0-dev.17.**

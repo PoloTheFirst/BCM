@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="VERSIONS.md">Versions</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.16](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.17](../README.md)
 
 ## v2.7.0
 
@@ -18,7 +18,7 @@ The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.
 
 If Android rejects an update, keep the installed app and its data. Check the signer and version code before switching editions.
 
-Source **3.0.0-dev.16** · Build **2999916**
+Source **3.0.0-dev.17** · Build **2999917**
 
 Unreleased source changes are tracked separately from GitHub Latest. Use the tagged files above to reproduce v2.7.0.
 
@@ -40,7 +40,7 @@ Facts reviewed: 2027-01-01 (Asia/Hong_Kong).
 
 ### Working version
 
-The 3.0.0 stable series is unreleased. Android preview 3.0.0-dev.16 uses code 2999916. BCM and BCM Plus share the PoloTheFirst/BCM repository.
+The private BCM Plus 3.0.0-dev.17 candidate uses code 2999917 and shows the target title cell in the form and review. The published development preview remains dev.16.
 
 ### Current Android work
 

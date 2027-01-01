@@ -125,6 +125,11 @@ internal fun invalidSelectionIssue(result: AuthorizationResult, existing: String
     else -> PickerIssue("Google couldn’t confirm access to a single file. Select one .xlsx or .xlsm workbook.")
 }
 
+internal fun PickerIssue.messageFor(forUpdate: Boolean): String =
+    if (forUpdate && (this == CANCELLED || this == NO_WORKBOOK))
+        "Drive access wasn’t confirmed. Your draft is still here. Review the update again to retry."
+    else message
+
 private enum class PickerPhase { IDLE, AUTHORIZING, WAITING }
 
 /** Register above the screen router. Keep retry state and the requested ID, never a token or raw error. */
@@ -137,7 +142,7 @@ internal fun rememberGooglePicker(vm: MainViewModel, forUpdate: Boolean = false)
 
 
     fun finish(issue: PickerIssue? = null, accepted: Boolean = false) {
-        val message = issue?.message
+        val message = issue?.messageFor(forUpdate)
         phase = PickerPhase.IDLE
         // Retry a rescan against the original file ID. Never turn it into a new file selection.
         if (forUpdate || message == null) requested = null

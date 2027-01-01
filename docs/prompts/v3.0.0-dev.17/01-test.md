@@ -1,0 +1,1 @@
+Now test dev.17 on my Vivo with another uploaded cover, import the Lens result, autofill the form and verify the clickable title syncs
