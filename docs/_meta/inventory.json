@@ -1719,8 +1719,8 @@
       "category": "governance",
       "kind": "guide",
       "frozen": false,
-      "sha256": "275f42f2cb5861973ba8ef124781fa8c2736a2e5385df5f6ede6734dd234d276",
-      "bytes": 1495,
+      "sha256": "3cb02c53bf0de34f49ea220e4f2112a11123a535056926fc27269c9b2436ec51",
+      "bytes": 1698,
       "note": "Index of verified governance instructions."
     },
     {
@@ -1863,6 +1863,39 @@
       "sha256": "8a8102c917343c51de7d59a3a841d169d7de97aef7c8d5b9f1cdf9c316f9663c",
       "bytes": 2541,
       "note": "Exact dev.14 changelog for this edition."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.16/01-release.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.16/01-release.md",
+      "version": "3.0.0-dev.16",
+      "category": "governance",
+      "kind": "prompt",
+      "frozen": true,
+      "sha256": "f32c8f45abd4a1d987a54107fa26ae7b225ccde1b9d67a97eb2cdb582dc915c2",
+      "bytes": 74,
+      "note": "Release request excerpt."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.16/INDEX.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.16/INDEX.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "b6e5df5f977deb627f31126700872c59cf3986586d2069d8576fdfdd6a7014c6",
+      "bytes": 335,
+      "note": "Version prompt index."
+    },
+    {
+      "path": "docs/history/v3.0.0-dev.15/CHANGELOG.md",
+      "originalPath": "docs/history/v3.0.0-dev.15/CHANGELOG.md",
+      "version": "3.0.0-dev.15",
+      "category": "release",
+      "kind": "report",
+      "frozen": true,
+      "sha256": "4e8b8f15a777dd75c8bd2919cb6d5d27b09258364829163603aebb684e26bd4c",
+      "bytes": 2496,
+      "note": "Exact dev.15 changelog for this edition."
     }
   ],
   "moves": [

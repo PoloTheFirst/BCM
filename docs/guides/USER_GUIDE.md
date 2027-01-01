@@ -755,6 +755,6 @@ Use the bin and confirm **Remove** to remove a group. Restore the marketplace fi
 
 ## Reviewing a cover before saving
 
-**Saved copy · not open** means the workbook is available locally. Tap **Open saved copy** to use it. In the record form, check the provider, filename and row. A sheet without an editable URL field can show the source website for reference, but the link will stay out of the workbook.
+**Saved copy · not open** means the workbook is available locally. Tap **Open saved copy** to use it. In the record form, check the provider, filename and row. For a new record with a web source, BCM uses the existing URL field when it is editable. Otherwise BCM links the editable title without adding a column. In **Catalogue → Table**, tap the saved title and choose **Open Link**. If neither field is editable, the form warns that the link cannot be saved.
 
 In BCM Plus, choose **Pick result** and select the source under the matching preview. BCM looks for a title on that card. If there is no usable caption, an exact minne, Creema, BOOTH, Mercari Japan or Amazon Japan listing can supply the title. BCM checks only the selected product ID. A catalogue match still takes priority. If the shop blocks access or cannot confirm the product, check the source and enter the missing title yourself. **Cancel lookup** leaves the link available for review.

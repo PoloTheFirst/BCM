@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="STATUS.md">Release guide</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.15](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.16](../README.md)
 
 Compare source versions, build codes and their supporting records.
 
@@ -53,3 +53,4 @@ Compare source versions, build codes and their supporting records.
 | 3.0.0-dev.13 | 2999913 | True | Android preview with edition-specific source checks and manual selection of Lens cards in Plus. |
 | 3.0.0-dev.14 | 2999914 | True | Android preview with annotated edition sources, a shared release and verified Lens image and source selection in Plus. |
 | 3.0.0-dev.15 | 2999915 | True | Android preview with saved workbook recovery and source review. Plus checks selected Lens cards and supported product pages for missing titles. |
+| 3.0.0-dev.16 | 2999916 | True | Android preview with native source hyperlinks on editable titles and support for cover notes in the same cell. |
