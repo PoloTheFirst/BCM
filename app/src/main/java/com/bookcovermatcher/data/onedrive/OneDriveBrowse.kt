@@ -34,6 +34,13 @@ data class OneDriveBrowse(
     /** Rows in display order: folders first, then workbooks, each in the order OneDrive sent them. */
     val rows: List<RemoteItem> get() = folders + files
 
+    /** Keep Graph's parent folder intact. The old breadcrumb fallback is not a Graph folder hint. */
+    internal fun fileForImport(itemId: String): RemoteItem? {
+        val item = files.firstOrNull { it.id == itemId } ?: return null
+        if (item.path.isNotBlank()) return item
+        return item.copy(path = path.joinToString("/") { it.name } + "/" + item.name)
+    }
+
     companion object {
         const val ROOT_NAME = "OneDrive"
 

@@ -5,6 +5,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.core.app.ActivityScenario
 import com.bookcovermatcher.MainActivity
+import com.bookcovermatcher.ui.LensSelection
+import com.bookcovermatcher.ui.pickLensResult
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
@@ -117,8 +119,72 @@ class LensCardLandingDeviceTest {
         assertEquals(0, results.getJSONObject(3).getJSONArray("links").length())
     }
 
-    private fun renderCards(html: String, script: String): String {
-        val done = CompletableFuture<String>()
+    @Test fun allAndImagesRecoverOnlyTheTappedProductsFromSplitOrNestedCards() {
+        val first = "https://minne.com/items/42"
+        val second = "https://booth.pm/ja/items/77"
+        fun photo(color: String) = """<img alt="Thumbnail" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Crect width='10' height='10' fill='$color'/%3E%3C/svg%3E">"""
+        val tile = """<div><div data-is-server-presized-tile>${photo("blue")}</div></div>"""
+        val aliases = """<a hidden href="/goto?url=$first?ref=card"></a>
+            <a href="/imgres?imgurl=https://example.org/thumb.jpg&amp;imgrefurl=$first"><h3>春色のスケッチ</h3></a>"""
+        val html = """
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>
+              body {margin:0;display:grid;grid-template-columns:50vw 50vw;grid-auto-rows:25vh}
+              article,figure {margin:0;overflow:hidden}
+              img {display:block;width:45vw;height:18vh}
+              h3 {font-size:12px;margin:0}
+            </style>
+            <article>${photo("red")}$aliases</article>
+            <figure>$tile<figcaption><a href="$second">夜の港</a></figcaption></figure>
+            <article>${photo("red")}$aliases<a href="https://minne.com/items/43">Different item</a></article>
+            <article>${photo("red")}$aliases<a href="https://minne.com.example.org/items/42">Other host</a></article>
+            <article>$tile${photo("red")}<a href="$first">Other photo</a></article>
+            <article>$tile<nav><a href="$second">Navigation</a></nav></article>
+            <article>${photo("red")}$aliases<a href="/goto?url=CAES_synthetic-opaque"></a></article>
+            <article>$tile<article><a href="$first">Neighbour</a></article></article>
+        """.trimIndent()
+        for (url in listOf("https://www.google.com/search", "https://www.google.com/search?udm=2")) {
+            val picks = withCards<List<LensSelection>>(html, url) { view, done ->
+                val items = mutableListOf<LensSelection>()
+                fun select(index: Int) {
+                    if (index == 8) {
+                        view.pickLensResult(null, null, { true }) { all -> done.complete(items + all) }
+                        return
+                    }
+                    val x = if (index % 2 == 0) .2f else .7f
+                    view.pickLensResult(x, (index / 2) * .25f + .08f, { true }) {
+                        items.add(it)
+                        select(index + 1)
+                    }
+                }
+                select(0)
+            }
+            fun color(item: LensSelection) = requireNotNull(item.image).let { it.getPixel(it.width / 2, it.height / 2) }
+            assertEquals(first, picks[0].sources.single().url)
+            assertEquals("春色のスケッチ", picks[0].caption)
+            assertEquals(android.graphics.Color.RED, color(picks[0]))
+            assertEquals(second, picks[1].sources.single().url)
+            assertEquals("夜の港", picks[1].caption)
+            assertEquals(android.graphics.Color.BLUE, color(picks[1]))
+            for (i in 2..7) {
+                assertTrue("Missing preview at $i", picks[i].image != null)
+                assertTrue("Unexpected source at $i", picks[i].sources.isEmpty())
+                assertEquals("", picks[i].caption)
+                assertEquals(null, picks[i].redirect)
+            }
+            val pages = picks.last().sources.map { it.url }
+            assertTrue(first in pages && second in pages)
+            assertTrue(picks.last().all)
+        }
+    }
+
+    private fun renderCards(html: String, script: String): String =
+        withCards(html, "https://www.google.com/search") { view, done ->
+            view.evaluateJavascript(script) { done.complete(it) }
+        }
+
+    private fun <T> withCards(html: String, page: String, ready: (WebView, CompletableFuture<T>) -> Unit): T {
+        val done = CompletableFuture<T>()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val browser = WebView(activity)
@@ -128,13 +194,11 @@ class LensCardLandingDeviceTest {
                 browser.webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String) {
                         view.postVisualStateCallback(1, object : WebView.VisualStateCallback() {
-                            override fun onComplete(requestId: Long) {
-                                view.evaluateJavascript(script) { done.complete(it) }
-                            }
+                            override fun onComplete(requestId: Long) = ready(view, done)
                         })
                     }
                 }
-                browser.loadDataWithBaseURL("https://www.google.com/search", html, "text/html", "UTF-8", null)
+                browser.loadDataWithBaseURL(page, html, "text/html", "UTF-8", page)
             }
             return done.get(20, TimeUnit.SECONDS)
         }

@@ -1321,12 +1321,9 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
                         is RemoteResult.Ok -> when (probed.value) {
                             RemoteState.Missing -> SourceObservation("File unavailable (missing or inaccessible)", stamp)
                             RemoteState.Deleted -> SourceObservation("Deleted from drive (in trash)", stamp)
-                            is RemoteState.Present -> {
-                                val item = (probed.value as RemoteState.Present).item
-                                val path = if (entry.origin == WorkbookOrigin.ONEDRIVE && item.path.isNotBlank())
-                                    item.path.trimEnd('/') + "/" + item.name else null
-                                SourceObservation("Linked · source available", stamp, verified = true, path = path)
-                            }
+                            is RemoteState.Present -> WorkbookSourceStatus.oneDriveAvailable(
+                                (probed.value as RemoteState.Present).item, stamp,
+                            )
                         }
                     }
                 }
@@ -1824,8 +1821,7 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
      */
     fun importOneDriveFile(itemId: String) {
         val state = _ui.value.oneDrive
-        val selected = state.browse.files.firstOrNull { it.id == itemId } ?: return
-        val item = selected.copy(path = state.browse.path.joinToString("/") { it.name } + "/" + selected.name)
+        val item = state.browse.fileForImport(itemId) ?: return
         if (state.downloading || state.busy) return
         oneDriveJob?.cancel()
         oneDriveJob = viewModelScope.launch {

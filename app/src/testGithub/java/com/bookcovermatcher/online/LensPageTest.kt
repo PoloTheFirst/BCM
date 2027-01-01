@@ -84,6 +84,40 @@ class LensPageTest {
         assertEquals("Suruga-ya · ZHORE000000", results.single().label)
     }
 
+    @Test fun splitCardAliasesRequireTheSameExactProviderListing() {
+        val pages = listOf(
+            product to listOf("https://www.google.com/goto?url=$encoded%3Fref%3Dcard",
+                "https://www.google.com/imgres?imgrefurl=$encoded"),
+            "https://minne.com/items/42" to listOf("https://minne.com/items/42?ref=card", "https://www.minne.com/items/42/"),
+            "https://booth.pm/ja/items/42" to listOf("https://example.booth.pm/items/42", "https://booth.pm/en/items/42"),
+            "https://www.creema.jp/item/42/detail" to listOf("https://tw.creema.net/item/42/detail",
+                "https://www.creema.jp/item/42/detail?ref=card"),
+        )
+        for ((expected, candidates) in pages) {
+            assertEquals(expected, LensPage.cardProduct(candidates)?.url)
+            assertEquals(expected, LensPage.cardProduct(candidates.reversed())?.url)
+        }
+        // A single source outside a nested image tile must also have a verified listing route.
+        assertEquals(product, LensPage.cardProduct(listOf(product))?.url)
+        assertNull(LensPage.cardProduct(listOf("https://publisher.example.org/book/42")))
+    }
+
+    @Test fun splitCardsCannotSilentlyDiscardConflictingOrUnverifiedCandidates() {
+        val item = "https://minne.com/items/42"
+        val aliases = listOf(item, "$item?ref=card")
+        for (other in listOf(
+            "https://minne.com/items/43", "https://booth.pm/ja/items/42",
+            "https://minne.com.example.org/items/42", "https://minne.com/items/42/other",
+            "https://www.google.com/goto?url=CAES_sample-1234", "https://example.org/thumbnail.jpg",
+            "https://www.google.com/url?q=$item&url=$item", "https://127.0.0.1/items/42", "http://minne.com/items/42",
+        )) {
+            assertNull(LensPage.cardProduct(aliases + other))
+            assertNull(LensPage.cardProduct(listOf(other) + aliases))
+        }
+        assertNull(LensPage.cardProduct(emptyList()))
+        assertNull(LensPage.cardProduct(List(13) { "$item?ref=$it" }))
+    }
+
     @Test fun imageCardsReturnTheirDistinctProductPagesAndNeverTheThumbnail() {
         val related = product.replace("000000", "000001")
         val first = "https://www.google.com/imgres?imgurl=https%3A%2F%2Fcdn.example.org%2Fthumb.jpg&imgrefurl=$encoded&h=512&w=357"

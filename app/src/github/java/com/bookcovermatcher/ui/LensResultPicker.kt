@@ -66,10 +66,15 @@ internal fun WebView.pickLensResult(
         if (!isAttachedToWindow || url != page || !current()) return@evaluateJavascript
         val card = if (all) null else runCatching { JSONObject(raw) }.getOrNull()
         val links = if (all) runCatching { JSONArray(raw) }.getOrNull() else card?.optJSONArray("links")
-        val sources = LensPage.sources((0 until (links?.length() ?: 0)).asSequence().map { links!!.optString(it) })
         val image = if (x != null && y != null && startX == scrollX && startY == scrollY)
             preview(card?.optJSONArray("box"), x, y) else null
-        val label = card?.optString("caption").orEmpty()
+        val candidates = card?.optJSONArray("productLinks")
+        val sources = if (candidates == null) {
+            LensPage.sources((0 until (links?.length() ?: 0)).asSequence().map { links!!.optString(it) })
+        } else if (image != null && candidates.length() in 1..12) {
+            listOfNotNull(LensPage.cardProduct(List(candidates.length()) { candidates.optString(it) }))
+        } else emptyList()
+        val label = card?.optString(if (candidates == null) "caption" else "productCaption").orEmpty()
         val redirect = if (sources.isEmpty() && image != null)
             card?.optString("redirect")?.let(LensPage::googleRedirect) else null
         val caption = if (redirect != null) label

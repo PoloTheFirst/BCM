@@ -19,7 +19,7 @@ internal object LensProductTitle {
     private val amazon = Regex("/(?:-/[a-z]{2}/)?(?:[^/]+/)?(?:dp|gp/product)/([A-Z0-9]{10})(?:/ref=[^/]*)?/?")
 
     // Only the ID survives. Drop affiliate tags, query strings, shop subdomains and localized slugs.
-    private fun listing(raw: String): String? {
+    internal fun listing(raw: String): String? {
         val uri = SourceLink.parse(raw) ?: return null
         val host = uri.host.lowercase()
         fun item(pattern: Regex, prefix: String, suffix: String = "") =

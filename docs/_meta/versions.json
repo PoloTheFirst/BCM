@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "current": "3.0.0-dev.19",
+  "current": "3.0.0-dev.20",
   "versions": [
     {
       "id": "2.4.0",
@@ -973,6 +973,26 @@
         "documentation": "documentation"
       },
       "evidence": "Local unreleased Android source showing the latest Google Picker result and the time the saved copy last matched Drive.",
+      "authorable": true
+    },
+    {
+      "id": "3.0.0-dev.20",
+      "versionName": "3.0.0-dev.20",
+      "versionCode": 2999920,
+      "root": "docs/history/android/v3.0.0-dev.20",
+      "documentKey": "android-3.0.0-dev.20-code2999920",
+      "documentTrack": "android",
+      "documentCategories": {
+        "development": "development",
+        "authentication": "authentication",
+        "policies": "policies",
+        "qa": "qa",
+        "bugfix": "bugfix",
+        "release": "release",
+        "publication": "publication",
+        "documentation": "documentation"
+      },
+      "evidence": "Local unreleased Android source with OneDrive folder names on import and recheck and direct Lens selection for repeated links to the same listing.",
       "authorable": true
     }
   ]

@@ -148,6 +148,23 @@ internal object LensPage {
         products(sequenceOf(url)).firstOrNull() ?: Match(url, url.removePrefix("https://"))
     }.distinctBy { it.url }.take(48).toList()
 
+    /** A split card can repeat a listing with different referral parameters or locale paths.
+     * Require every candidate to identify the same exact product. sources() intentionally
+     * skips invalid links for the page list, which would hide conflicts on a single card. */
+    fun cardProduct(candidates: List<String>): Match? {
+        if (candidates.size !in 1..12) return null
+        var chosen: Match? = null
+        for (candidate in candidates) {
+            val page = landingPage(candidate) ?: return null
+            val match = products(sequenceOf(page)).singleOrNull()
+                ?: LensProductTitle.listing(page)?.let { Match(it, it.removePrefix("https://")) }
+                ?: return null
+            if (chosen != null && chosen.url != match.url) return null
+            chosen = match
+        }
+        return chosen
+    }
+
     // Only after an explicit pick. Keep the visible pixels and caption tied to one
     // image, even if the card only offers a Google preview with no source link yet.
     fun hitTest(x: Float, y: Float): String {
@@ -159,7 +176,8 @@ internal object LensPage {
             const target = document.elementFromPoint(x, y);
             if (!target) return null;
             const links = new Map(), redirects = new Map();
-            let box = null, picked = null, scope = null;
+            let box = null, picked = null, scope = null, nested = false;
+            const cardSelector = 'article,figure,[role="listitem"],[data-snc]';
             const imageSelector = 'img,[role="img"]';
             function inspectImage(el) {
                 if (el.matches('[role="img"]') && el.querySelector('img')) return false;
@@ -185,8 +203,22 @@ internal object LensPage {
                 read(node, links, redirects);
                 for (const child of children) read(child, links, redirects);
                 if ((links.size || redirects.size) && box) break;
-                if (node.matches('article,[role="listitem"],[data-snc]') ||
-                    node.querySelector(':scope > [data-is-server-presized-tile]')) break;
+                if (nested || node.matches('article,[role="listitem"],[data-snc]')) break;
+                const tile = node.querySelector(':scope > [data-is-server-presized-tile]');
+                if (tile) {
+                    // A tile may wrap only the photo, with the title link beside the
+                    // wrapper. Allow exactly its semantic parent, never a grid or list.
+                    const owner = node.parentElement;
+                    if (!picked || !tile.contains(picked) || !owner || !owner.matches(cardSelector) ||
+                        owner.querySelector(cardSelector) || owner.querySelectorAll(imageSelector).length !== 1 ||
+                        owner.querySelectorAll('[data-is-server-presized-tile]').length !== 1) break;
+                    const anchors = owner.querySelectorAll(selector);
+                    if (owner.matches(selector) || !anchors.length || anchors.length > 12 ||
+                        Array.from(anchors).some(el => !el.matches('a[href]') ||
+                            !(el.parentElement === owner || (el.parentElement.parentElement === owner &&
+                              el.parentElement.matches('figcaption,h2,h3,h4,[role="heading"]'))))) break;
+                    nested = true;
+                }
             }
             // All and Images can put the source in a zero-sized link, with the
             // caption in a different anchor. Never borrow a neighbour's title.
@@ -203,7 +235,7 @@ internal object LensPage {
                 if (!picked || !scope) return '';
                 const fallback = usable(picked.getAttribute('alt')) ||
                     usable(picked.getAttribute('aria-label')) || usable(picked.getAttribute('title'));
-                const card = scope.closest('[data-snc],article,figure,[role="listitem"]') || scope;
+                const card = scope.closest(cardSelector) || scope;
                 const photos = card.querySelectorAll(imageSelector);
                 if (photos.length > 12 || Array.from(photos).filter(inspectImage).length > 1) return fallback;
                 const targets = [card, ...card.querySelectorAll(selector)];
@@ -226,6 +258,22 @@ internal object LensPage {
                 const labelled = picked.closest('[aria-label]');
                 return fallback || label || (labelled && card.contains(labelled) ?
                     usable(labelled.getAttribute('aria-label')) : '');
+            }
+            // Only native provider parsers can establish whether distinct URLs are aliases.
+            // Keep candidates separate from actionable links until all of them agree.
+            if (nested || links.size > 1 || (links.size && redirects.size)) {
+                const empty = {links: [], box, caption: ''};
+                if (!picked || !scope || !scope.contains(picked) || !links.size || links.size > 12 ||
+                    redirects.size || picked.closest('header,nav,footer,form[role="search"]') ||
+                    scope.querySelectorAll(imageSelector).length !== 1 || scope.querySelector(cardSelector)) return empty;
+                for (const el of [scope, ...scope.querySelectorAll(selector)]) {
+                    if (!el.matches(selector)) continue;
+                    const pages = new Map(), jumps = new Map();
+                    read(el, pages, jumps);
+                    if (!pages.size || jumps.size) return empty;
+                }
+                return {links: [], box, caption: '', productLinks: Array.from(links.values()),
+                        productCaption: selectedCaption()};
             }
             // Opaque first-party redirects stay transient until a single pick is resolved.
             if (picked && !picked.closest('header,form[role="search"]') && !links.size && redirects.size === 1) {

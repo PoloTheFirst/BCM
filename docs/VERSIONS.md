@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="STATUS.md">Release guide</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.19](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.20](../README.md)
 
 Compare source versions, build codes and their supporting records.
 
@@ -57,3 +57,4 @@ Compare source versions, build codes and their supporting records.
 | 3.0.0-dev.17 | 2999917 | True | Android preview with the linked title address in the form and review, plus clearer recovery after cancelling Drive authorization. |
 | 3.0.0-dev.18 | 2999918 | True | Local unreleased Android source with linked titles in Catalogue cards and immediate sync status for confirmed Drive and OneDrive record updates. |
 | 3.0.0-dev.19 | 2999919 | True | Local unreleased Android source showing the latest Google Picker result and the time the saved copy last matched Drive. |
+| 3.0.0-dev.20 | 2999920 | True | Local unreleased Android source with OneDrive folder names on import and recheck and direct Lens selection for repeated links to the same listing. |
