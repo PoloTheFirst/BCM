@@ -55,9 +55,9 @@ Set the shell variable `archive` to the download directory. Run this from the ma
 ~~~sh
 python3 tools/check_edition.py --edition plus --published --current \
   --receipt "$archive/BCM-Plus-receipt.json" --release-json "$archive/release.json" \
-  --apk "$archive/BCM-Plus-v3.0.0-dev.20.apk"
+  --apk "$archive/BCM-Plus-v3.0.0-dev.21.apk"
 ~~~
 
 Use the exact shipped commit for each edition. The shared annotated tag identifies BCM on google_play. Its changelog pins the separate BCM Plus commit on main. From dev.14, the annotated `-plus` source tag must point to that commit. Run the GitHub release check on the unsuffixed tag. Use the edition command above in each checkout to verify the source tag, signed APK and shared release together. The current check rejects local tracked edits, another commit or an earlier version. Keep the build receipt outside the commit it verifies.
 
-The bundled receipt identifies dev.17. For historical verification, omit the current check and the receipt option to use it, or point the option to the trusted build receipt for another preview. Compare both editions independently against the [release index](reference/RELEASE_INDEX.md#verify-the-dev17-downloads).
+The bundled receipt identifies dev.20. For historical verification, omit the current check and the receipt option to use it, or point the option to the trusted build receipt for another preview. Compare both editions independently against the [release index](reference/RELEASE_INDEX.md#verify-the-dev20-downloads).

@@ -144,21 +144,7 @@ class LensCardLandingDeviceTest {
             <article>$tile<article><a href="$first">Neighbour</a></article></article>
         """.trimIndent()
         for (url in listOf("https://www.google.com/search", "https://www.google.com/search?udm=2")) {
-            val picks = withCards<List<LensSelection>>(html, url) { view, done ->
-                val items = mutableListOf<LensSelection>()
-                fun select(index: Int) {
-                    if (index == 8) {
-                        view.pickLensResult(null, null, { true }) { all -> done.complete(items + all) }
-                        return
-                    }
-                    val x = if (index % 2 == 0) .2f else .7f
-                    view.pickLensResult(x, (index / 2) * .25f + .08f, { true }) {
-                        items.add(it)
-                        select(index + 1)
-                    }
-                }
-                select(0)
-            }
+            val picks = pickEightCards(html, url)
             fun color(item: LensSelection) = requireNotNull(item.image).let { it.getPixel(it.width / 2, it.height / 2) }
             assertEquals(first, picks[0].sources.single().url)
             assertEquals("春色のスケッチ", picks[0].caption)
@@ -177,6 +163,62 @@ class LensCardLandingDeviceTest {
             assertTrue(picks.last().all)
         }
     }
+
+    @Test fun accessiblePhotoAndInlineAliasesKeepOnlyTheirOwnLinkAndUnambiguousCaption() {
+        val shop = "https://sample.thebase.in/items/42"
+        val item = "https://www.creema.jp/item/71/detail"
+        val image = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='40'%3E%3C/svg%3E"
+        val wrapped = """<span role="img" aria-label="夏の台北"><img alt="Image" src="$image"></span>"""
+        val tile = """<div><div data-is-server-presized-tile>$wrapped</div></div>"""
+        val html = """
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>
+              body {margin:0;display:grid;grid-template-columns:50vw 50vw;grid-auto-rows:25vh}
+              article,figure {margin:0;overflow:hidden}
+              img {display:block;width:45vw;height:18vh}
+              h3 {font-size:12px;margin:0}
+            </style>
+            <figure>$tile<figcaption><a href="$shop">Visit</a></figcaption></figure>
+            <article><img src="$image" alt="冬の港" data-lpage="$item"
+                data-imgrefurl="https://tw.creema.net/item/71/detail"></article>
+            <article>$wrapped<a href="$shop"><h3>Conflicting title</h3></a></article>
+            <article><a href="$item"><img src="$image" alt="Image"></a><article><h3>Neighbour</h3></article></article>
+            <figure>$tile<img style="display:none" src="$image"><a href="$shop">Visit</a></figure>
+            <figure>$tile<span role="img" aria-label="Different photo"></span><a href="$shop">Visit</a></figure>
+            <article>$wrapped<a href="$shop">Visit</a><a href="https://other.thebase.in/items/42">Visit</a></article>
+            <article><img src="$image" alt="Image"><a href="$shop" aria-label="First title">Visit</a>
+                <a href="$shop" aria-label="Different title">Visit</a></article>
+        """.trimIndent()
+        for (url in listOf("https://www.google.com/search", "https://www.google.com/search?udm=2")) {
+            val picks = pickEightCards(html, url)
+            val sources = listOf(shop, item, shop, item, null, null, null, shop)
+            val captions = listOf("夏の台北", "冬の港", "", "", "", "", "", "")
+            for (i in sources.indices) {
+                assertTrue("Missing preview at $i", picks[i].image != null)
+                assertEquals("Wrong source at $i", listOfNotNull(sources[i]), picks[i].sources.map { it.url })
+                assertEquals("Wrong title at $i", captions[i], picks[i].caption)
+                assertEquals(null, picks[i].redirect)
+            }
+            assertTrue(picks.last().all)
+        }
+    }
+
+    private fun pickEightCards(html: String, url: String): List<LensSelection> =
+        withCards<List<LensSelection>>(html, url) { view, done ->
+            val items = mutableListOf<LensSelection>()
+            fun select(index: Int) {
+                if (index == 8) {
+                    view.pickLensResult(null, null, { true }) { all -> done.complete(items + all) }
+                    return
+                }
+                val x = if (index % 2 == 0) .2f else .7f
+                view.pickLensResult(x, (index / 2) * .25f + .08f, { true }) {
+                    items.add(it)
+                    select(index + 1)
+                }
+            }
+            select(0)
+        }
 
     private fun renderCards(html: String, script: String): String =
         withCards(html, "https://www.google.com/search") { view, done ->

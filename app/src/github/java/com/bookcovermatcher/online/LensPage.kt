@@ -191,6 +191,14 @@ internal object LensPage {
                 }
                 return r.width >= 48 && r.height >= 48;
             }
+            // A semantic image can wrap the tapped IMG, and the IMG itself can hold
+            // both product attributes. Do not ignore any other image, even a hidden one.
+            function onlyPickedPhoto(root) {
+                if (!picked || !root.contains(picked)) return false;
+                const photos = root.querySelectorAll(imageSelector);
+                return photos.length <= 12 && Array.from(photos).every(el => el === picked ||
+                    (picked.matches('img') && el.matches('[role="img"]') && el.contains(picked)));
+            }
             for (let node=target, i=0; node && node !== document.body && i<18; node=node.parentElement,i++) {
                 if (node.matches(imageSelector)) inspectImage(node);
                 const bounds = node.getBoundingClientRect();
@@ -210,7 +218,7 @@ internal object LensPage {
                     // wrapper. Allow exactly its semantic parent, never a grid or list.
                     const owner = node.parentElement;
                     if (!picked || !tile.contains(picked) || !owner || !owner.matches(cardSelector) ||
-                        owner.querySelector(cardSelector) || owner.querySelectorAll(imageSelector).length !== 1 ||
+                        owner.querySelector(cardSelector) || !onlyPickedPhoto(owner) ||
                         owner.querySelectorAll('[data-is-server-presized-tile]').length !== 1) break;
                     const anchors = owner.querySelectorAll(selector);
                     if (owner.matches(selector) || !anchors.length || anchors.length > 12 ||
@@ -233,39 +241,53 @@ internal object LensPage {
             }
             function selectedCaption() {
                 if (!picked || !scope) return '';
-                const fallback = usable(picked.getAttribute('alt')) ||
-                    usable(picked.getAttribute('aria-label')) || usable(picked.getAttribute('title'));
+                // A conflicting caption must not suppress a verified title lookup.
+                const labels = new Set();
+                function suggest(value) {
+                    const text = usable(value);
+                    if (text) labels.add(text.replace(/\s+/g, ' '));
+                }
+                function unique() { return labels.size === 1 ? labels.values().next().value : ''; }
+                suggest(picked.getAttribute('alt'));
+                suggest(picked.getAttribute('aria-label'));
+                suggest(picked.getAttribute('title'));
+                const fallback = unique();
                 const card = scope.closest(cardSelector) || scope;
+                function belongs(el) {
+                    return card.contains(el) && (el.closest(cardSelector) || card) === card &&
+                        !el.closest('aside,nav,footer,[role="navigation"]');
+                }
                 const photos = card.querySelectorAll(imageSelector);
                 if (photos.length > 12 || Array.from(photos).filter(inspectImage).length > 1) return fallback;
                 const targets = [card, ...card.querySelectorAll(selector)];
                 if (targets.length > 13) return fallback;
-                let label = '';
                 for (const el of targets) {
                     const pages = new Map(), jumps = new Map();
                     read(el, pages, jumps);
                     if ([...pages.keys()].some(url => !links.has(url)) ||
                         [...jumps.keys()].some(url => !redirects.has(url))) return fallback;
                     if (!pages.size && !jumps.size) continue;
-                    if (rendered(el) && el.matches('a,area')) {
-                        label = label || usable(el.getAttribute('aria-label')) ||
-                            usable(el.getAttribute('title')) || usable(el.innerText);
+                    if (rendered(el) && belongs(el) && el.matches('a,area')) {
+                        suggest(el.getAttribute('aria-label'));
+                        suggest(el.getAttribute('title'));
+                        suggest(el.innerText);
                     }
                 }
-                const headings = Array.from(card.querySelectorAll('h2,h3,h4,[role="heading"],figcaption'))
-                    .filter(rendered).map(el => usable(el.innerText)).filter(Boolean);
-                if (headings.length === 1) return headings[0];
+                for (const el of card.querySelectorAll('h2,h3,h4,[role="heading"],figcaption')) {
+                    if (rendered(el) && belongs(el)) suggest(el.innerText);
+                }
                 const labelled = picked.closest('[aria-label]');
-                return fallback || label || (labelled && card.contains(labelled) ?
-                    usable(labelled.getAttribute('aria-label')) : '');
+                if (labelled && belongs(labelled) && (!labels.size || labelled.matches('[role="img"]')))
+                    suggest(labelled.getAttribute('aria-label'));
+                return unique();
             }
             // Only native provider parsers can establish whether distinct URLs are aliases.
             // Keep candidates separate from actionable links until all of them agree.
             if (nested || links.size > 1 || (links.size && redirects.size)) {
                 const empty = {links: [], box, caption: ''};
-                if (!picked || !scope || !scope.contains(picked) || !links.size || links.size > 12 ||
+                if (!scope || !onlyPickedPhoto(scope) || !links.size || links.size > 12 ||
                     redirects.size || picked.closest('header,nav,footer,form[role="search"]') ||
-                    scope.querySelectorAll(imageSelector).length !== 1 || scope.querySelector(cardSelector)) return empty;
+                    scope.querySelector(cardSelector)) return empty;
                 for (const el of [scope, ...scope.querySelectorAll(selector)]) {
                     if (!el.matches(selector)) continue;
                     const pages = new Map(), jumps = new Map();

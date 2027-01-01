@@ -137,7 +137,9 @@ Open **Search → Online → Text**. New installs start with PaddleOCR. BCM keep
 
 For a BASE shop on `thebase.in`, select the item link. If a caption is missing, BCM Plus checks the public page for that seller and item. Review the suggested title before saving.
 
-**In dev.20**, a single picture can have several links to the same product. When BCM Plus can confirm that they identify one listing, **Pick result** offers one address. If the links lead to different products, you can still use the picture. Open **Page links** to choose the source yourself.
+A single picture can have several links to the same product. When BCM Plus can confirm that they identify one listing, **Pick result** offers one address. If the links lead to different products, you can still use the picture. Open **Page links** to choose the source yourself.
+
+**Check the suggestion.** If two labels on one picture disagree, BCM Plus can still offer the matching product link. It leaves the conflicting caption out and checks supported listings for a title. If the title stays blank, enter it in the form.
 
 **Change blurred results.** Choose **SafeSearch** in the Lens toolbar. Tap **Turn off blur** when available and wait for **Google SafeSearch is off.** Then choose **Refresh results**. Google stores this choice in the in-app browser. Reopen **SafeSearch** to check it. If **Refresh results** is unavailable, the change may apply on your next search. A managed account or network can lock this setting. BCM uses the picture as displayed.
 
@@ -309,6 +311,8 @@ What the view shows: the worksheet's own column letters, the verified row highli
 marked, the catalogue header when the sheet is a table, and six rows of context either side. **Back to the
 list** (or the system Back) closes it and leaves the section, the worksheet filter, your search text, the
 filters, the sort order and any selection exactly as they were.
+
+**Check a linked title.** Tap the underlined title to review the destination. If the workbook stores the web address and the page section separately, **Open Link** keeps both parts, including the text after `#`.
 
 **A cell in this view behaves like a cell in the table.** It is drawn the way the workbook shows it — a date
 column reads `2024-01-01`, a percentage `12.35%`, an ordinary number keeps its digits — and a cell the

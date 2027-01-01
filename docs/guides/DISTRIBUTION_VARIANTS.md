@@ -25,7 +25,7 @@
 
 ## Development prerelease v3.0.0-dev.9
 
-The [release index](../reference/RELEASE_INDEX.md) lists the published versions by date. **3.0.0-dev.20** (2999920) is the published preview for both editions. See the [dev.20 preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.20) for the APKs. The previous [shared preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17) is **3.0.0-dev.17** (2999917). A phone with a newer development build should keep it. Do not uninstall it to force a downgrade.
+The [release index](../reference/RELEASE_INDEX.md) lists the published versions by date. **3.0.0-dev.21** (2999921) is the published preview for both editions. See the [dev.21 preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.21) for the APKs. The previous [shared preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.20) is **3.0.0-dev.20** (2999920). A phone with a newer development build should keep it. Do not uninstall it to force a downgrade.
 
 BCM and BCM Plus both use Android version code **2999909**. Their APK filenames are `BCM-v3.0.0-dev.9.apk` and `BCM-Plus-v3.0.0-dev.9.apk`. The custom accent setting applies to the open-book icon in both editions. [Display settings](USER_GUIDE.md#display) · [Release downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.9)
 
