@@ -10,7 +10,7 @@
   <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/platform.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/platform.svg"><img src="https://img.shields.io/badge/Android-fff1dc?style=flat&amp;labelColor=80435c" alt="Android"></picture></a>
 </p>
 
-<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.16"><strong>Preview v3.0.0-dev.16</strong></a> · Stable 3.0.0 is unreleased · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
+<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17"><strong>Preview v3.0.0-dev.17</strong></a> · Stable 3.0.0 is unreleased · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
 <p align="center">Pronounce BCM <strong>/ˈbek.əm/</strong>, like Beckham in British English.</p>
 
@@ -75,7 +75,7 @@ Check which plugins ship with Plus and which online lookups you want to use.
 
 ## Editions
 
-[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.16](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.16)
+[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.17](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17)
 
 The two editions use the same Android app ID. Back up your data before switching. A v3 preview may have a higher version code than the stable APK.
 
@@ -98,9 +98,7 @@ If Android rejects an update, keep the installed app and its data. Check the sig
 
 ### Development prereleases
 
-**Local test build v3.0.0-dev.17** shows which title cell will link to the selected source. The latest published preview remains dev.16.
-
-**v3.0.0-dev.16** saves the source of a new record as a clickable Excel title when there is no editable URL field. The cover note can share the title cell. [Preview notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.16).
+**v3.0.0-dev.17** shows which Excel title cell will open the selected source. If you close the Google account chooser during an update, the draft stays available for another review. [Preview notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17).
 
 **v3.0.0-dev.14** links each APK to its own annotated source tag. In BCM Plus, pick a cover in All or Images to review its source and suggested title. Check Google’s saved SafeSearch choice inside Lens. [Preview notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.14).
 

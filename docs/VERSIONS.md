@@ -54,4 +54,4 @@ Compare source versions, build codes and their supporting records.
 | 3.0.0-dev.14 | 2999914 | True | Android preview with annotated edition sources, a shared release and verified Lens image and source selection in Plus. |
 | 3.0.0-dev.15 | 2999915 | True | Android preview with saved workbook recovery and source review. Plus checks selected Lens cards and supported product pages for missing titles. |
 | 3.0.0-dev.16 | 2999916 | True | Android preview with native source hyperlinks on editable titles and support for cover notes in the same cell. |
-| 3.0.0-dev.17 | 2999917 | True | Local Plus candidate for a linked-title workbook test with source cell review and Drive authorization recovery. |
+| 3.0.0-dev.17 | 2999917 | True | Android preview with the linked title address in the form and review, plus clearer recovery after cancelling Drive authorization. |
