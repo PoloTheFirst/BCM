@@ -99,16 +99,40 @@ internal class RecordParts(private val zip: ZipSource) {
     private fun fresh(prefix: String, suffix: String): String =
         generateSequence(1) { it + 1 }.map { "$prefix$it$suffix" }.first { !zip.contains(it) && !zip.contains(OoxmlRelationships.relsPathOf(it)) }
 
-    private fun relationship(owner: String, type: String, path: String): String {
+    private fun relationship(owner: String, type: String, path: String, external: Boolean = false): String {
         val rels = xml(OoxmlRelationships.relsPathOf(owner), """<Relationships xmlns="$PACKAGE"/>""")
         val ids = rels.elements("Relationship").map { it.getAttribute("Id") }.toSet()
         val id = generateSequence(1) { it + 1 }.map { "rId$it" }.first { it !in ids }
         rels.add("Relationship").apply {
             setAttribute("Id", id)
             setAttribute("Type", "$OFFICE/$type")
-            setAttribute("Target", "/$path")
+            setAttribute("Target", if (external) path else "/$path")
+            if (external) setAttribute("TargetMode", "External")
         }
         return id
+    }
+
+    /** Keep the title as a literal cell value. Excel resolves its click through the sheet relationships. */
+    fun attachTitleLink(target: RecordSheet, link: TitleLink) {
+        val title = target.title ?: throw RecordIssue("Choose a worksheet with an editable title.")
+        requireRecord(!target.hasEditableSource, "Use the existing source column on this sheet.")
+        val path = target.sheet.partPath
+        val sheet = xml(path)
+        val collections = sheet.elements("hyperlinks")
+        requireRecord(collections.size <= 1 && collections.size == sheet.getElementsByTagNameNS("*", "hyperlinks").length,
+            "This sheet has an unsupported hyperlink layout.")
+        val links = collections.singleOrNull() ?: run {
+            // CT_Worksheet puts hyperlinks after data validation and before print settings and drawings.
+            val later = setOf("printOptions", "pageMargins", "pageSetup", "headerFooter", "rowBreaks", "colBreaks",
+                "customProperties", "cellWatches", "ignoredErrors", "smartTags", "drawing", "legacyDrawing",
+                "legacyDrawingHF", "drawingHF", "picture", "oleObjects", "controls", "webPublishItems", "tableParts", "extLst")
+            val before = sheet.elements().firstOrNull { it.localName in later }
+            sheet.ownerDocument.createElementNS(sheet.namespaceURI, "hyperlinks").also { sheet.insertBefore(it, before) }
+        }
+        links.add("hyperlink").apply {
+            setAttribute("ref", SheetCells.cellRef(target.row, title.column))
+            setAttributeNS(OFFICE, "r:id", relationship(path, "hyperlink", link.url, external = true))
+        }
     }
 
     private fun contentType(path: String, type: String) {

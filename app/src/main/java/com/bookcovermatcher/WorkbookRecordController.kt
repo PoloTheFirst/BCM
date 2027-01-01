@@ -17,6 +17,7 @@ import android.net.Uri
 import com.bookcovermatcher.core.Config
 import com.bookcovermatcher.core.excel.RecordIssue
 import com.bookcovermatcher.core.excel.RecordSheet
+import com.bookcovermatcher.core.excel.TitleLink
 import com.bookcovermatcher.core.excel.WorkbookRecordWriter
 import com.bookcovermatcher.data.ImportResult
 import com.bookcovermatcher.data.NextRecordSheet
@@ -43,12 +44,6 @@ internal data class ExistingRecordDraft(
     fun changed(column: Int) = original[column].orEmpty() != revised(column)
 }
 
-/** Keep only a display hostname. Source paths and queries may contain private tokens. */
-internal fun recordSourceHost(url: String?): String? {
-    val uri = runCatching { java.net.URI(url?.trim() ?: return null) }.getOrNull() ?: return null
-    if (uri.scheme?.lowercase() !in setOf("https", "http") || uri.rawUserInfo != null) return null
-    return uri.host?.lowercase()?.takeIf { '.' in it && it.last().isLetter() && it.length <= 253 }
-}
 
 /** Draft fields and the cover snapshot live in the ViewModel, never in a Bundle or a log. */
 internal data class WorkbookRecordUi(
@@ -72,10 +67,11 @@ internal data class WorkbookRecordUi(
     val error: String? = null,
     val recoveryNotice: String? = null,
     val edited: Boolean = false,
-    val sourceHost: String? = null,
+    val sourceLink: TitleLink? = null,
 ) {
     val sheet get() = sheets.getOrNull(selected)
-    val unmappedSourceHost get() = sourceHost?.takeIf { editRow == null && sheet?.hasEditableSource == false }
+    val unmappedSourceHost get() = sourceLink?.host?.takeIf { editRow == null && sheet?.hasEditableSource == false }
+    val titleLink get() = sourceLink?.takeIf { unmappedSourceHost != null && sheet?.title != null }
     val includedCells: Map<String, String> get() {
         val target = sheet ?: return emptyMap()
         if (editRow != null) return emptyMap()
@@ -191,7 +187,7 @@ internal class WorkbookRecordController(
                     sheets = sheets,
                     drafts = drafts,
                     initialValues = drafts,
-                    sourceHost = recordSourceHost(url),
+                    sourceLink = TitleLink.parse(url),
                     selected = if (index >= 0) index else sheets.indexOfFirst {
                         it.bounds != null && it.title != null
                     }.takeIf { it >= 0 } ?: sheets.indexOfFirst { it.title != null }.coerceAtLeast(0),
@@ -303,7 +299,7 @@ internal class WorkbookRecordController(
                         saved.sha256 != current.source.sha256 || library.fileOf(saved) != current.source.file)
                         throw RecordIssue("The saved workbook changed. Reopen it before updating.")
                     WorkbookRecordWriter.preflight(current.source.file, current.source.sha256, sheet,
-                        current.editRow, current.values, current.cover)
+                        current.editRow, current.values, current.cover, current.titleLink)
                 }
                 if (state.value === checking) state.value = clean.copy(cloudReview = true)
             } catch (e: CancellationException) { throw e }
@@ -430,7 +426,7 @@ internal class WorkbookRecordController(
                     try {
                         if (row == null) {
                             WorkbookRecordWriter.append(current.source.file, current.source.sha256, output, target, current.values,
-                                current.cover, includeExisting = current.expansionAccepted)
+                                current.cover, includeExisting = current.expansionAccepted, titleLink = current.titleLink)
                         } else {
                             WorkbookRecordWriter.update(current.source.file, current.source.sha256, output, target, row, current.values)
                         }

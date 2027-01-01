@@ -253,7 +253,8 @@ private fun UnmappedSource(draft: WorkbookRecordUi) {
     Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.nestedPanel)) {
         Text("Source · $host", style = MaterialTheme.typography.titleSmall)
         Text(
-            "This sheet has no editable URL column. The source link won’t be saved to the workbook.",
+            if (draft.titleLink != null) "The title will open this source in Excel."
+            else "This sheet has no editable title or URL column. The source link won’t be saved.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

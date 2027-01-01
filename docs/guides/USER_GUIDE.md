@@ -702,4 +702,4 @@ The standard edition has no registered marketplace plugins. PaddleOCR and Chrome
 
 ## Reviewing a cover before saving
 
-**Saved copy · not open** means the workbook is available locally. Tap **Open saved copy** to use it. In the record form, check the provider, filename and row. A sheet without an editable URL field can show the source website for reference, but the link will stay out of the workbook.
+**Saved copy · not open** means the workbook is available locally. Tap **Open saved copy** to use it. In the record form, check the provider, filename and row. For a new record with a web source, BCM uses the existing URL field when it is editable. Otherwise BCM links the editable title without adding a column. In **Catalogue → Table**, tap the saved title and choose **Open Link**. If neither field is editable, the form warns that the link cannot be saved.

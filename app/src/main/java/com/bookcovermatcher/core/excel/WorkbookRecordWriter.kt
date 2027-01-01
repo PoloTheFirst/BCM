@@ -10,14 +10,31 @@ import com.bookcovermatcher.core.excel.comments.CommentImageScanner
 import com.bookcovermatcher.core.excel.comments.CommentScanResult
 import com.bookcovermatcher.core.excel.comments.OoxmlRelationships
 import com.bookcovermatcher.core.excel.comments.SheetCells
+import com.bookcovermatcher.core.excel.comments.SheetLinks
 import com.bookcovermatcher.core.excel.comments.SheetRef
 import com.bookcovermatcher.core.excel.comments.WorkbookSheets
 import java.io.File
+import java.net.URI
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import org.w3c.dom.Element
+
+/** A source may contain private query parameters. Only the host belongs in summaries. */
+internal class TitleLink private constructor(val url: String, val host: String) {
+    override fun toString() = host
+
+    companion object {
+        fun parse(value: String?): TitleLink? {
+            val raw = value?.trim()?.takeIf { it.length in 1..2048 } ?: return null
+            val uri = runCatching { URI(raw) }.getOrNull() ?: return null
+            if (uri.scheme?.lowercase() !in setOf("https", "http") || uri.rawUserInfo != null) return null
+            val host = uri.host?.lowercase()?.takeIf { '.' in it && it.last().isLetter() && it.length <= 253 } ?: return null
+            return uri.toASCIIString().takeIf { it.length <= 2048 }?.let { TitleLink(it, host) }
+        }
+    }
+}
 
 /** Positions are zero-based source coordinates. A form index is never a cell address. */
 internal data class RecordSheet(
@@ -127,7 +144,7 @@ internal object WorkbookRecordWriter {
             val parts = RecordParts(zip)
             val bounds = CatalogueBounds.read(zip, sheet.partPath, cells, parts)
             val table = CatalogueReader.fromSheet(zip, sheet.partPath, bounds, cells, sheet.name,
-                allowEmpty = true, parts = parts)
+                allowEmpty = true, links = SheetLinks.read(zip, sheet.partPath), parts = parts)
                 ?: return@mapNotNull null
             val end = table.records.lastOrNull()?.row ?: table.headerRow
             if (table.truncation != null || (bounds != null && end != bounds.range.r2) ||
@@ -165,8 +182,9 @@ internal object WorkbookRecordWriter {
      */
     fun preflight(
         source: File, expectedSha: String, target: RecordSheet, row: Int?, values: Map<Int, String>, jpeg: ByteArray?,
+        titleLink: TitleLink? = null,
     ) {
-        if (row == null) prepareAppend(source, expectedSha, target, values, jpeg)
+        if (row == null) prepareAppend(source, expectedSha, target, values, jpeg, titleLink)
         else prepareUpdate(source, expectedSha, target, row, values)
     }
 
@@ -187,11 +205,12 @@ internal object WorkbookRecordWriter {
         values: Map<Int, String>,
         jpeg: ByteArray?,
         includeExisting: Boolean = false,
+        titleLink: TitleLink? = null,
     ) {
         requireRecord(output.canonicalFile != source.canonicalFile && output.length() == 0L, "Choose a new file.")
         requireRecord(includeExisting || (target.includedCells.isEmpty() && target.includedCovers.isEmpty()),
             "Review the existing cells before extending this table.")
-        val text = prepareAppend(source, expectedSha, target, values, jpeg) { archive, parts ->
+        val text = prepareAppend(source, expectedSha, target, values, jpeg, titleLink) { archive, parts ->
             writeCopy(archive, output, parts.render())
         }
         JavaZipSource(ZipFile(output)).use { zip ->
@@ -199,13 +218,20 @@ internal object WorkbookRecordWriter {
             val record = table?.recordAt(target.row)
             requireRecord(record != null && target.fields.all { record.value(it) == text[it.column].orEmpty() },
                 "The new row could not be verified. Check the headings and try again.")
+            if (titleLink != null) {
+                val saved = record?.links?.get(requireNotNull(target.title).column)
+                requireRecord(saved != null && !saved.internal && saved.target == titleLink.url,
+                    "Could not verify the title link. The original was left unchanged.")
+            }
+            val existing = table?.records.orEmpty().associateBy { it.row }
+            requireRecord(target.records.all { existing[it.row]?.links == it.links },
+                "Could not verify existing links. The original was left unchanged.")
             if (target.bounds != null) {
                 if (target.includedCovers.isNotEmpty()) {
                     val reserved = target.includedCovers.map { requireNotNull(SheetCells.refToCell(it)).first }.toSet()
                     requireRecord(reservedCoverRows(zip, target.sheet.partPath, target.reservationColumn, reserved) == reserved,
                         "An existing cover note could not be verified. The original was left unchanged.")
                 }
-                val existing = table?.records.orEmpty().associateBy { it.row }
                 requireRecord(target.records.all { existing[it.row]?.values == it.values } &&
                     target.includedCells.all { (ref, value) ->
                         val (r, c) = requireNotNull(SheetCells.refToCell(ref))
@@ -225,6 +251,7 @@ internal object WorkbookRecordWriter {
 
     private fun prepareAppend(
         source: File, expectedSha: String, target: RecordSheet, values: Map<Int, String>, jpeg: ByteArray?,
+        titleLink: TitleLink?,
         onPrepared: ((ZipFile, RecordParts) -> Unit)? = null,
     ): Map<Int, String> {
         target.validate(values)?.let { throw RecordIssue(it) }
@@ -280,6 +307,7 @@ internal object WorkbookRecordWriter {
                 requireRecord(table.child("autoFilter")?.extend(target) != false,
                     "The table filter does not cover the same range.")
             }
+            if (titleLink != null) parts.attachTitleLink(target, titleLink)
             if (jpeg != null) parts.attachCover(target, jpeg)
             onPrepared?.invoke(archive, parts)
         }
@@ -304,6 +332,7 @@ internal object WorkbookRecordWriter {
             val edited = table?.recordAt(row)
             requireRecord(table != null && edited != null && table.headerRow == target.header &&
                 table.records.map { it.row } == target.records.map { it.row } &&
+                table.records.indices.all { table.records[it].links == target.records[it].links } &&
                 expected.all { (col, text) ->
                     val field = table.fields.singleOrNull { it.column == col }
                     (field?.let(edited::value) ?: "") == text
@@ -352,7 +381,14 @@ internal object WorkbookRecordWriter {
                     requireRecord(!touches(rangeOf(it)), "A changed field belongs to a merged cell. Keep its original value.")
                 }
                 sheet.child("hyperlinks")?.elements("hyperlink")?.forEach {
-                    requireRecord(!touches(rangeOf(it)), "Edit linked cells in Excel to keep the address and text together.")
+                    if (!touches(rangeOf(it))) return@forEach
+                    // A single external title link without a display override follows the literal cell text.
+                    val title = target.title
+                    val link = title?.let { field -> target.records.single { it.row == row }.linkOf(field) }
+                    requireRecord(title != null && it.getAttribute("ref") == SheetCells.cellRef(row, title.column) &&
+                        !it.hasAttribute("display") && !it.hasAttribute("location") && link != null &&
+                        !link.internal && TitleLink.parse(link.target) != null,
+                        "Edit linked cells in Excel to keep the address and text together.")
                 }
                 // Array and data-table formulas can control cells without an <f> of their own.
                 val formulas = data.getElementsByTagNameNS("*", "f")

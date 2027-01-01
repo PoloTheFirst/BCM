@@ -10,7 +10,6 @@ import com.bookcovermatcher.core.excel.comments.SheetCells
 import com.bookcovermatcher.data.ImportResult
 import com.bookcovermatcher.data.WorkbookLibrary
 import com.bookcovermatcher.WorkbookRecordUi
-import com.bookcovermatcher.recordSourceHost
 import com.bookcovermatcher.data.StagedWorkbook
 import java.io.File
 import java.security.MessageDigest
@@ -270,6 +269,56 @@ class WorkbookRecordWriterTest {
         }
     }
 
+    @Test fun titleLinkSharesCoverCellAndSurvivesRenameWithoutNewColumns() {
+        val source = workbook(header.replace(">URL<", ">Notes<") + row, "<pageMargins/>",
+            mapOf("xl/vbaProject.bin" to "opaque macro bytes"))
+        val sheet = WorkbookRecordWriter.inspect(source).single()
+        val link = requireNotNull(TitleLink.parse("https://shop.example.org/台湾?a=1&b=2#cover"))
+        val values = mapOf(1 to "=Literal & Title")
+        val before = digest(source)
+        WorkbookRecordWriter.preflight(source, before, sheet, null, values, jpeg, link)
+        val output = temp.newFile()
+        WorkbookRecordWriter.append(source, before, output, sheet, values, jpeg, titleLink = link)
+        assertEquals(before, digest(source))
+        val saved = WorkbookRecordWriter.inspect(output).single()
+        assertEquals(sheet.fields, saved.fields)
+        assertEquals(sheet.records, saved.records.dropLast(1))
+        assertEquals(values[1], saved.existingValues(3)[1])
+        assertEquals(link.url, saved.records.last().links.getValue(1).target)
+        assertFalse(saved.records.last().links.getValue(1).internal)
+        JavaZipSource(ZipFile(output)).use { zip ->
+            val root = RecordParts(zip).xml(path)
+            assertEquals("B4", root.child("hyperlinks")!!.child("hyperlink")!!.getAttribute("ref"))
+            assertTrue(root.elements().indexOf(root.child("hyperlinks")) < root.elements().indexOf(root.child("pageMargins")))
+            assertEquals("opaque macro bytes", zip.readText("xl/vbaProject.bin"))
+        }
+        val renamed = temp.newFile()
+        WorkbookRecordWriter.update(output, digest(output), renamed, saved, 3, mapOf(1 to "Corrected"))
+        val reread = WorkbookRecordWriter.inspect(renamed).single()
+        assertEquals("Corrected", reread.existingValues(3)[1])
+        assertEquals(link.url, reread.records.last().links.getValue(1).target)
+    }
+
+    @Test fun keepsEarlierHyperlinksAndRefusesOccupiedDestinations() {
+        fun book(ref: String) = workbook(header.replace(">URL<", ">Notes<") + row,
+            """<hyperlinks><hyperlink ref="$ref" location="Books!B2"/></hyperlinks>""")
+        val source = book("B3")
+        val sheet = WorkbookRecordWriter.inspect(source).single()
+        val output = temp.newFile()
+        val link = requireNotNull(TitleLink.parse("https://shop.example.org/item"))
+        val values = mapOf(1 to "New")
+        WorkbookRecordWriter.append(source, digest(source), output, sheet, values, null, titleLink = link)
+        val records = WorkbookRecordWriter.inspect(output).single().records
+        assertEquals("Books!B2", records.first().links.getValue(1).target)
+        assertEquals(link.url, records.last().links.getValue(1).target)
+        for (blocked in listOf(book("B3:B4"), workbook())) {
+            val target = WorkbookRecordWriter.inspect(blocked).single()
+            assertThrows(RecordIssue::class.java) {
+                WorkbookRecordWriter.preflight(blocked, digest(blocked), target, null, values, null, link)
+            }
+        }
+    }
+
     @Test fun sourcePreviewFollowsSheetSelectionAndNeverAddsAnUnmappedValue() {
         val file = workbook()
         val mapped = WorkbookRecordWriter.inspect(file).single()
@@ -278,17 +327,21 @@ class WorkbookRecordWriterTest {
         val draft = WorkbookRecordUi(
             source = StagedWorkbook(file, "Example.xlsx", file.length(), digest(file)),
             copyName = "Copy.xlsx", sheets = listOf(mapped, other), cover = null,
-            sourceHost = recordSourceHost(url),
+            sourceLink = TitleLink.parse(url),
         )
         assertNull(draft.unmappedSourceHost)
+        assertNull(draft.titleLink)
         assertEquals(url, mapped.initialValues(null, null, null, url)[5])
         assertTrue(other.initialValues(null, null, null, url).isEmpty())
         val switched = draft.copy(selected = 1)
         assertEquals("shop.example.org", switched.unmappedSourceHost)
         assertEquals(switched.unmappedSourceHost, switched.copy(cloudReview = true).unmappedSourceHost)
-        assertNull(switched.copy(editRow = 3).unmappedSourceHost)
-        for (invalid in listOf(null, "bad link", "https://reader@example.org", "file://example.org/x")) {
-            assertNull(recordSourceHost(invalid))
+        assertEquals(url, switched.copy(cloudReview = true).titleLink?.url)
+        assertEquals("shop.example.org", switched.titleLink.toString())
+        assertNull(switched.copy(editRow = 3).titleLink)
+        assertNull(switched.copy(sheets = listOf(other.copy(fields = other.fields.drop(1))), selected = 0).titleLink)
+        for (invalid in listOf(null, "bad link", "https://reader@example.org", "file://example.org/x", "javascript:alert(1)", "https://example.org/" + "a".repeat(2050))) {
+            assertNull(TitleLink.parse(invalid))
         }
     }
 
