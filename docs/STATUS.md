@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="VERSIONS.md">Versions</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.18](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.19](../README.md)
 
 ## v2.7.0
 
@@ -18,7 +18,7 @@ The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.
 
 If Android rejects an update, keep the installed app and its data. Check the signer and version code before switching editions.
 
-Source **3.0.0-dev.18** · Build **2999918**
+Source **3.0.0-dev.19** · Build **2999919**
 
 Unreleased source changes are tracked separately from GitHub Latest. Use the tagged files above to reproduce v2.7.0.
 
@@ -40,7 +40,7 @@ Facts reviewed: 2027-01-01 (Asia/Hong_Kong).
 
 ### Working version
 
-Android 3.0.0-dev.18 (2999918) is local and unreleased. Both editions add a website preview for linked card titles and show a confirmed record update only when the revision, linked file and account still match. Unit tests and 14 Android emulator scenarios passed. Cloud responses were simulated. Physical phone testing is pending for dev.18.
+Android 3.0.0-dev.19 (2999919) is local and unreleased. Both editions update Last verified when a Google Picker check confirms a match. Failed or cancelled checks and file differences replace the previous success message while keeping the last verified time. Unit tests and 15 Android emulator tests passed with simulated responses. Live Google Picker testing remains open for dev.19.
 
 ### Current Android work
 

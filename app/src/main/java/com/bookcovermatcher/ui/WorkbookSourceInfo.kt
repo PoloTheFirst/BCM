@@ -66,6 +66,8 @@ fun WorkbookSourceInfo(entry: SavedWorkbook, ui: UiState, vm: MainViewModel, com
         else -> null
     }
     val observation = ui.sourceChecks[entry.id]
+    // Picker rechecks can verify the same saved bytes without downloading a new copy.
+    val lastVerified = if (picked) observation?.lastVerifiedAt ?: entry.remote?.checkedAt else entry.remote?.checkedAt
     val status = problem ?: observation?.text ?: if (local) {
         if (entry.local == null) "Unlinked · original location not recorded" else "Linked · not checked this session"
     } else "Linked · not checked this session"
@@ -98,7 +100,7 @@ fun WorkbookSourceInfo(entry: SavedWorkbook, ui: UiState, vm: MainViewModel, com
                 SavedCopyDetails(entry)
                 if (picked) Text("Google Picker doesn't provide the folder. Use Rename in Saved workbooks to label this copy.")
                 observation?.checkedAt?.let { Text("Last attempt: ${DateFormat.getDateTimeInstance().format(Date(it))}") }
-                entry.remote?.checkedAt?.let { Text("Last verified: ${DateFormat.getDateTimeInstance().format(Date(it))}") }
+                lastVerified?.let { Text("Last verified: ${DateFormat.getDateTimeInstance().format(Date(it))}") }
                 Text("The saved copy remains available independently of the original.")
                 if (filesUnavailable) {
                     Text("Android Files is unavailable. Check your document provider and try again. Your saved copy is unchanged.")

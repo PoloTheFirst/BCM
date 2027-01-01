@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "179389df7e4afed29d4f493d73635ed2a110949d1d07c592c4e164e9d2fe20ec",
+  "fingerprint": "8a6cf0c55192866e74c9da8d818bf3b9ec523d73bd812b5464840aa42ec94181",
   "files": [
     {
       "path": ".agent/rules/atelier-standards.md",
@@ -541,8 +541,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 2265,
-      "sha256": "a5afe0e06a45c915fac46439805fdbaa805040cf93032891a3092d46a473ea0d",
+      "bytes": 1672,
+      "sha256": "37dbd715d2e212f2064dbfa145d918ac56c3ca630d0c659848d0c54ccda545e0",
       "version": "current-source",
       "category": "policy-and-release",
       "kind": "guide",
@@ -552,8 +552,8 @@
     },
     {
       "path": "docs/_meta/inventory.json",
-      "bytes": 131181,
-      "sha256": "c64b2b3bebdce79bef3f3136510458906fea9fc9d9341ae284e397606fd77c5f",
+      "bytes": 132389,
+      "sha256": "8d3c92e331a0b20ac50cd77bca98217177c247e9be6207b73be599d80e7a4da3",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -582,8 +582,8 @@
     },
     {
       "path": "docs/_meta/status.json",
-      "bytes": 29826,
-      "sha256": "8e1ab7ae260f83f2fac1b99aa21952e2062e691a1caf64be0486385e34e1111d",
+      "bytes": 29869,
+      "sha256": "2dc2b5040827d8d00cfb81e277ab50aca31a6ec478afed6c3fb0cc974721ae02",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -592,8 +592,8 @@
     },
     {
       "path": "docs/_meta/versions.json",
-      "bytes": 33143,
-      "sha256": "d6ca67a679b0cf663cbba0654b4c4b1a056af05bc55572e37bba90c146435063",
+      "bytes": 33870,
+      "sha256": "3474e28276f8bc3ca5ed968cf60fcbf7d2e47808dd8e582eb222c9122df73416",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -676,8 +676,8 @@
     },
     {
       "path": "docs/guides/USER_GUIDE.md",
-      "bytes": 68857,
-      "sha256": "364f69eb994ef15efe56e77b02fe6a3b6a6d6920f55376183e2b3ac804a3447b",
+      "bytes": 69290,
+      "sha256": "cc34dc007cf58b48848207a6bfd5cb8bd8fab40ba47678eb7040e42dc5284ff1",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",
@@ -2930,6 +2930,17 @@
       "originalPath": "docs/history/v3.0.0-dev.17/CHANGELOG.md"
     },
     {
+      "path": "docs/history/v3.0.0-dev.18/CHANGELOG.md",
+      "bytes": 2265,
+      "sha256": "a5afe0e06a45c915fac46439805fdbaa805040cf93032891a3092d46a473ea0d",
+      "version": "3.0.0-dev.18",
+      "category": "release",
+      "kind": "report",
+      "frozen": true,
+      "note": "Exact local unreleased dev.18 changelog for this edition.",
+      "originalPath": "docs/history/v3.0.0-dev.18/CHANGELOG.md"
+    },
+    {
       "path": "docs/integrations/APP_AUTH_PROTOTYPE.md",
       "bytes": 5966,
       "sha256": "f9cb1f731cbad4d3f89938c7bc104f7b9848794866f9e04b94bf5c8fa67d8a3a",
@@ -3080,8 +3091,8 @@
     },
     {
       "path": "docs/prompts/INDEX.md",
-      "bytes": 2309,
-      "sha256": "f62f903661fcbbeaebcc3c806421b630ccadde5e2666725832e0189e275eafaa",
+      "bytes": 2525,
+      "sha256": "12ea1894d435417a7be39a28e9b0bd696687f5f00e9c1c3efbec9d485d400efa",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -3299,6 +3310,28 @@
       "originalPath": "docs/prompts/v3.0.0-dev.18/INDEX.md"
     },
     {
+      "path": "docs/prompts/v3.0.0-dev.19/01-development.md",
+      "bytes": 30,
+      "sha256": "2fcff21a41274ade13546784e9ba227f1677746f893d8833f24b4f095c6cce8f",
+      "version": "3.0.0-dev.19",
+      "category": "governance",
+      "kind": "prompt",
+      "frozen": true,
+      "note": "Development request excerpt.",
+      "originalPath": "docs/prompts/v3.0.0-dev.19/01-development.md"
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.19/INDEX.md",
+      "bytes": 351,
+      "sha256": "11bb91712f835f339dc8ff6f3754d3acbd727e28a5b8ca00979b7a3d1a889d4c",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "note": "Version prompt index.",
+      "originalPath": "docs/prompts/v3.0.0-dev.19/INDEX.md"
+    },
+    {
       "path": "docs/reference/ARCHITECTURE.md",
       "bytes": 74945,
       "sha256": "e6dfcaaa0e6d7808fd7dc39d62b5f7eb317bfe6e385e052dd6d322ceea041101",
@@ -3397,8 +3430,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 11989,
-      "sha256": "bf790ca5e4067608441245608419e604a8a07df15cd5216b712452312cd28e04",
+      "bytes": 11948,
+      "sha256": "21e20c21e1b46f65b08d35b46637c3362fa53da73c2b42f399f5420343aa37bb",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",

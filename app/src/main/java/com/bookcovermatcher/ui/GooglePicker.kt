@@ -24,7 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.bookcovermatcher.DrivePickerTarget
 import com.bookcovermatcher.MainViewModel
+import com.bookcovermatcher.core.remote.RemoteFailure
 import com.bookcovermatcher.data.SavedWorkbook
+import com.bookcovermatcher.data.googledrive.GoogleDriveImportOutcome
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationRequest.Prompt
 import com.google.android.gms.auth.api.identity.AuthorizationRequest.ResourceParameter
@@ -71,7 +73,7 @@ internal fun authorizedWorkbookId(result: AuthorizationResult, existing: String?
 
 internal enum class PickerStep { AUTHORIZE, RESULT, INCOMPLETE }
 
-internal data class PickerIssue(val message: String)
+internal data class PickerIssue(val message: String, val failure: RemoteFailure = RemoteFailure.UnexpectedResponse)
 
 private val NO_WORKBOOK = PickerIssue(
     "Google returned without a workbook. Try again or open Drive in Android Files.")
@@ -81,7 +83,7 @@ private const val PICKER_TIMEOUT = "Google Picker took too long to respond. Chec
 
 internal fun pickerError(error: Exception, step: PickerStep = PickerStep.AUTHORIZE): PickerIssue {
     val cause = (error as? java.util.concurrent.ExecutionException)?.cause ?: error
-    if (cause is java.util.concurrent.TimeoutException) return PickerIssue(PICKER_TIMEOUT)
+    if (cause is java.util.concurrent.TimeoutException) return PickerIssue(PICKER_TIMEOUT, RemoteFailure.Timeout)
     if (cause is java.util.concurrent.CancellationException) return CANCELLED
     val status = (cause as? ApiException)?.statusCode
     if (status == CommonStatusCodes.CANCELED) return CANCELLED
@@ -93,14 +95,15 @@ internal fun pickerError(error: Exception, step: PickerStep = PickerStep.AUTHORI
         }
         return PickerIssue("$message Retry or open Drive in Android Files.")
     }
+    if (status == CommonStatusCodes.TIMEOUT) return PickerIssue(PICKER_TIMEOUT, RemoteFailure.Timeout)
+    if (status == CommonStatusCodes.NETWORK_ERROR) return PickerIssue(
+        "Google Drive couldn’t connect. Check your connection and try again.", RemoteFailure.Offline)
     return PickerIssue(when (status) {
         CommonStatusCodes.SERVICE_VERSION_UPDATE_REQUIRED -> "Update Google Play services, then try Google Picker again."
         CommonStatusCodes.SERVICE_DISABLED -> "Google Play services is disabled. Enable it in Android settings or choose Drive in Files."
         CommonStatusCodes.SIGN_IN_REQUIRED, CommonStatusCodes.INVALID_ACCOUNT ->
             "Check that the Google account with access to this workbook is signed in on this device."
-        CommonStatusCodes.TIMEOUT -> PICKER_TIMEOUT
         CommonStatusCodes.DEVELOPER_ERROR -> "Google did not recognize this build. Check the Android OAuth package and signing certificate."
-        CommonStatusCodes.NETWORK_ERROR -> "Google Drive couldn’t connect. Check your connection and try again."
         else -> if (status != null) "Google could not confirm access (code $status). Retry or choose Drive in Files."
             else "Google Drive couldn’t confirm access. Check Google Play services and try again."
     })
@@ -125,6 +128,9 @@ internal fun invalidSelectionIssue(result: AuthorizationResult, existing: String
     else -> PickerIssue("Google couldn’t confirm access to a single file. Select one .xlsx or .xlsm workbook.")
 }
 
+internal fun PickerIssue.checkOutcome(): GoogleDriveImportOutcome =
+    if (this == CANCELLED) GoogleDriveImportOutcome.Cancelled else GoogleDriveImportOutcome.Failed(failure)
+
 internal fun PickerIssue.messageFor(forUpdate: Boolean): String =
     if (forUpdate && (this == CANCELLED || this == NO_WORKBOOK))
         "Drive access wasn’t confirmed. Your draft is still here. Review the update again to retry."
@@ -142,7 +148,10 @@ internal fun rememberGooglePicker(vm: MainViewModel, forUpdate: Boolean = false)
 
 
     fun finish(issue: PickerIssue? = null, accepted: Boolean = false) {
-        val message = issue?.messageFor(forUpdate)
+        val target = requested
+        val stale = !forUpdate && issue != null && target != null && phase != PickerPhase.IDLE &&
+            !vm.finishDriveSourceCheck(target, issue.checkOutcome())
+        val message = if (stale) null else issue?.messageFor(forUpdate)
         phase = PickerPhase.IDLE
         // Retry a rescan against the original file ID. Never turn it into a new file selection.
         if (forUpdate || message == null) requested = null
@@ -180,6 +189,11 @@ internal fun rememberGooglePicker(vm: MainViewModel, forUpdate: Boolean = false)
     }
     LaunchedEffect(phase, requested) {
         if (phase != PickerPhase.AUTHORIZING) return@LaunchedEffect
+        val target = requested
+        if (!forUpdate && target != null && !vm.beginDriveSourceCheck(target)) {
+            finish()
+            return@LaunchedEffect
+        }
         try {
             val request = googlePickerRequest(requested?.fileId)
             val result = runInterruptible(Dispatchers.IO) {

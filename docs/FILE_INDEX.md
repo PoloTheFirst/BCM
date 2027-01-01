@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="README.md">Guides</a> · <a href="STATUS.md">Release guide</a> · <a href="VERSIONS.md">Versions</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.18](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.19](../README.md)
 
 Find a document by path. The [catalog](_meta/catalog.json) records its exact size and SHA-256.
 
@@ -207,6 +207,7 @@ Find a document by path. The [catalog](_meta/catalog.json) records its exact siz
 | [docs/history/v3.0.0-dev.15/CHANGELOG.md](history/v3.0.0-dev.15/CHANGELOG.md) | 3.0.0-dev.15 | release | report |
 | [docs/history/v3.0.0-dev.16/CHANGELOG.md](history/v3.0.0-dev.16/CHANGELOG.md) | 3.0.0-dev.16 | release | report |
 | [docs/history/v3.0.0-dev.17/CHANGELOG.md](history/v3.0.0-dev.17/CHANGELOG.md) | 3.0.0-dev.17 | release | report |
+| [docs/history/v3.0.0-dev.18/CHANGELOG.md](history/v3.0.0-dev.18/CHANGELOG.md) | 3.0.0-dev.18 | release | report |
 | [docs/integrations/APP_AUTH_PROTOTYPE.md](integrations/APP_AUTH_PROTOTYPE.md) | current-source | reference | guide |
 | [docs/integrations/GOOGLE_DRIVE_SETUP.md](integrations/GOOGLE_DRIVE_SETUP.md) | current-source | reference | guide |
 | [docs/integrations/ONEDRIVE_SETUP.md](integrations/ONEDRIVE_SETUP.md) | current-source | reference | guide |
@@ -241,6 +242,8 @@ Find a document by path. The [catalog](_meta/catalog.json) records its exact siz
 | [docs/prompts/v3.0.0-dev.17/INDEX.md](prompts/v3.0.0-dev.17/INDEX.md) | current-source | governance | guide |
 | [docs/prompts/v3.0.0-dev.18/01-development.md](prompts/v3.0.0-dev.18/01-development.md) | 3.0.0-dev.18 | governance | prompt |
 | [docs/prompts/v3.0.0-dev.18/INDEX.md](prompts/v3.0.0-dev.18/INDEX.md) | current-source | governance | guide |
+| [docs/prompts/v3.0.0-dev.19/01-development.md](prompts/v3.0.0-dev.19/01-development.md) | 3.0.0-dev.19 | governance | prompt |
+| [docs/prompts/v3.0.0-dev.19/INDEX.md](prompts/v3.0.0-dev.19/INDEX.md) | current-source | governance | guide |
 | [docs/reference/ARCHITECTURE.md](reference/ARCHITECTURE.md) | current-source | reference | guide |
 | [docs/reference/ARCHIVE_REBUILDS.md](reference/ARCHIVE_REBUILDS.md) | current-source | reference | guide |
 | [docs/reference/NATIVE_OCR_ANDROID.md](reference/NATIVE_OCR_ANDROID.md) | current-source | reference | guide |

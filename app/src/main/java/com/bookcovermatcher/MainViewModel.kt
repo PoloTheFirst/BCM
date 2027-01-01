@@ -150,14 +150,54 @@ import kotlinx.coroutines.withContext
 /** Keep only the selected snapshot identity across Picker retries and Android recreation. */
 internal class DrivePickerTarget(entry: SavedWorkbook) : java.io.Serializable {
     val fileId = requireNotNull(entry.remote).itemId
+    val savedId = entry.id
+    val requestId = java.util.UUID.randomUUID()
     private val binding = entry.launchKey()
     private val sha256 = entry.sha256
+    private val tag = entry.remote?.eTag
+    private val contentTag = entry.remote?.cTag
 
     fun resolve(authorizedFileId: String, saved: List<SavedWorkbook>): SavedWorkbook? =
         saved.launchWorkbook(binding)?.takeIf {
-            it.sha256 == sha256 && fileId == authorizedFileId && it.remote?.itemId == fileId &&
-                SelectedDriveFile.isPickerLink(it)
+            val link = it.remote ?: return@takeIf false
+            it.sha256 == sha256 && fileId == authorizedFileId && link.itemId == fileId &&
+                link.eTag == tag && link.cTag == contentTag && SelectedDriveFile.isPickerLink(it)
         }
+}
+
+/** The tapped revision owns the observation, even if Picker finds a different saved copy. */
+internal class DriveSourceCheck(
+    private val target: DrivePickerTarget,
+    private val epoch: Long,
+    verifiedAt: Long?,
+    startedAt: Long,
+) {
+    val checking = SourceObservation("Checking source…", startedAt, lastVerifiedAt = verifiedAt)
+
+    fun accepts(request: DrivePickerTarget, currentEpoch: Long): Boolean =
+        request.requestId == target.requestId && currentEpoch == epoch
+
+    fun result(
+        saved: List<SavedWorkbook>, outcome: GoogleDriveImportOutcome, stamp: Long,
+    ): SourceObservation? {
+        target.resolve(target.fileId, saved) ?: return null
+        val verified = checking.lastVerifiedAt
+        return when (outcome) {
+            is GoogleDriveImportOutcome.Imported -> {
+                if (outcome.workbookId == target.savedId)
+                    SourceObservation("Up to date with Drive", stamp, verified = true)
+                else {
+                    val other = saved.singleOrNull { it.id == outcome.workbookId } ?: return null
+                    if (!SelectedDriveFile.isPickerLink(other) || other.remote?.itemId != target.fileId) return null
+                    SourceObservation("Drive changed · saved copy kept", stamp, changed = true, lastVerifiedAt = verified)
+                }
+            }
+            is GoogleDriveImportOutcome.Failed ->
+                SourceObservation(WorkbookSourceStatus.failure(outcome.failure), stamp, lastVerifiedAt = verified)
+            GoogleDriveImportOutcome.Cancelled ->
+                SourceObservation("Drive check cancelled", stamp, lastVerifiedAt = verified)
+        }
+    }
 }
 
 /**
@@ -481,6 +521,7 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
 
     private val sourceJobs = mutableMapOf<String, Job>()
     private var sourceEpoch = 0L
+    private var driveSourceCheck: DriveSourceCheck? = null
     private var relinkCloudTarget: String? = null
 
     init {
@@ -1118,20 +1159,62 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
         }
     }
 
+    /** Start before authorization, including retries. New imports and record writes never enter this path. */
+    internal fun beginDriveSourceCheck(target: DrivePickerTarget): Boolean {
+        val state = _ui.value
+        val entry = target.resolve(target.fileId, state.savedWorkbooks)
+        if (entry == null) {
+            showToast("That link has changed. Pick the workbook again.", ToastKind.INFO)
+            return false
+        }
+        val active = driveSourceCheck
+        if (active != null) return active.accepts(target, sourceEpoch) // Android recreated the authorizing screen.
+        val verified = state.sourceChecks[entry.id]?.lastVerifiedAt ?: entry.remote?.checkedAt
+        val check = DriveSourceCheck(target, sourceEpoch, verified, System.currentTimeMillis())
+        driveSourceCheck = check
+        _ui.update { it.copy(sourceChecks = it.sourceChecks + (entry.id to check.checking)) }
+        if (connectivity.isUsableNow()) return true
+        finishDriveSourceCheck(target, GoogleDriveImportOutcome.Failed(RemoteFailure.Offline))
+        showToast("Drive is offline. Your saved copy is still available.", ToastKind.INFO)
+        return false
+    }
+
+    internal fun finishDriveSourceCheck(
+        target: DrivePickerTarget,
+        outcome: GoogleDriveImportOutcome,
+        saved: List<SavedWorkbook> = _ui.value.savedWorkbooks,
+    ): Boolean {
+        val check = driveSourceCheck?.takeIf { it.accepts(target, sourceEpoch) } ?: return false
+        driveSourceCheck = null
+        val result = check.result(saved, outcome, System.currentTimeMillis())
+        val id = target.savedId
+        if (_ui.value.sourceChecks[id] !== check.checking) return false
+        _ui.update { state ->
+            val checks = if (result == null) state.sourceChecks - id else state.sourceChecks + (id to result)
+            state.copy(sourceChecks = checks)
+        }
+        return result != null
+    }
+
     /** The grant belongs to this one transfer. It never enters a UI state or the legacy session. */
     internal fun acceptPickedDriveFile(fileId: String, token: String, target: DrivePickerTarget?) {
         val before = _ui.value
+        if (target != null && driveSourceCheck?.accepts(target, sourceEpoch) != true) return
         if (before.libraryBusy || before.workbookLoading || before.isBusy) {
+            if (target != null) finishDriveSourceCheck(target, GoogleDriveImportOutcome.Cancelled)
             showToast("Finish the current workbook operation first.", ToastKind.INFO)
             return
         }
         if (!connectivity.isUsableNow()) {
+            if (target != null) finishDriveSourceCheck(target, GoogleDriveImportOutcome.Failed(RemoteFailure.Offline))
             showToast("Drive is offline. Your saved copy is still available.", ToastKind.INFO)
             return
         }
         val previous = if (target != null) {
             // Multiple saved revisions may point to the same Drive ID. Only recheck the tapped one.
-            target.resolve(fileId, library.list()) ?: run {
+            val saved = library.list()
+            target.resolve(fileId, saved) ?: run {
+                finishDriveSourceCheck(target, GoogleDriveImportOutcome.Cancelled, saved)
                 showToast("That link has changed. Pick the workbook again.", ToastKind.INFO)
                 return
             }
@@ -1143,11 +1226,20 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
         _ui.update { it.copy(libraryBusy = true) }
         viewModelScope.launch {
             val outcome = try {
-                SelectedDriveFile(transport, pickerSession, library).open(fileId, previous)
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { GoogleDriveImportOutcome.Failed(RemoteFailure.UnexpectedResponse) }
-            finally {
-                transport.token = null
+                val result = try {
+                    SelectedDriveFile(transport, pickerSession, library).open(fileId, previous)
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { GoogleDriveImportOutcome.Failed(RemoteFailure.UnexpectedResponse) }
+                finally { transport.token = null }
+                if (target != null) {
+                    val saved = withContext(Dispatchers.IO) { library.list() }
+                    if (!finishDriveSourceCheck(target, result, saved)) {
+                        if (result is GoogleDriveImportOutcome.Imported) refreshSavedWorkbooks()
+                        return@launch
+                    }
+                }
+                result
+            } finally {
                 _ui.update { it.copy(libraryBusy = false) }
             }
             when (outcome) {
@@ -1155,8 +1247,6 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
                     refreshSavedWorkbooks()
                     val current = _ui.value
                     if (previous?.id == outcome.workbookId) {
-                        val result = SourceObservation("Up to date with Drive", System.currentTimeMillis(), verified = true)
-                        _ui.update { it.copy(sourceChecks = it.sourceChecks + (previous.id to result)) }
                         showToast("This copy is up to date.", ToastKind.OK)
                     } else if (before.openWorkbookId == current.openWorkbookId &&
                         before.libraryOpen == current.libraryOpen && before.comments.open == current.comments.open) {
@@ -1189,6 +1279,7 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
 
     private fun invalidateSourceChecks() {
         sourceEpoch++
+        driveSourceCheck = null
         sourceJobs.values.forEach { it.cancel() }
         sourceJobs.clear()
         rescanSeq++
