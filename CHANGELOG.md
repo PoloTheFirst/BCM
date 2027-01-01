@@ -1,8 +1,8 @@
-## v3.0.0-dev.19 (2027-01-01)
+## v3.0.0-dev.20 (2027-01-01)
 
-# See when your saved copy last matched Google Drive
+# Tell same-named OneDrive workbooks apart
 
-Open **Source details** in BCM to compare the latest check with the last time Google Picker confirmed that the saved workbook matched Drive.
+Look for the folder name in **Saved** before opening a OneDrive workbook.
 
 Local Android development build · UNRELEASED
 -------------------------------------------
@@ -13,11 +13,11 @@ Local Android development build · UNRELEASED
 
 ### Changed
 
-- If a check fails, you cancel it or the file differs, the latest result replaces the green **Up to date with Drive** message. **Last verified** keeps the time of the previous successful check.
+- **Saved** shows the parent folder name when OneDrive supplies a path that BCM can safely display.
 
 ### Fixed
 
-- A successful Google Picker check now updates both **Last attempt** and **Last verified**. Previously, **Last verified** could still show the time of the last save.
+- Importing a OneDrive workbook or checking its source could hide the folder name. Both actions now preserve the parent folder supplied by OneDrive.
 
 ### Removed
 
@@ -25,17 +25,16 @@ Local Android development build · UNRELEASED
 
 ### Tests
 
-- Android unit tests · 1,417 passed, 12 skipped. Python tools · 38 passed. Native OCR · 71 passed, 3 ignored.
-- On Android 16, 15 emulator tests passed for source details, Picker and title links.
+- Android unit tests · 1,419 passed, 12 skipped. Python tools · 38 passed. Native OCR · 71 passed, 3 ignored.
+- Android 16 emulator · 20 passed with simulated responses.
 
 ### Verified
 
-- The previous display failed the timestamp test. In light and dark themes, a successful check updated both times. A later offline check replaced the success message and advanced only **Last attempt**.
+- Two workbooks with the same name showed distinct OneDrive folder names. Selecting each opened the intended copy.
 - The [published dev.17 preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17) remains available.
 
 ### Known limitations
 
-- Tests used simulated responses. Live Google Picker checks on a physical phone are pending for dev.19. Recheck times are kept for the current session.
-- **Last verified** describes a past check. If someone edits the workbook elsewhere, choose **Check source with Google Picker** again before updating it.
+- Some OneDrive paths cannot provide a safe folder label. Google Picker omits the folder. Use **Rename** in **Saved workbooks** to distinguish copies that still look alike.
 
-**Version code/name: 2999919 / 3.0.0-dev.19.**
+**Version code/name: 2999920 / 3.0.0-dev.20.**

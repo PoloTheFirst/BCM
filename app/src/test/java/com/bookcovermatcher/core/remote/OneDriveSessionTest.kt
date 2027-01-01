@@ -6,10 +6,13 @@ import com.bookcovermatcher.core.TestWorkbooks
 import com.bookcovermatcher.core.net.FakeConnectivityMonitor
 import com.bookcovermatcher.data.WorkbookLibrary
 import com.bookcovermatcher.data.WorkbookOrigin
+import com.bookcovermatcher.data.WorkbookSourceStatus
+import com.bookcovermatcher.data.onedrive.OneDriveBrowse
 import com.bookcovermatcher.data.onedrive.OneDriveImportOutcome
 import com.bookcovermatcher.data.onedrive.OneDriveListing
 import com.bookcovermatcher.data.onedrive.OneDriveSession
 import com.bookcovermatcher.data.onedrive.SafeWorkbookDownload
+import com.bookcovermatcher.ui.savedFolderHint
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -176,6 +179,36 @@ class OneDriveSessionTest {
         assertEquals(7_000L, entry.remote?.checkedAt)
         assertTrue("the local copy exists", library.fileOf(entry).isFile)
         assertEquals("the entry is what the saved-workbook picker lists", listOf(entry.id), library.list().map { it.id })
+    }
+
+    @Test fun browserImportAndSourceCheckKeepTheGraphParentFolder() = runBlocking {
+        val parent = "/drives/b!private-drive/root:/Books/Winter%20fair"
+        val file = """{"id":"book","name":"Sample.xlsx","parentReference":{"path":"$parent"}}"""
+        val page = (GraphJson.listing(null, """{"value":[$file]}""") { true } as RemoteResult.Ok).value
+        val browse = OneDriveBrowse.root().copy(files = page.files)
+        assertNull(browse.fileForImport("other"))
+        val selected = requireNotNull(browse.fileForImport("book"))
+        source.content = workbookBytes()
+        val added = session().importItem(selected) as OneDriveImportOutcome.Imported
+        val entry = requireNotNull(WorkbookLibrary(dir).byId(added.workbookId))
+        val remote = requireNotNull(entry.remote)
+        assertEquals(parent, remote.path)
+        assertEquals("Winter fair", savedFolderHint(entry))
+
+        val moved = (GraphJson.item(file.replace(parent, "/drive/root:/Books/TEST")) as RemoteResult.Ok).value
+        val check = WorkbookSourceStatus.oneDriveAvailable(moved, 8_000L)
+        assertEquals("/drive/root:/Books/TEST", check.path)
+        assertEquals("TEST", savedFolderHint(entry.copy(remote = remote.copy(path = requireNotNull(check.path)))))
+        assertNull(WorkbookSourceStatus.oneDriveAvailable(moved.copy(path = " "), 9_000L).path)
+    }
+
+    @Test fun absentGraphParentRetainsBreadcrumbFallbackWithoutShowingItAsAFolder() = runBlocking {
+        val browse = OneDriveBrowse.root().copy(files = listOf(item.copy(path = "")))
+        val selected = requireNotNull(browse.fileForImport(item.id))
+        assertEquals("OneDrive/covers.xlsx", selected.path)
+        source.content = workbookBytes()
+        val added = session().importItem(selected) as OneDriveImportOutcome.Imported
+        assertNull(savedFolderHint(requireNotNull(library.byId(added.workbookId))))
     }
 
     @Test fun theTemporaryFileIsRemovedAfterASuccessfulImport() = runBlocking {

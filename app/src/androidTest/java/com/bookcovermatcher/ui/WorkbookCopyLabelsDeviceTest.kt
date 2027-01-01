@@ -72,6 +72,35 @@ class WorkbookCopyLabelsDeviceTest {
         }
     }
 
+    @Test fun sameNamedOneDriveCopiesCanBeChosenByFolderWithoutShowingTheFullPath() {
+        fun copy(entry: SavedWorkbook, folder: String) = entry.copy(
+            origin = WorkbookOrigin.ONEDRIVE,
+            remote = remote.copy(
+                itemId = "private-" + entry.id,
+                path = "/drives/b!private-drive/root:/private-parent/$folder",
+                accountKey = "microsoft:private-account",
+            ),
+        )
+        val copies = listOf(copy(first, "Books"), copy(second, "TEST"))
+        assertEquals(savedCopySummary(copies.first()), savedCopySummary(copies.last()))
+        val choice = AtomicReference<SavedWorkbook>()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            screen.onActivity { activity ->
+                activity.setContent {
+                    BookCoverTheme(darkTheme = true) {
+                        SavedWorkbookChoices(copies, false, choice::set, {})
+                    }
+                }
+            }
+            for ((index, folder) in listOf("Books", "TEST").withIndex()) {
+                val row = generateSequence(find("Folder · $folder")) { it.parent }.first { it.isClickable }
+                assertTrue(row.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                inst.waitForIdleSync()
+                assertEquals(copies[index], choice.getAndSet(null))
+            }
+        }
+    }
+
     @Test fun reviewRetainsTheAliasAndShowsTheSameCopyAtLargeType() {
         val linked = second.copy(displayName = "Winter catalogue", pinned = true)
         val draft = WorkbookRecordUi(

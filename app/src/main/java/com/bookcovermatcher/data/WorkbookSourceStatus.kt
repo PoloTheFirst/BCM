@@ -26,6 +26,10 @@ object WorkbookSourceStatus {
     fun needsDriveRelink(entry: SavedWorkbook): Boolean =
         entry.origin == WorkbookOrigin.GOOGLE_DRIVE && !SelectedDriveFile.isPickerLink(entry)
 
+    /** Graph reports the parent path. A missing path leaves the last known folder in place. */
+    internal fun oneDriveAvailable(item: RemoteItem, stamp: Long) =
+        SourceObservation("Linked · source available", stamp, verified = true, path = item.path.takeIf { it.isNotBlank() })
+
     /** Provider size and timestamps can be stale. Compare the actual stream, bounded by the saved size. */
     internal suspend fun documentHash(input: InputStream, expectedBytes: Long): String? = input.use { stream ->
         val digest = MessageDigest.getInstance("SHA-256")
