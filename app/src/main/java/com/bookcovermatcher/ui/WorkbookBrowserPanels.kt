@@ -35,7 +35,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -678,10 +682,24 @@ private fun RecordCards(
                     .padding(8.dp),
             ) {
                 Text("${table.sheetName}!${record.row + 1}", color = Palette.Muted, fontSize = 8.5.sp)
+                val linkedTitle = row.linkedTitle
                 table.identifyingFields.forEach { field ->
                     // Displayed text: a card must not show a raw serial where the sheet shows a date.
                     val value = record.display(field)
-                    if (value.isNotEmpty()) {
+                    if (field == linkedTitle) {
+                        Box(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .clickable(role = Role.Button, onClickLabel = "Show title link") {
+                                    controller.peekCell(table.sheetName, record, field)
+                                },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                value, color = Palette.Accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
+                                textDecoration = TextDecoration.Underline, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else if (value.isNotEmpty()) {
                         Text(
                             // A column without a header is labelled by its letter, never left blank.
                             if (field == table.titleField) value else "${field.label}: $value",
@@ -698,11 +716,11 @@ private fun RecordCards(
                     fontSize = 9.sp,
                 )
                 // The record's row is a verified location; the app labels it as a row, not a cell.
-                Row(Modifier.fillMaxWidth()) {
-                    androidx.compose.material3.TextButton(onClick = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.nestedPanel)) {
+                    TextButton(onClick = {
                         edit(table.sheetName, record.row)
                     }, modifier = Modifier.weight(1f)) { Text("Edit record") }
-                    androidx.compose.material3.TextButton(onClick = {
+                    TextButton(onClick = {
                         controller.openSource(
                             "${table.sheetName} row ${record.row + 1}",
                             SourceLocations.ofRecord(table, record, state.sheets),
@@ -846,11 +864,11 @@ private fun TableDataRow(
 ) {
     Row(Modifier.fillMaxWidth()) {
         Column(Modifier.width(TABLE_ROW_LABEL_WIDTH), horizontalAlignment = Alignment.CenterHorizontally) {
-            androidx.compose.material3.TextButton(
+            TextButton(
                 onClick = onClick,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp),
             ) { Text("${record.row + 1}") }
-            androidx.compose.material3.TextButton(
+            TextButton(
                 onClick = onEdit,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp),
             ) { Text("Edit") }
@@ -913,13 +931,14 @@ fun CellPeekDialog(state: WorkbookCommentsUi, controller: WorkbookCommentsContro
                 .border(1.dp, Palette.Line, RoundedCornerShape(14.dp))
                 // A tap inside the card must not reach the dialog's dismiss handler.
                 .clickable(enabled = false) {}
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(WorkspaceSpacing.card),
+            verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.content),
         ) {
             Text(
                 peek.locationLabel,
                 color = Palette.Muted,
-                fontSize = 9.5.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -927,7 +946,7 @@ fun CellPeekDialog(state: WorkbookCommentsUi, controller: WorkbookCommentsContro
             Text(
                 "${peek.fieldLabel} \u00B7 column ${peek.columnLetter}",
                 color = Palette.Text,
-                fontSize = 11.5.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -944,24 +963,26 @@ fun CellPeekDialog(state: WorkbookCommentsUi, controller: WorkbookCommentsContro
                 Text(
                     if (peek.isBlank) "This cell is empty." else peek.value,
                     color = if (peek.isBlank) Palette.Muted else Palette.Text,
-                    fontSize = 11.5.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
             if (peek.link != null) {
                 Text(
-                    "Link: ${peek.link.label}" + if (peek.link.internal) " (inside this workbook)" else "",
+                    peek.sourceHost?.let { "Source · $it" }
+                        ?: ("Link: ${peek.link.label}" + if (peek.link.internal) " (inside this workbook)" else ""),
                     color = Palette.Muted,
-                    fontSize = 9.5.sp,
-                    maxLines = 2,
+                    style = MaterialTheme.typography.bodySmall,
+                    // Never truncate the domain suffix on the title confirmation.
+                    maxLines = if (peek.sourceHost == null) 2 else Int.MAX_VALUE,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            InsightAction("Copy") { controller.copyPeekedCell() }
-            // Only a destination the workbook really stores, and the app can act on, offers this action.
+            val action = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            OutlinedButton(onClick = { controller.copyPeekedCell() }, modifier = action) { Text("Copy") }
             if (peek.canOpenLink) {
-                InsightAction("Open Link") { controller.openPeekedLink() }
+                Button(onClick = { controller.openPeekedLink() }, modifier = action) { Text("Open Link") }
             }
-            InsightAction("Back") { controller.closeCellPeek() }
+            TextButton(onClick = controller::closeCellPeek, modifier = action) { Text("Back") }
         }
     }
 }

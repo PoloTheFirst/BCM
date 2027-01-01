@@ -60,6 +60,11 @@ The original code is the Android version code recorded in the tagged build. The 
 
 Download the chosen APK and `SHA256SUMS` from the [shared preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17). Check the file with `sha256sum --check --ignore-missing SHA256SUMS`. The [Standard tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.17) holds the release notes. The [Plus source tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.17-plus) identifies the other build. Its commit must match the link in the Standard notes.
 
+| Download and source | SHA-256 |
+| --- | --- |
+| [BCM-Plus-v3.0.0-dev.17.apk](https://github.com/PoloTheFirst/BCM/tree/ad685871f7c23e2d77f4a374fc7c3542572f27aa) | `c7ebaf008ded492da8be15e4fbc8dd3469b6473f185bdd5891f8139a788d8473` |
+| [BCM-v3.0.0-dev.17.apk](https://github.com/PoloTheFirst/BCM/tree/1664f9c3c8aef6670cfde2c7566a18ee23b21ef3) | `00d6a242f0dfe5c023971722de8827a107a8a0ac3ea72e81ff5ae540b2871dc0` |
+
 ### Verify the dev.16 downloads
 
 Download the chosen APK and `SHA256SUMS` from the [shared preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.16). Check the file with `sha256sum --check --ignore-missing SHA256SUMS`. The [Standard tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.16) holds the release notes. The [Plus source tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.16-plus) identifies the other build. Its commit must match the link in the Standard notes.

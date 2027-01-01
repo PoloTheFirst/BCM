@@ -40,6 +40,7 @@ import com.bookcovermatcher.core.catalog.YearRange
 import com.bookcovermatcher.core.catalog.sheetChoices
 import com.bookcovermatcher.core.catalog.sheetKeys
 import com.bookcovermatcher.core.catalog.withSheets
+import com.bookcovermatcher.core.excel.TitleLink
 import com.bookcovermatcher.core.excel.comments.CatalogueField
 import com.bookcovermatcher.core.excel.comments.CatalogueFilter
 import com.bookcovermatcher.core.excel.comments.CatalogueFiltering
@@ -799,6 +800,8 @@ data class CellPeekUi(
     val value: String,
     /** The workbook's own hyperlink for this cell, or null when the cell has none. */
     val link: CellLink? = null,
+    /** A card shows the destination host, never the workbook’s link label or private URL parameters. */
+    val sourceHost: String? = null,
 ) {
     /** `D128` — the cell reference inside its worksheet. */
     val cell: String get() = SheetCells.cellRef(row, column)
@@ -817,7 +820,17 @@ data class CatalogueRow(
     val table: com.bookcovermatcher.core.excel.comments.CatalogueTable,
     val record: com.bookcovermatcher.core.excel.comments.CatalogueRecord,
     val hasImage: Boolean,
-)
+) {
+    /** The actual source column may differ from its position in the compact list. */
+    val linkedTitle: CatalogueField? get() = table.titleField?.takeIf { field ->
+        record.display(field).isNotBlank() && record.webSourceHost(field) != null
+    }
+}
+
+private fun CatalogueRecord.webSourceHost(field: CatalogueField): String? {
+    val link = linkOf(field)?.takeIf { !it.internal && it.isWeb } ?: return null
+    return TitleLink.parse(link.target)?.host
+}
 
 /** One row of the worksheet picker, with the counts that are actually known for that sheet. */
 data class SheetSummary(
@@ -1096,6 +1109,8 @@ fun WorkbookCommentsUi.peekCell(
         fieldLabel = field.label,
         value = record.display(field),
         link = record.linkOf(field),
+        sourceHost = if (section == CommentsSection.CATALOGUE && catalogueView == CatalogueView.CARDS)
+            record.webSourceHost(field) else null,
     ),
 )
 
