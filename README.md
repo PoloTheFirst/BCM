@@ -5,7 +5,7 @@
 <p align="center"><strong>Match a cover photo to a row in your Excel workbook.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/version.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/version.svg"><img src="https://img.shields.io/badge/source-3.0.0--dev.18-563545?style=flat&amp;labelColor=80435c" alt="Source 3.0.0-dev.18"></picture></a>
+  <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/version.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/version.svg"><img src="https://img.shields.io/badge/source-3.0.0--dev.19-563545?style=flat&amp;labelColor=80435c" alt="Source 3.0.0-dev.19"></picture></a>
   <a href="#editions"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/feature.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/feature.svg"><img src="https://img.shields.io/badge/Edition-Google_Play-fcdde6?style=flat&amp;labelColor=80435c" alt="Edition Google Play"></picture></a>
   <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/platform.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/platform.svg"><img src="https://img.shields.io/badge/Android-fff1dc?style=flat&amp;labelColor=80435c" alt="Android"></picture></a>
 </p>
@@ -18,7 +18,7 @@
 
 ### Try the development build
 
-**Local development v3.0.0-dev.18 (unreleased).** Tap an underlined title in **Catalogue → Cards** to check its website. A confirmed Drive or OneDrive record update can show its sync status immediately. [Local changes](CHANGELOG.md)
+**Local development v3.0.0-dev.19 (unreleased).** In **Source details**, compare the latest Google Picker attempt with the last time your saved copy matched Drive. [Local changes](CHANGELOG.md)
 
 Open **Google Drive → Google Picker**, select one Excel workbook and tap **Insert**. For OneDrive, choose **OneDrive**. **Choose file** opens Android Files. Check the source above the workbook name in **Saved**, especially if two copies share a name. A pin adds a shortcut. To open a workbook automatically, open the correct copy on Home and enable **Open on launch**. [Check the Drive link and try a record without saving](docs/guides/USER_GUIDE.md#update-a-linked-catalogue).
 

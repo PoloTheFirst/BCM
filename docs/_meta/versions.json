@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "current": "3.0.0-dev.18",
+  "current": "3.0.0-dev.19",
   "versions": [
     {
       "id": "2.4.0",
@@ -953,6 +953,26 @@
         "documentation": "documentation"
       },
       "evidence": "Local unreleased Android source with linked titles in Catalogue cards and immediate sync status for confirmed Drive and OneDrive record updates.",
+      "authorable": true
+    },
+    {
+      "id": "3.0.0-dev.19",
+      "versionName": "3.0.0-dev.19",
+      "versionCode": 2999919,
+      "root": "docs/history/android/v3.0.0-dev.19",
+      "documentKey": "android-3.0.0-dev.19-code2999919",
+      "documentTrack": "android",
+      "documentCategories": {
+        "development": "development",
+        "authentication": "authentication",
+        "policies": "policies",
+        "qa": "qa",
+        "bugfix": "bugfix",
+        "release": "release",
+        "publication": "publication",
+        "documentation": "documentation"
+      },
+      "evidence": "Local unreleased Android source showing the latest Google Picker result and the time the saved copy last matched Drive.",
       "authorable": true
     }
   ]

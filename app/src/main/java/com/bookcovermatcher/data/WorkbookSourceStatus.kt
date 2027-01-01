@@ -16,6 +16,8 @@ data class SourceObservation(
     val verified: Boolean = false,
     val path: String? = null,
     val changed: Boolean = false,
+    /** A newer unsuccessful attempt must not become the last successful check. */
+    val lastVerifiedAt: Long? = checkedAt.takeIf { verified },
 )
 
 object WorkbookSourceStatus {
@@ -54,7 +56,8 @@ object WorkbookSourceStatus {
         catch (_: SecurityException) { SourceObservation("Original access revoked · re-link") }
         catch (_: FileNotFoundException) { SourceObservation("Original moved or unavailable · re-link") }
         catch (_: Exception) { SourceObservation("Could not check original · try again") }
-        return result.copy(checkedAt = System.currentTimeMillis())
+        val stamp = System.currentTimeMillis()
+        return result.copy(checkedAt = stamp, lastVerifiedAt = if (result.verified) stamp else result.lastVerifiedAt)
     }
 
     internal suspend fun compareDocument(entry: SavedWorkbook, input: InputStream?): SourceObservation {

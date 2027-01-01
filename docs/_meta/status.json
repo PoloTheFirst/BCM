@@ -4,7 +4,7 @@
   "facts": [
     {
       "subject": "Working version",
-      "value": "Android 3.0.0-dev.18 (2999918) is local and unreleased. Both editions add a website preview for linked card titles and show a confirmed record update only when the revision, linked file and account still match. Unit tests and 14 Android emulator scenarios passed. Cloud responses were simulated. Physical phone testing is pending for dev.18."
+      "value": "Android 3.0.0-dev.19 (2999919) is local and unreleased. Both editions update Last verified when a Google Picker check confirms a match. Failed or cancelled checks and file differences replace the previous success message while keeping the last verified time. Unit tests and 15 Android emulator tests passed with simulated responses. Live Google Picker testing remains open for dev.19."
     },
     {
       "subject": "Current Android work",

@@ -685,6 +685,8 @@ Offline matching, workbook editing and PaddleOCR run locally. Chrome Lens sends 
 
 ## Workbook source details
 
+**In the local dev.19 build**, choose **Source details → Check source with Google Picker**. When the saved copy matches Drive, **Last attempt** and **Last verified** show the time of that check. If the check fails, you cancel it or the file differs, the status changes and **Last verified** keeps the previous successful time. Retry a failed or cancelled check. If the file changed, review the separate saved copy before editing.
+
 On a saved workbook card or in the viewer, tap **Source details** for the location, link status and account information when available. **Check source** tests access and compares file contents for linked picker imports. Opening a saved entry can also check its source while the local copy opens independently. A failed check could mean lost permission, a signed-out account or a moved file.
 
 For picker imports, **Re-link original file** lets you choose a byte-identical document if access is lost. Some providers supply only a label or temporary access. Removing the saved entry releases any document permission the app no longer needs. See [Google Drive file selection](#google-drive-file-selection) for older Drive links.
@@ -704,6 +706,6 @@ The standard edition has no registered marketplace plugins. PaddleOCR and Chrome
 
 **Saved copy · not open** means the workbook is available locally. Tap **Open saved copy** to use it. In the record form, check the provider, filename and row. For a new record with a web source, BCM uses the existing URL field when it is editable. Otherwise BCM links the editable title without adding a column. Check the title cell address beside the source before confirming. If you close the Google account chooser, the draft stays open so you can retry the review. In **Catalogue → Table**, tap the saved title and choose **Open Link**. If neither field is editable, the form warns that the link cannot be saved.
 
-**In the local dev.18 build**, open **Catalogue → Cards** and tap an underlined title. Check the website shown under **Source**. Choose **Open Link** to visit it or **Back** to stay in BCM. For links in a separate URL column, use **Table**.
+**In the local dev.19 build**, open **Catalogue → Cards** and tap an underlined title. Check the website shown under **Source**. Choose **Open Link** to visit it or **Back** to stay in BCM. For links in a separate URL column, use **Table**.
 
 After a confirmed update, look for **Up to date with Drive** or **Up to date with OneDrive**. BCM can show this immediately when the confirmed revision, linked file and account still match. Saving locally or receiving an incomplete confirmation leaves that status unconfirmed. If in doubt, use **Source details → Check source** before trying the update again.
