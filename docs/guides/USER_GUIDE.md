@@ -703,3 +703,7 @@ The standard edition has no registered marketplace plugins. PaddleOCR and Chrome
 ## Reviewing a cover before saving
 
 **Saved copy · not open** means the workbook is available locally. Tap **Open saved copy** to use it. In the record form, check the provider, filename and row. For a new record with a web source, BCM uses the existing URL field when it is editable. Otherwise BCM links the editable title without adding a column. Check the title cell address beside the source before confirming. If you close the Google account chooser, the draft stays open so you can retry the review. In **Catalogue → Table**, tap the saved title and choose **Open Link**. If neither field is editable, the form warns that the link cannot be saved.
+
+**In the local dev.18 build**, open **Catalogue → Cards** and tap an underlined title. Check the website shown under **Source**. Choose **Open Link** to visit it or **Back** to stay in BCM. For links in a separate URL column, use **Table**.
+
+After a confirmed update, look for **Up to date with Drive** or **Up to date with OneDrive**. BCM can show this immediately when the confirmed revision, linked file and account still match. Saving locally or receiving an incomplete confirmation leaves that status unconfirmed. If in doubt, use **Source details → Check source** before trying the update again.

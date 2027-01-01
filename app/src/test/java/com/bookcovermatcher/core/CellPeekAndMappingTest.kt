@@ -2,6 +2,9 @@
 
 package com.bookcovermatcher.core
 
+import com.bookcovermatcher.CatalogueRow
+import com.bookcovermatcher.CatalogueView
+import com.bookcovermatcher.CommentsSection
 import com.bookcovermatcher.WorkbookCommentsUi
 import com.bookcovermatcher.applySheetMapping
 import com.bookcovermatcher.closeCellPeek
@@ -9,6 +12,7 @@ import com.bookcovermatcher.selectProfileView
 import com.bookcovermatcher.core.catalog.CatalogField
 import com.bookcovermatcher.core.catalog.CatalogFixtures
 import com.bookcovermatcher.core.catalog.ColumnMappingProfile
+import com.bookcovermatcher.core.excel.comments.CatalogueField
 import com.bookcovermatcher.core.excel.comments.CatalogueRecord
 import com.bookcovermatcher.core.excel.comments.CellLink
 import com.bookcovermatcher.core.excel.comments.WorkbookCommentImages
@@ -34,6 +38,42 @@ class CellPeekAndMappingTest {
         .copy(displayValues = CatalogFixtures.catalogueRecord(7, title = "Alpha").values, links = links)
 
     private fun state() = WorkbookCommentsUi(open = true, sha256 = CatalogFixtures.SHA, catalog = CatalogFixtures.catalog())
+
+    @Test
+    fun `card titles preview the true source host and keep the exact cell and target`() {
+        val title = CatalogueField("ブック名", index = 0, column = 3)
+        val sheet = CatalogFixtures.table(fields = listOf(title, CatalogueField("作者", 1, 4)))
+        val link = CellLink("https://shop.example.org/item/42?ref=private#part", display = "other.example.org")
+        val record = CatalogueRecord(131, listOf("Title", "Author"), listOf("Shown title", "Author"),
+            mapOf(3 to link, 4 to CellLink("https://elsewhere.example.org/")))
+        val row = CatalogueRow(sheet, record, hasImage = true)
+        val field = requireNotNull(row.linkedTitle)
+        val cards = state().copy(section = CommentsSection.CATALOGUE, catalogueView = CatalogueView.CARDS)
+        val peek = cards.peekCell(sheet.sheetName, record, field).cellPeek!!
+        assertEquals("LIST!D132", peek.locationLabel)
+        assertEquals("Shown title", peek.value)
+        assertEquals("shop.example.org", peek.sourceHost)
+        assertEquals(link, peek.link)
+        assertTrue(peek.canOpenLink)
+        val grid = cards.copy(catalogueView = CatalogueView.TABLE).peekCell(sheet.sheetName, record, field)
+        assertNull(grid.cellPeek!!.sourceHost)
+        assertEquals(link, grid.cellPeek!!.link)
+    }
+
+    @Test
+    fun `cards ignore missing titles and links other than the title's own web source`() {
+        fun card(record: CatalogueRecord) = CatalogueRow(table, record, hasImage = false)
+        val valid = CellLink("https://shop.example.org/item")
+        val col = requireNotNull(table.titleField).column
+        assertNull(card(record(mapOf(col + 1 to valid))).linkedTitle)
+        assertNull(card(CatalogFixtures.catalogueRecord(2, title = " ").copy(links = mapOf(col to valid))).linkedTitle)
+        for (blocked in listOf(valid.copy(internal = true), CellLink("LIST!D2", internal = true),
+            CellLink("mailto:example@example.org"), CellLink("javascript:alert(1)"),
+            CellLink("https://user@shop.example.org/item"), CellLink("https://"))) {
+            assertNull(card(record(mapOf(col to blocked))).linkedTitle)
+        }
+        assertEquals(table.titleField, card(record(mapOf(col to valid))).linkedTitle)
+    }
 
     @Test
     fun `the dialog carries the cell's own value, column and location`() {

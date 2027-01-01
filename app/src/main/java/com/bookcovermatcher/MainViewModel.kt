@@ -86,6 +86,7 @@ import com.bookcovermatcher.data.launchWorkbook
 import com.bookcovermatcher.data.matchesCopy
 import com.bookcovermatcher.data.sourceLabel
 import com.bookcovermatcher.data.canUpdateCloud
+import com.bookcovermatcher.data.verifiedRecordObservation
 import com.bookcovermatcher.data.DocumentRecordSync
 import com.bookcovermatcher.data.StagedWorkbook
 import com.bookcovermatcher.data.WorkbookFiles
@@ -718,7 +719,8 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
             comments.showSection(CommentsSection.CATALOGUE)
             comments.setCatalogueQuery(query)
         }
-        refreshSavedWorkbooks()
+        // Scan next may close the preview and invalidate old checks during installation.
+        refreshSavedWorkbooks(verifiedRecord = entry)
         val where = when (entry.origin) {
             WorkbookOrigin.GOOGLE_DRIVE -> "Google Drive"
             WorkbookOrigin.ONEDRIVE -> "OneDrive"
@@ -1190,11 +1192,28 @@ class MainViewModel internal constructor(app: Application, startBackgroundServic
         }
     }
 
-    fun refreshSavedWorkbooks() {
+    fun refreshSavedWorkbooks() = refreshSavedWorkbooks(verifiedRecord = null)
+
+    private fun refreshSavedWorkbooks(verifiedRecord: SavedWorkbook?) {
+        val epoch = sourceEpoch
+        val session = if (verifiedRecord?.origin == WorkbookOrigin.ONEDRIVE) BrowserAuthSessions.microsoft else null
+        val generation = session?.generation
         viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) { library.list() }
             val sizes = withContext(Dispatchers.IO) { library.bytes() to savedCacheBytes() }
-            _ui.update { it.copy(savedWorkbooks = list, libraryBytes = sizes.first, cacheBytes = sizes.second) }
+            val list = withContext(Dispatchers.IO) { library.list() }
+            // Never revive a receipt after a sign-out, re-link or newer source check.
+            val record = verifiedRecord?.takeIf {
+                epoch == sourceEpoch && generation == session?.generation && it.id !in sourceJobs
+            }
+            val observation = record?.verifiedRecordObservation(
+                list.firstOrNull { it.id == record.id },
+                session?.takeIf { it.state.value is AuthState.SignedIn }?.account?.key,
+            )
+            _ui.update { state ->
+                val checks = if (record != null && observation != null && record.id !in state.sourceChecks)
+                    state.sourceChecks + (record.id to observation) else state.sourceChecks
+                state.copy(savedWorkbooks = list, libraryBytes = sizes.first, cacheBytes = sizes.second, sourceChecks = checks)
+            }
         }
     }
 

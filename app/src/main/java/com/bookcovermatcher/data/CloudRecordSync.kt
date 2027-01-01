@@ -23,6 +23,26 @@ internal fun SavedWorkbook.canUpdateCloud(): Boolean {
     }
 }
 
+/**
+ * Only for the successful record callback. The writer verified the remote bytes and the sync
+ * installed that revision. A later import or an ordinary source check is not a write receipt.
+ */
+internal fun SavedWorkbook.verifiedRecordObservation(
+    current: SavedWorkbook?, signedInMicrosoftKey: String?,
+): SourceObservation? {
+    val receipt = remote ?: return null
+    val checked = receipt.checkedAt ?: return null
+    if (!canUpdateCloud() || checked <= 0L || receipt.syncedAt != checked || receipt.sizeBytes != sizeBytes) return null
+    if (current == null || current.launchKey() != launchKey() || current.remote != receipt ||
+        current.sha256 != sha256 || current.sizeBytes != sizeBytes) return null
+    val provider = when (origin) {
+        WorkbookOrigin.GOOGLE_DRIVE -> "Drive"
+        WorkbookOrigin.ONEDRIVE -> if (signedInMicrosoftKey == receipt.accountKey) "OneDrive" else return null
+        WorkbookOrigin.LOCAL -> return null
+    }
+    return SourceObservation("Up to date with $provider", checked, verified = true)
+}
+
 internal typealias UploadRecord = suspend (SavedWorkbook, SavedWorkbook, File, AccessToken, () -> Boolean) -> CloudRecordResult
 
 /** The provider might already have committed. The form must require reopening before another update. */

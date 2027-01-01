@@ -12,3 +12,4 @@ Only the repository update instructions are included here. The original workstat
 | 6 | `v3.0.0-dev.15/01-release.md` | 3.0.0-dev.15 | 2999915 | prompt | archived | 2026-12-31 | Release · Release request excerpt · `fb1b8550b7828e6b575b4c79fe5a4a5fcd4ffff0faf0cd370a1acfdc0f5b900a` |
 | 7 | `v3.0.0-dev.16/01-release.md` | 3.0.0-dev.16 | 2999916 | prompt | archived | 2027-01-01 | Release · Release request excerpt · `f32c8f45abd4a1d987a54107fa26ae7b225ccde1b9d67a97eb2cdb582dc915c2` |
 | 8 | `v3.0.0-dev.17/01-release.md` | 3.0.0-dev.17 | 2999917 | prompt | archived | 2027-01-01 | Release · Release request excerpt · `dd3afef45af90fc7ad1dfe4d50baa148072df5895141b411d77c145e6432b833` |
+| 9 | `v3.0.0-dev.18/01-development.md` | 3.0.0-dev.18 | 2999918 | prompt | archived | 2027-01-01 | Development · Development request excerpt · `d18d68b7a7a0112d7b3b6823dd4b8e2e69220115602a6cbd36a439d5fc7a1c9f` |

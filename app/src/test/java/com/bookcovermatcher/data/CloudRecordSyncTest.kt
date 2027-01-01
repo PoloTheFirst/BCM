@@ -179,6 +179,49 @@ class CloudRecordSyncTest {
         }
     }
 
+    private suspend fun verifiedRecord(origin: WorkbookOrigin): SavedWorkbook {
+        val source = original(origin)
+        return CloudRecordSync(library) { _, candidate, _, _, _ ->
+            CloudRecordResult.Written(source.remote!!.copy(
+                eTag = "fresh", sizeBytes = candidate.sizeBytes, syncedAt = 1200L, checkedAt = 1200L,
+            ))
+        }.update(source, revised, token) { true }
+    }
+
+    @Test fun verifiedRecordUsesProviderReceiptWithoutAnotherCheck() = runBlocking {
+        val drive = verifiedRecord(WorkbookOrigin.GOOGLE_DRIVE)
+        assertEquals(SourceObservation("Up to date with Drive", 1200L, verified = true),
+            drive.verifiedRecordObservation(library.byId(drive.id), null))
+        val oneDrive = verifiedRecord(WorkbookOrigin.ONEDRIVE)
+        assertEquals(SourceObservation("Up to date with OneDrive", 1200L, verified = true),
+            oneDrive.verifiedRecordObservation(library.byId(oneDrive.id), "microsoft:account"))
+        assertNull(oneDrive.verifiedRecordObservation(oneDrive, null))
+        assertNull(oneDrive.verifiedRecordObservation(oneDrive, "microsoft:other"))
+    }
+
+    @Test fun verifiedRecordCannotDescribeAReplacedOrRelinkedWorkbook() = runBlocking {
+        val saved = verifiedRecord(WorkbookOrigin.GOOGLE_DRIVE)
+        val receipt = requireNotNull(saved.remote)
+        assertNull(saved.verifiedRecordObservation(null, null))
+        assertNull(saved.verifiedRecordObservation(saved.copy(id = "other"), null))
+        assertNull(saved.verifiedRecordObservation(saved.copy(sha256 = "different"), null))
+        assertNull(saved.verifiedRecordObservation(saved.copy(remote = receipt.copy(itemId = "other")), null))
+        assertNull(saved.verifiedRecordObservation(saved.copy(remote = receipt.copy(eTag = "newer")), null))
+    }
+
+    @Test fun localCopiesAndIncompleteReceiptsNeverShowACloudWrite() = runBlocking {
+        val saved = verifiedRecord(WorkbookOrigin.GOOGLE_DRIVE)
+        val receipt = requireNotNull(saved.remote)
+        for (entry in listOf(
+            saved.copy(origin = WorkbookOrigin.LOCAL, remote = null),
+            saved.copy(remote = receipt.copy(accountKey = "google:legacy")),
+            saved.copy(remote = receipt.copy(checkedAt = null)),
+            saved.copy(remote = receipt.copy(syncedAt = null)),
+            saved.copy(remote = receipt.copy(checkedAt = 1300L)),
+            saved.copy(remote = receipt.copy(sizeBytes = saved.sizeBytes + 1)),
+        )) assertNull(entry.verifiedRecordObservation(entry, null))
+    }
+
     @Test fun rejectChangedBindingRevocationProviderErrorsAndMismatchedReceipts() = runBlocking {
         val entry = original(WorkbookOrigin.GOOGLE_DRIVE)
         var sent = 0
