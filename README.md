@@ -10,15 +10,13 @@
   <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/platform.svg"><source media="(prefers-color-scheme: light)" srcset="docs/badges/platform.svg"><img src="https://img.shields.io/badge/Android-fff1dc?style=flat&amp;labelColor=80435c" alt="Android"></picture></a>
 </p>
 
-<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17"><strong>Preview v3.0.0-dev.17</strong></a> · Stable 3.0.0 is unreleased · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
+<p align="center"><a href="https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0"><strong>Latest v2.7.0</strong></a> · <a href="https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.20"><strong>Preview v3.0.0-dev.20</strong></a> · Stable 3.0.0 is unreleased · <a href="#quick-start">Quick start</a> · <a href="docs/README.md">Guides</a></p>
 
 <p align="center">Pronounce BCM <strong>/ˈbek.əm/</strong>, like Beckham in British English.</p>
 
 ## Features
 
 ### Try the development build
-
-**Local development v3.0.0-dev.20 (unreleased).** Check the folder in **Saved** to tell same-named OneDrive workbooks apart. [Local changes](CHANGELOG.md)
 
 Open **Google Drive → Google Picker**, select one Excel workbook and tap **Insert**. For OneDrive, choose **OneDrive**. **Choose file** opens Android Files. Check the source above the workbook name in **Saved**, especially if two copies share a name. A pin adds a shortcut. To open a workbook automatically, open the correct copy on Home and enable **Open on launch**. [Check the Drive link and try a record without saving](docs/guides/USER_GUIDE.md#update-a-linked-catalogue).
 
@@ -75,7 +73,7 @@ The Google Play edition has a separate distribution policy. Check the package be
 
 BCM uses a white tile in light mode and dark plum in dark mode. Look for one rose glint on the right page. BCM Plus adds gilt edges, a gold ribbon and a second star.
 
-[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.17](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17)
+[Stable v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [BCM and BCM Plus preview v3.0.0-dev.20](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.20)
 
 The two editions use the same Android app ID. Back up your data before switching. A v3 preview may have a higher version code than the stable APK.
 
@@ -100,7 +98,7 @@ If Android rejects an update, keep the installed app and its data. Check the sig
 
 ### Development prereleases
 
-**v3.0.0-dev.17** shows which Excel title cell will open the selected source. If you close the Google account chooser during an update, the draft stays available for another review. [Preview notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17).
+**v3.0.0-dev.20** lets you check linked titles in Cards, compare Drive verification times and distinguish OneDrive copies by folder. [Preview notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.20).
 
 **v3.0.0-dev.14** links each APK to its own annotated source tag. In BCM Plus, pick a cover in All or Images to review its source and suggested title. Check Google’s saved SafeSearch choice inside Lens. [Preview notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.14).
 

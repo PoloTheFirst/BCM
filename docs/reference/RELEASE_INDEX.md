@@ -12,6 +12,7 @@ The original code is the Android version code recorded in the tagged build. The 
 
 | Release | Published | Original code | Calculated rebuild code | Editions |
 | --- | --- | ---: | ---: | --- |
+| [v3.0.0-dev.20](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.20) | 2027-01-01 | 2999920 | 2999920 | BCM Plus, BCM |
 | [v3.0.0-dev.17](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17) | 2027-01-01 | 2999917 | 2999917 | BCM Plus, BCM |
 | [v3.0.0-dev.16](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.16) | 2027-01-01 | 2999916 | 2999916 | BCM Plus, BCM |
 | [v3.0.0-dev.15](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.15) | 2026-12-30 | 2999915 | 2999915 | BCM Plus, BCM |
@@ -55,6 +56,10 @@ The original code is the Android version code recorded in the tagged build. The 
 | [v2.0.0-dev.1](https://github.com/PoloTheFirst/BCM/releases/tag/v2.0.0-dev.1) | 2026-10-03 | 2 | 1999901 | BCM |
 | [v1.1.0](https://github.com/PoloTheFirst/BCM/releases/tag/v1.1.0) | 2026-10-03 | 2 | 1010000 | BCM |
 | [v1.0.0](https://github.com/PoloTheFirst/BCM/releases/tag/v1.0.0) | 2026-10-02 | 2 | 1000000 | BCM |
+
+### Verify the dev.20 downloads
+
+Download the chosen APK and `SHA256SUMS` from the [shared preview](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.20). Check the file with `sha256sum --check --ignore-missing SHA256SUMS`. The [Standard tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.20) holds the release notes. The [Plus source tag](https://github.com/PoloTheFirst/BCM/tree/v3.0.0-dev.20-plus) identifies the other build. Its commit must match the link in the Standard notes.
 
 ### Verify the dev.17 downloads
 

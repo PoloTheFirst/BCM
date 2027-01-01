@@ -240,6 +240,7 @@ Find a document by path. The [catalog](_meta/catalog.json) records its exact siz
 | [docs/prompts/v3.0.0-dev.19/01-development.md](prompts/v3.0.0-dev.19/01-development.md) | 3.0.0-dev.19 | governance | prompt |
 | [docs/prompts/v3.0.0-dev.19/INDEX.md](prompts/v3.0.0-dev.19/INDEX.md) | current-source | governance | guide |
 | [docs/prompts/v3.0.0-dev.20/01-development.md](prompts/v3.0.0-dev.20/01-development.md) | 3.0.0-dev.20 | governance | prompt |
+| [docs/prompts/v3.0.0-dev.20/02-release.md](prompts/v3.0.0-dev.20/02-release.md) | 3.0.0-dev.20 | governance | prompt |
 | [docs/prompts/v3.0.0-dev.20/INDEX.md](prompts/v3.0.0-dev.20/INDEX.md) | current-source | governance | guide |
 | [docs/reference/ARCHITECTURE.md](reference/ARCHITECTURE.md) | current-source | reference | guide |
 | [docs/reference/ARCHIVE_REBUILDS.md](reference/ARCHIVE_REBUILDS.md) | current-source | reference | guide |

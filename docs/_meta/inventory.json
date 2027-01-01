@@ -1719,8 +1719,8 @@
       "category": "governance",
       "kind": "guide",
       "frozen": false,
-      "sha256": "a5a19a74a147c98b458cda242a766b85c603969e913ca6a71d0305ab2e60a471",
-      "bytes": 2548,
+      "sha256": "c7c716ae9d1d480c308828432916fb5504511ce5b500d9ae193e6e577ed1925c",
+      "bytes": 2769,
       "note": "Index of verified governance instructions."
     },
     {
@@ -2014,8 +2014,8 @@
       "category": "governance",
       "kind": "guide",
       "frozen": false,
-      "sha256": "b5da7444f719642e1ba60ea676c1f35b8ec6ba7a29888bb7efc3f240baea91f0",
-      "bytes": 351,
+      "sha256": "e88f3335c043d7a2172593768dc072952dd93363b6b4106d8d5b1c2d5ff8e8e7",
+      "bytes": 570,
       "note": "Version prompt index."
     },
     {
@@ -2028,6 +2028,17 @@
       "sha256": "ee2a54b9c9ac3321ab9d05a3c38fd604264740161b3a256edb7511f88d483778",
       "bytes": 1667,
       "note": "Exact local unreleased dev.19 changelog for this edition."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.20/02-release.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.20/02-release.md",
+      "version": "3.0.0-dev.20",
+      "category": "governance",
+      "kind": "prompt",
+      "frozen": true,
+      "sha256": "a60783601d77fc5621607a189188d803edea61b1fde41deecb7fdd540aab929a",
+      "bytes": 47,
+      "note": "Installation and publication request for the development preview."
     }
   ],
   "moves": [

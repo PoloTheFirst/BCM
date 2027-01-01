@@ -6,7 +6,7 @@
 
 ## v2.7.0
 
-The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.17](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.17) previews the unreleased 3.0.0 series. BCM and BCM Plus share one Android app ID. Choose one edition.
+The stable BCM release adds workbook sources and optional Lens OCR. [v3.0.0-dev.20](https://github.com/PoloTheFirst/BCM/releases/tag/v3.0.0-dev.20) previews the unreleased 3.0.0 series. BCM and BCM Plus share one Android app ID. Choose one edition.
 
 [Release notes and downloads](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Tagged files](https://github.com/PoloTheFirst/BCM/tree/v2.7.0) · [Commit `c4ee32e4`](https://github.com/PoloTheFirst/BCM/commit/c4ee32e4b88197b985a2225fad85ffa70c3f16ee)
 
@@ -40,13 +40,13 @@ Facts reviewed: 2027-01-01 (Asia/Hong_Kong).
 
 ### Working version
 
-Android 3.0.0-dev.20 (2999920) is local and unreleased. Saved copies retain a usable OneDrive parent folder name on import and recheck. Unit tests and 20 Android emulator tests passed with simulated responses. Live provider checks remain open for dev.20.
+Android 3.0.0-dev.20 (2999920) is a development preview. Stable 3.0.0 is unreleased. Saved copies retain a usable OneDrive parent folder name on import and recheck. Unit tests and 20 Android emulator tests passed with simulated responses. Live provider checks remain open for dev.20.
 
 ### Current Android work
 
 Three workspace layouts, four-edge capture and crop review, optional OCR, author artwork and offline badges. Add or edit an Excel row, review changes and update a linked workbook through Google Picker, personal OneDrive or a writable Android Files document. Choose file and Open Android Files share one document-linking flow. Google Picker uses per-file access. Picker omits optional filters and validates one Excel workbook on return. Excel import accepts prefixed sheet elements. OneDrive checks the workbook before and after a single conditional upload. AppAuth handles OneDrive only. Excel Tables can include up to eight existing rows and 32 plain cells after review and approval, then grow to the first empty row without moving cells. Home can reopen a chosen saved workbook on launch. The form can show unfilled fields. Review checks the proposed changes in memory before any provider authorization for the update. The chooser and review identify saved copies by date and size. If a write cannot be confirmed, BCM tries to keep an independent local copy and blocks resubmission from that draft. Store IDs and ISBNs stay separate. After adding a row, choose whether to view it, pick another image or start the camera. The next cover stays on the verified worksheet during the session. The live provider checks remain separate from the offline tests. Saved copies are labelled until opened. A restored launcher task can reopen the selected workbook. BCM Plus can check the selected public product page when a Lens title is missing. For new records without an editable URL field, both editions save the source as an Excel hyperlink on the editable title.
 
-### Published dev.17 preview
+### Verified dev.17 downloads
 
 The shared release contains both APKs. The bundled receipt identifies this edition’s source tag, commit and download hash. Stable Latest remains v2.7.0.
 
