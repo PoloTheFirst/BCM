@@ -44,7 +44,8 @@ internal object LensCaption {
         if (text.contains("Yahoo!", true) && host != "yahoo.co.jp" && !host.endsWith(".yahoo.co.jp")) return ""
         val booth = boothHost.matches(uri.host.lowercase())
         val zineListing = (host == "minne.com" && minneItem.matches(uri.rawPath)) ||
-            (host in setOf("creema.jp", "tw.creema.net") && creemaItem.matches(uri.rawPath))
+            (host in setOf("creema.jp", "tw.creema.net") && creemaItem.matches(uri.rawPath)) ||
+            LensProductTitle.baseSeller(uri) != null
         if (zineListing && text.startsWith("同人誌") && '「' in text) {
             text = quotedZine.matchEntire(text)?.groupValues?.get(1)?.trim() ?: return ""
         } else if (text.endsWith(" - BOOTH", ignoreCase = true) || (booth && text.startsWith("同人誌"))) {

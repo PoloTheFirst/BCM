@@ -5,6 +5,7 @@ import com.bookcovermatcher.core.online.HtmlText
 import com.bookcovermatcher.core.online.reverse.SourceLink
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -18,10 +19,21 @@ internal object LensProductTitle {
     private val mercari = Regex("/item/(m[0-9]{8,15})/?")
     private val amazon = Regex("/(?:-/[a-z]{2}/)?(?:[^/]+/)?(?:dp|gp/product)/([A-Z0-9]{10})(?:/ref=[^/]*)?/?")
 
-    // Only the ID survives. Drop affiliate tags, query strings, shop subdomains and localized slugs.
+    private val baseHost = Regex("""(?!www\.|xn--)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.thebase\.in""")
+    private val baseItem = Regex("/items/[1-9][0-9]{0,15}")
+
+    /** A BASE item belongs to its seller. Never merge the same number across two shops. */
+    internal fun baseSeller(uri: URI): String? {
+        val host = uri.host?.lowercase() ?: return null
+        if (uri.scheme != "https" || uri.rawAuthority.lowercase() != host || !baseItem.matches(uri.rawPath)) return null
+        return baseHost.matchEntire(host)?.groupValues?.get(1)
+    }
+
+    // Rebuild provider routes. Drop affiliate tags, query strings and localized slugs.
     internal fun listing(raw: String): String? {
         val uri = SourceLink.parse(raw) ?: return null
         val host = uri.host.lowercase()
+        baseSeller(uri)?.let { seller -> return "https://$seller.thebase.in/items/${uri.rawPath.substringAfterLast('/')}" }
         fun item(pattern: Regex, prefix: String, suffix: String = "") =
             pattern.matchEntire(uri.rawPath)?.groupValues?.get(1)?.let { "https://$prefix$it$suffix" }
         return when (host) {
@@ -91,6 +103,8 @@ internal object LensProductTitle {
 
     /** Require the page's declared identity. Ignore scripts, comments, recommendations and navigation. */
     private fun parse(target: String, html: String): String {
+        val seller = baseSeller(URI(target))
+        var siteName: String? = null
         var verified = false
         var pos = 0
         var title: String? = null
@@ -114,16 +128,23 @@ internal object LensProductTitle {
             val attrs = attributes.findAll(html.substring(start, end)).associate {
                 it.groupValues[1].lowercase() to HtmlText.unescape(it.groupValues.drop(2).firstOrNull(String::isNotEmpty).orEmpty())
             }
-            val name = if (tag == "link") attrs["rel"] else attrs["property"] ?: attrs["name"]
+            val name = (if (tag == "link") attrs["rel"] else attrs["property"] ?: attrs["name"])?.lowercase()
             val value = attrs[if (tag == "link") "href" else "content"] ?: continue
-            when (name?.lowercase()) {
+            when (name) {
                 "og:url", "canonical" -> {
-                    if (listing(value) != target) return ""
+                    if (seller != null) {
+                        if ((name == "canonical") != (tag == "link") || value != target) return ""
+                    } else if (listing(value) != target) return ""
                     verified = true
                 }
                 "og:title" -> {
+                    if (seller != null && tag != "meta") return ""
                     if (title != null && title != value) return ""
                     title = value
+                }
+                "og:site_name" -> if (seller != null && tag == "meta") {
+                    if (siteName != null && siteName != value) return ""
+                    siteName = value
                 }
             }
         }
@@ -133,6 +154,15 @@ internal object LensProductTitle {
             val text = title ?: documentTitle ?: return ""
             text.removePrefix("Amazon.co.jp: ").substringBefore(" | ").substringBefore(" eBook : ")
                 .removeSuffix(" (Japanese Edition)")
+        } else if (seller != null) {
+            // BASE appends its store attribution to the OG title. Only remove the
+            // declared shop's suffix once the seller and item URL both match.
+            val text = title ?: return ""
+            val shop = siteName ?: seller
+            if (shop.length !in 1..80 || shop.any { it in "|｜<>" || it.isISOControl() }) return ""
+            val cleaned = text.removeSuffix(" | $shop powered by BASE")
+            if (cleaned.contains("powered by BASE", ignoreCase = true)) return ""
+            cleaned
         } else title ?: return ""
         if (errorTitle.containsMatchIn(raw)) return ""
         return LensCaption.title(raw, target)

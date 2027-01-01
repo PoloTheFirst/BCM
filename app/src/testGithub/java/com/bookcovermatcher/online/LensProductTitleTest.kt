@@ -76,6 +76,61 @@ class LensProductTitleTest {
         }
     }
 
+    private val base = "https://puikko.thebase.in/items/99506300"
+
+    @Test fun selectedBaseListingRecoversItsVerifiedPublicOgTitle() {
+        // Relevant public head tags from the captionless Images result, without scripts or page body.
+        val html = """
+            <head><title>Do not use the document title</title>
+            <meta property="og:title" content="同人誌　「ゆるっと一人旅12　　台湾 2025.2」 | puikko powered by BASE" />
+            <meta property="og:url" content="$base" />
+            <meta property="og:site_name" content="puikko" /></head>
+        """.trimIndent()
+        assertTrue(LensProductTitle.supports(base))
+        assertEquals("ゆるっと一人旅12 台湾 2025.2", resolve("$base?ref=photo#selection", base, html))
+        val seller = "https://sample-shop.thebase.in/items/99"
+        val canonical = """<link rel="canonical" href="$seller"><meta property="og:title" content="海 &amp; 空">"""
+        assertEquals("海 & 空", resolve(seller, seller, canonical))
+        assertEquals(base, LensPage.cardProduct(listOf(base, "$base?ref=photo"))?.url)
+        assertNull(LensPage.cardProduct(listOf(base, base.replace("puikko", "other"))))
+    }
+
+    @Test fun baseRejectsOtherSellersIdsAmbiguousMetadataOrUnexpectedTransfers() {
+        val identity = """<meta property="og:url" content="$base">"""
+        val title = """<meta property="og:title" content="夏の記録 | puikko powered by BASE">"""
+        val otherSeller = base.replace("puikko", "another")
+        for (html in listOf(
+            title, identity, "$identity<title>Wrong title</title>",
+            title + identity.replace(base, otherSeller), title + identity.replace("99506300", "99506301"),
+            title + identity.replace(base, "$base?other=1"), title + identity.replace(base, "$base#other"),
+            "$title$identity<link rel='canonical' href='$otherSeller'>",
+            "$title$identity<meta property='og:title' content='Other item'>",
+            "$title$identity<meta property='og:site_name' content='Not this seller'>",
+            "$identity</head><body>$title", "<script>$identity</script>$title",
+            identity + title.replace("夏の記録", "同人誌「=SUM(A1)」"),
+            identity + title.replace("夏の記録", "同人誌「途中…」"),
+        )) assertEquals("", resolve(base, base, html))
+        for (status in listOf(301, 302, 303, 307, 308, 403, 429))
+            assertEquals("", resolve(base, base, identity + title, status))
+        assertEquals("", resolve(base, base, identity + title, mime = "image/jpeg"))
+    }
+
+    @Test fun baseLookupNeverRequestsLookalikeHostsCredentialsOrNonItemRoutes() {
+        for (url in listOf(
+            "http://puikko.thebase.in/items/42", "https://thebase.in/items/42", "https://www.thebase.in/items/42",
+            "https://a.b.thebase.in/items/42", "https://puikko.thebase.in.example.org/items/42",
+            "https://puikko-thebase.in/items/42", "https://xn--fake.thebase.in/items/42",
+            "https://invalid@puikko.thebase.in/items/42", "https://puikko.thebase.in:444/items/42",
+            "https://puikko.thebase.in/categories/42", "https://puikko.thebase.in/items/0",
+            "https://puikko.thebase.in/items/042", "https://puikko.thebase.in/items/%34%32",
+            "https://puikko.thebase.in/items/12345678901234567", "https://puikko.thebase.in/items/42/more",
+            "https://puikko.thebase.in/items/42/../43", "https://puikko.thebase.in/?url=$base",
+        )) {
+            assertFalse(url, LensProductTitle.supports(url))
+            assertEquals("", LensProductTitle.resolve(url) { error("Unexpected BASE request") })
+        }
+    }
+
     @Test fun verifiesBoothAndAmazonWithoutInferringTitlesFromSlugs() {
         val booth = "https://booth.pm/ja/items/5678760"
         val shop = "https://puikko.booth.pm/items/5678760"

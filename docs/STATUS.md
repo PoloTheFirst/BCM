@@ -40,7 +40,7 @@ Facts reviewed: 2027-01-01 (Asia/Hong_Kong).
 
 ### Working version
 
-Android 3.0.0-dev.20 (2999920) is local and unreleased. Saved copies retain a usable OneDrive parent folder name on import and recheck. BCM Plus can offer one source when multiple links on a Lens card identify the same listing. Unit tests and 36 Android emulator tests passed with simulated responses. Live provider checks remain open for dev.20.
+Android 3.0.0-dev.20 (2999920) is local and unreleased. Saved copies retain a usable OneDrive parent folder name on import and recheck. BCM Plus can offer one source when multiple links on a Lens card identify the same listing. BASE links can supply a missing title after the seller and item match. Unit tests and 37 Android emulator tests passed with simulated responses. Live provider checks remain open for dev.20.
 
 ### Current Android work
 

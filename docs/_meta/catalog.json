@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fingerprint": "79ced9d98a22752565f2656a79e1bb231a8c0446c248bf103cd632268fba53ac",
+  "fingerprint": "bc2d5ee1c1ffd120f4307c17d2943654fa25111f70e4234693561a0e17b0470d",
   "files": [
     {
       "path": ".agent/rules/atelier-standards.md",
@@ -541,8 +541,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 1714,
-      "sha256": "42cb957339426c0845c1d532b6a7ea3cb4d525ed72edc2a7fe242eec547b674d",
+      "bytes": 1899,
+      "sha256": "243f58d9bd05b9f11c9fd45b6755a7a1bef0e5a2c4b4f11d7929beeeac07489c",
       "version": "current-source",
       "category": "policy-and-release",
       "kind": "guide",
@@ -582,8 +582,8 @@
     },
     {
       "path": "docs/_meta/status.json",
-      "bytes": 29831,
-      "sha256": "379b4798e3aa45788d04ed316c880cbb38109755b5e5d632aca92a2bd2b95e3f",
+      "bytes": 29902,
+      "sha256": "ec7eb165b2ad6ab72b504366dfacd5cda8424b3927e6ad6773987fb73be6a9b7",
       "version": "current-source",
       "category": "governance",
       "kind": "guide",
@@ -676,8 +676,8 @@
     },
     {
       "path": "docs/guides/USER_GUIDE.md",
-      "bytes": 70035,
-      "sha256": "aa3d0c0f2a2b2115294bb753b25cddb30f6130bd0fb25b70d09db5988506b269",
+      "bytes": 70222,
+      "sha256": "f7939db15e130a98dd8c26a3d22888e5d77ca331495a10fe03dabea7f10b16f0",
       "version": "current-source",
       "category": "reference",
       "kind": "guide",

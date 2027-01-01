@@ -9,7 +9,7 @@ Local Android development build · UNRELEASED
 
 ### Added
 
-- None.
+- If a selected BASE item on a shop’s `thebase.in` page has no caption, BCM Plus can suggest a title from the listing. It checks that the seller and item match and leaves the field editable.
 
 ### Changed
 
@@ -25,8 +25,8 @@ Local Android development build · UNRELEASED
 
 ### Tests
 
-- Android unit tests · 1,662 passed, 17 skipped. Python tools · 36 passed. Native OCR · 71 passed, 3 ignored.
-- Android 16 emulator · 36 passed with simulated responses.
+- Android unit tests · 1,665 passed, 17 skipped. Python tools · 36 passed. Native OCR · 71 passed, 3 ignored.
+- Android 16 emulator · 37 passed with simulated responses.
 
 ### Verified
 

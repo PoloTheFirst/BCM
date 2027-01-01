@@ -90,6 +90,9 @@ class LensJourneyDeviceTest {
         journey(selected = true, caption = "Different cover title")
 
     private val zine = "https://minne.com/items/39918102"
+    private val baseItem = "https://fixture.thebase.in/items/42"
+    @Test fun captionlessBaseListingOpensReviewOnlyForTheSelectedSeller() =
+        journey(selected = true, reopen = true, page = baseItem, caption = "Image")
     @Test fun missingCardTitleChecksOnlySelectedListingAndOpensDriveReview() =
         journey(selected = true, reopen = true, page = zine, caption = "Image")
     @Test fun missingShopMetadataKeepsOriginalLinkAndEditableDraft() =
@@ -175,7 +178,8 @@ class LensJourneyDeviceTest {
                                     },
                                     productTitle = { link ->
                                         queries.add(Triple("listing", link, 1))
-                                        if (selected) "ゆるっと一人旅8 台湾 2024.4" else ""
+                                        if (selected && link == baseItem) "夏の記録"
+                                        else if (selected) "ゆるっと一人旅8 台湾 2024.4" else ""
                                     },
                                     browser = { _, pick, _, close ->
                                         LensResultControls(matches, checked = true, error = false,
@@ -204,9 +208,10 @@ class LensJourneyDeviceTest {
                         assertEquals(SearchResultsTab.ONLINE, ui.value.searchTab)
                         assertEquals(page, online.ui.value.reverse.candidates.single().sourceUrl)
                         val expected = mapOf(4 to url, 7 to id)
-                        if (page == zine) {
-                            assertEquals(listOf(Triple("listing", zine, 1)), queries.toList())
-                            val values = if (selected) mapOf(0 to "ゆるっと一人旅8 台湾 2024.4", 4 to zine) else mapOf(4 to zine)
+                        if (page == zine || page == baseItem) {
+                            assertEquals(listOf(Triple("listing", page, 1)), queries.toList())
+                            val title = if (page == baseItem) "夏の記録" else "ゆるっと一人旅8 台湾 2024.4"
+                            val values = if (selected) mapOf(0 to title, 4 to page) else mapOf(4 to page)
                             assertEquals(values, form.values)
                             assertEquals(values[0].orEmpty(), online.ui.value.reverse.candidates.single().title)
                         } else if (page == marketPage) {
