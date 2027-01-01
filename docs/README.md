@@ -2,7 +2,7 @@
 
 <p align="center"><a href="../README.md">Home</a> · <a href="STATUS.md">Release guide</a> · <a href="VERSIONS.md">Versions</a> · <a href="FILE_INDEX.md">Files</a></p>
 
-[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.20](../README.md)
+[GitHub Latest · v2.7.0](https://github.com/PoloTheFirst/BCM/releases/tag/v2.7.0) · [Source 3.0.0-dev.21](../README.md)
 
 ## Start here
 
@@ -74,6 +74,7 @@
 - [docs/prompts/v3.0.0-dev.18/INDEX.md](prompts/v3.0.0-dev.18/INDEX.md)
 - [docs/prompts/v3.0.0-dev.19/INDEX.md](prompts/v3.0.0-dev.19/INDEX.md)
 - [docs/prompts/v3.0.0-dev.20/INDEX.md](prompts/v3.0.0-dev.20/INDEX.md)
+- [docs/prompts/v3.0.0-dev.21/INDEX.md](prompts/v3.0.0-dev.21/INDEX.md)
 
 </details>
 

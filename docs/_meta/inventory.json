@@ -1719,8 +1719,8 @@
       "category": "governance",
       "kind": "guide",
       "frozen": false,
-      "sha256": "c7c716ae9d1d480c308828432916fb5504511ce5b500d9ae193e6e577ed1925c",
-      "bytes": 2769,
+      "sha256": "cd52ff8f3e596bb27db947f6e95c7e280dab38e9b742ceef55cc42f17601ccfa",
+      "bytes": 3197,
       "note": "Index of verified governance instructions."
     },
     {
@@ -2039,6 +2039,50 @@
       "sha256": "a60783601d77fc5621607a189188d803edea61b1fde41deecb7fdd540aab929a",
       "bytes": 47,
       "note": "Installation and publication request for the development preview."
+    },
+    {
+      "path": "docs/history/v3.0.0-dev.20/CHANGELOG.md",
+      "originalPath": "docs/history/v3.0.0-dev.20/CHANGELOG.md",
+      "version": "3.0.0-dev.20",
+      "category": "release",
+      "kind": "report",
+      "frozen": true,
+      "sha256": "6544925582841971af7d0db419835ae385084bb59614168f861673075e8ee712",
+      "bytes": 2922,
+      "note": "Exact dev.20 changelog for this edition."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.21/01-development.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.21/01-development.md",
+      "version": "3.0.0-dev.21",
+      "category": "governance",
+      "kind": "prompt",
+      "frozen": true,
+      "sha256": "995410de1b7ad4c3c6e2db366c6717571c89f59792f9eb98359423ce3f176f93",
+      "bytes": 19,
+      "note": "Development request excerpt."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.21/02-release.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.21/02-release.md",
+      "version": "3.0.0-dev.21",
+      "category": "governance",
+      "kind": "prompt",
+      "frozen": true,
+      "sha256": "5357d16be5c986b9b89d1db2cdc5646be09742fd6b23cca0bfde84e77d0e6489",
+      "bytes": 58,
+      "note": "Publication request excerpt for the development preview."
+    },
+    {
+      "path": "docs/prompts/v3.0.0-dev.21/INDEX.md",
+      "originalPath": "docs/prompts/v3.0.0-dev.21/INDEX.md",
+      "version": "current-source",
+      "category": "governance",
+      "kind": "guide",
+      "frozen": false,
+      "sha256": "aa9f166673a5499967c2c4c5f76e5909240870952340a78957f93380209cc8f1",
+      "bytes": 561,
+      "note": "Version prompt index."
     }
   ],
   "moves": [

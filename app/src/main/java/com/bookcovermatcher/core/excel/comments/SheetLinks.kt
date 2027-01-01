@@ -9,11 +9,11 @@ import org.xml.sax.helpers.DefaultHandler
 /**
  * One hyperlink the **workbook itself** stores for a cell.
  *
- * [target] is exactly what the file contains — an external URL, or an in-workbook reference such as
+ * [target] is the destination stored in the file — an external URL, or an in-workbook reference such as
  * `LIST!A5`. Nothing is derived from the cell's text: a cell that merely reads like a URL is not a link,
  * and a link's own display text is kept beside its destination rather than replacing it.
  *
- * [internal] links point inside the workbook (a `location` attribute or a `#`-prefixed target). The app
+ * [internal] links point inside the workbook (e.g. a standalone `location` attribute). The app
  * navigates those with its own source view instead of handing them to a browser.
  */
 data class CellLink(
@@ -101,15 +101,23 @@ object SheetLinks {
                     ?.trim()?.takeIf { it.isNotEmpty() }
                 val location = WorkbookSheets.attributeByLocal(attributes, "location")?.trim()
                 val rid = WorkbookSheets.attributeByLocal(attributes, "id")?.trim()
+                val relationship = rid?.takeIf { it.isNotEmpty() }?.let { rels[it] ?: return }
                 val link = when {
-                    // An internal reference: the workbook's own sheet!cell (or a defined name).
-                    !location.isNullOrEmpty() -> CellLink(location, internal = true, display = display)
-                    // An external one, whose target is spelled in the worksheet's relationships.
-                    rid != null -> rels[rid]?.let { target ->
-                        CellLink(target.target, internal = !target.external, display = display)
+                    // Excel can store the page URL in .rels and its fragment in the worksheet.
+                    relationship?.external == true -> {
+                        val url = relationship.target
+                        val web = url.startsWith("https://", ignoreCase = true) ||
+                            url.startsWith("http://", ignoreCase = true)
+                        val fragment = location?.removePrefix("#")
+                        val address = if (web && !fragment.isNullOrEmpty() && '#' !in url) {
+                            "$url#$fragment"
+                        } else url
+                        CellLink(address, display = display)
                     }
-                    else -> null
-                } ?: return
+                    !location.isNullOrEmpty() -> CellLink(location, internal = true, display = display)
+                    relationship != null -> CellLink(relationship.target, internal = true, display = display)
+                    else -> return
+                }
                 for ((row, column) in cellsOf(ref)) out[key(row, column)] = link
             }
         }

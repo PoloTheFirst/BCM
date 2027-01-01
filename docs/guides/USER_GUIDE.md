@@ -261,6 +261,8 @@ marked, the catalogue header when the sheet is a table, and six rows of context 
 list** (or the system Back) closes it and leaves the section, the worksheet filter, your search text, the
 filters, the sort order and any selection exactly as they were.
 
+**Check a linked title.** Tap the underlined title to review the destination. If the workbook stores the web address and the page section separately, **Open Link** keeps both parts, including the text after `#`.
+
 **A cell in this view behaves like a cell in the table.** It is drawn the way the workbook shows it — a date
 column reads `2024-01-01`, a percentage `12.35%`, an ordinary number keeps its digits — and a cell the
 workbook links is blue and underlined. Tap any cell (the header cells included) to open the same dialog the

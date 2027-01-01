@@ -50,6 +50,26 @@ class SheetLinksTest {
     }
 
     @Test
+    fun `a page location preserves the relationship type and never invents a worksheet jump`() {
+        val parsed = SheetLinks.parse(
+            sheet(
+                """<hyperlink ref="A2" r:id="rId1" location="#cover"/>""",
+                """<hyperlink ref="A3" r:id="rId2" location="details"/>""",
+                """<hyperlink ref="A4" r:id="rId3" location="LIST!B4"/>""",
+                """<hyperlink ref="A5" r:id="missing" location="LIST!B4"/>""",
+            ),
+            rels + mapOf(
+                "rId2" to LinkTarget("https://example.com/item/2#cover", external = true),
+                "rId3" to LinkTarget("file:///C:/catalogue.xlsx", external = true),
+            ),
+        )
+        assertEquals("https://example.com/item/1#cover", parsed[SheetLinks.key(1, 0)]?.target)
+        assertEquals("https://example.com/item/2#cover", parsed[SheetLinks.key(2, 0)]?.target)
+        assertFalse(parsed.getValue(SheetLinks.key(3, 0)).isOpenable)
+        assertNull(parsed[SheetLinks.key(4, 0)])
+    }
+
+    @Test
     fun `an internal link points inside the workbook`() {
         val parsed = SheetLinks.parse(sheet("""<hyperlink ref="F2" location="LIST!B4"/>"""), rels)
         val link = parsed[SheetLinks.key(1, 5)]!!
@@ -114,14 +134,17 @@ class SheetLinksTest {
                 <c r="A1" t="inlineStr"><is><t>Title</t></is></c>
                 <c r="B1" t="inlineStr"><is><t>URL</t></is></c>
                 <c r="C1" t="inlineStr"><is><t>Note</t></is></c>
+                <c r="D1" t="inlineStr"><is><t>Author</t></is></c>
               </row>
               <row r="2">
                 <c r="A2" t="inlineStr"><is><t>One</t></is></c>
                 <c r="B2" t="inlineStr"><is><t>example</t></is></c>
                 <c r="C2" t="inlineStr"><is><t>plain</t></is></c>
+                <c r="D2" t="inlineStr"><is><t>Writer</t></is></c>
               </row>
             </sheetData>
             <hyperlinks>
+              <hyperlink ref="A2" r:id="rId1" location="details" display="One"/>
               <hyperlink ref="B2" r:id="rId1" display="Item page"/>
               <hyperlink ref="C2" location="LIST!A2"/>
             </hyperlinks></worksheet>
@@ -144,7 +167,12 @@ class SheetLinksTest {
         val note = table.fields.first { it.name == "Note" }
 
         // The link is attached to the cell the workbook names, and only to that one.
-        assertNull(record.linkOf(title))
+        val source = record.linkOf(title)!!
+        assertTrue(source.isWeb)
+        assertEquals("https://example.com/item/1#details", source.target)
+        assertEquals("One", source.label)
+        assertEquals("One", record.value(title))
+        assertNull(record.linkOf(table.fields.first { it.name == "Author" }))
         assertEquals("https://example.com/item/1", record.linkOf(url)?.target)
         assertEquals("Item page", record.linkOf(url)?.display)
         assertEquals("LIST!A2", record.linkOf(note)?.target)
